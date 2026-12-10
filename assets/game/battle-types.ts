@@ -25,7 +25,7 @@ export interface UpgradeOnCreature {
 export interface CreatureInPlay {
   readonly uid: string;
   readonly card: KeyforgeCard;
-  readonly owner: PlayerSide;
+  owner: PlayerSide;
   exhausted: boolean;
   damage: number;
   armorUsed: number;
@@ -33,14 +33,32 @@ export interface CreatureInPlay {
   stunned: boolean;
   powerCounters: number;
   elusiveUsedThisTurn: boolean;
+  usedThisTurn?: boolean;
+  invulnerableThisTurn?: boolean;
+  tempSkirmishThisTurn?: boolean;
+  tempFlankAndDrawReapThisTurn?: boolean;
+  tempHouseThisTurn?: HouseId | null;
+  tempUsableThisTurn?: boolean;
+  tempFightOnlyThisTurn?: boolean;
+  armorRemovedThisTurn?: boolean;
+  /** 094 弦爪魔: while in play, opponent cannot choose this house */
+  lockedHouse?: HouseId | null;
+  /** 143 哈兰·心锁: control reverts when controller's source creature leaves */
+  stolenByUid?: string | null;
   upgrades: UpgradeOnCreature[];
 }
 
 export interface ArtifactInPlay {
   readonly uid: string;
   readonly card: KeyforgeCard;
-  readonly owner: PlayerSide;
+  owner: PlayerSide;
   exhausted: boolean;
+  /** 131 袋中宇宙 / 289 安全场所: Æmber stored on this artifact spendable for forging */
+  amberOnCard?: number;
+  /** 288 总体规划 / 132 斯潘格勒之盒: face-down or boxed cards attached to this artifact */
+  storedCards?: CardInstance[];
+  /** 313 蛇索贼手: stolen artifact not in controller's 3 houses counts as Shadows */
+  effectiveHouse?: HouseId | null;
 }
 
 export interface PlayerState {
@@ -56,25 +74,74 @@ export interface PlayerState {
   deck: CardInstance[];
   discard: CardInstance[];
   archive: CardInstance[];
+  /** Out-of-game Purge zone (清除) */
+  purged: CardInstance[];
+  /** Tracks original owner for foreign cards captured into this player's archive (169/175/201) */
+  archiveForeignOwners?: Record<string, PlayerSide>;
   battleline: CreatureInPlay[];
   artifacts: ArtifactInPlay[];
-  /** Temporary modifiers affecting this player's next turn */
+
+  /** Next-turn modifiers affecting this player's upcoming turn */
   skipForgeNextTurn: boolean;
   extraForgeCostNextTurn: number;
-  /** Per-turn temporary flags (cleared at end of turn) */
+  forcedHouseNextTurn: HouseId | null;
+  cantPlayActionsNextTurn: boolean;
+  cantPlayCreaturesNextTurn: boolean;
+  cantFightNextTurn: boolean;
+  cantUseCardsNextTurn: boolean;
+  interdimensionalGraftNextTurn: boolean;
+
+  /** Active-turn modifiers promoted from *NextTurn or triggered this turn (cleared at turn end) */
+  forcedHouseThisTurn: HouseId | null;
+  cantPlayActionsThisTurn: boolean;
+  cantPlayCreaturesThisTurn: boolean;
+  cantFightThisTurn: boolean;
+  cantUseCardsThisTurn: boolean;
+  interdimensionalGraftThisTurn: boolean;
+
+  /** Per-turn counters & flags */
+  cardsPlayedThisTurn: number;
+  creaturesPlayedThisTurn: number;
+  creaturesUsedThisTurn: number;
+  sanctumCardsPlayedThisTurn: number;
+  enemyCreaturesDestroyedInFightThisTurn: number;
+  discardedUntamedThisTurn: boolean;
+  forgedKeyThisTurn: boolean;
+  forgedKeyLastTurn: boolean;
+  creaturesPlayedLastTurn: number;
+
+  /** Per-turn temporary triggered effects (cleared at end of turn) */
   fullMoonActive: boolean;
   crystalHiveActive: boolean;
   softLandingActive: boolean;
   nextMarsReady: boolean;
   warHorsemanActive: boolean;
+  lootBodiesCount: number;
+  warsongCount: number;
+  libraryAccessCount: number;
+  dimensionDoorActive: boolean;
+  phaseShiftRemaining: number;
+  witchOfWildsUsedThisTurn: boolean;
+  chargeBonusCount: number;
+  shieldOfJusticeActive: boolean;
+  takeHostagesCount: number;
+  noElusiveThisTurn: boolean;
+  cantPlayMoreCardsThisTurn: boolean;
+  marsUsableRemaining: number;
+  sanctumUsableThisTurn: boolean;
+  untamedUsableThisTurn: boolean;
+  fightAllowedHousesThisTurn: HouseId[];
 }
 
 export type PendingChoiceKind =
   | 'flank'                  // Choose left or right flank when playing a creature
   | 'fight-target'           // Choose an eligible enemy creature to fight
   | 'creature-target'        // Choose a creature for an effect (enemy, friendly, or any)
-  | 'hand-archive'           // Choose a card from hand to archive
-  | 'discard-creature-return'// Choose a creature from discard to return to hand
+  | 'artifact-target'        // Choose an artifact in play for an effect
+  | 'hand-archive'           // Choose a card from hand (to archive, discard, purge, etc.)
+  | 'discard-creature-return'// Choose a card from discard pile (creature or any card)
+  | 'house-choice'           // Choose a House (e.g. 控制弱者, 亡者复苏, 目盲光线, 混乱传送门)
+  | 'number-choice'          // Choose a number (e.g. 057 末日之舞)
   | 'choice-binary';         // Choose between two labeled effect options
 
 export interface PendingChoice {
@@ -84,16 +151,33 @@ export interface PendingChoice {
   readonly sourceName: string;
   /** Valid creature uids for target selection */
   readonly validCreatureUids?: readonly string[];
+  /** Valid artifact uids for artifact target selection */
+  readonly validArtifactUids?: readonly string[];
   /** Valid hand card uids for hand selection */
   readonly validHandUids?: readonly string[];
   /** Valid discard card uids for discard selection */
   readonly validDiscardUids?: readonly string[];
-  /** Two option labels for binary choice (e.g. 知识就是力量 / 内部通话) */
+  /** Which player's discard pile validDiscardUids belong to (default active player) */
+  readonly discardOwnerSide?: PlayerSide;
+  /** Valid houses for house-choice */
+  readonly validHouses?: readonly HouseId[];
+  /** Valid numbers for number-choice */
+  readonly validNumbers?: readonly number[];
+  /** Two option labels for binary choice */
   readonly options?: readonly [string, string];
   /** Internal callback key describing what happens when resolved */
   readonly effectKey: string;
-  /** Optional extra payload (e.g. second target for 双头放电) */
+  /** Optional card number that owns custom pending resolution */
+  readonly handlerCardNumber?: string;
+  /** Optional extra payload (e.g. second target, remaining count, etc.) */
   readonly firstTargetUid?: string;
+  readonly remainingCount?: number;
+  readonly pickedUids?: readonly string[];
+  /** True when the player may skip/stop early ("可以..." / "最多N个..." / "任意数量...") */
+  readonly optional?: boolean;
+  /** Custom label for the skip/stop button when `optional` is true */
+  readonly skipLabel?: string;
+  readonly extra?: Readonly<Record<string, string | number | boolean>>;
 }
 
 export interface BattleLogEntry {

@@ -9,6 +9,7 @@ import {
 import { performOneAiStep } from '../game/ai-player.ts';
 import {
   canCreatureEnterMiddle,
+  canCreatureFight,
   canCreatureReapOrAction,
   canDiscardHandCard,
   canPlayHandCard,
@@ -25,6 +26,7 @@ import {
   fightWithCreature,
   getCreaturePower,
   getEligibleFightTargets,
+  getEligibleHousesToChoose,
   getForgeCost,
   getRemainingArmor,
   HOUSE_NAMES_ZH,
@@ -366,10 +368,17 @@ export function installBattleUi(
     hint: string,
     cards: readonly CardInstance[],
     selectableUids: readonly string[] | null,
+    skipLabel?: string,
   ) => {
     discardModalTitle.textContent = title;
     discardModalHint.textContent = hint;
-    discardModalClose.hidden = selectableUids !== null;
+    if (selectableUids !== null && skipLabel) {
+      discardModalClose.hidden = false;
+      discardModalClose.textContent = skipLabel;
+    } else {
+      discardModalClose.hidden = selectableUids !== null;
+      discardModalClose.textContent = '关闭';
+    }
 
     if (cards.length === 0) {
       const empty = doc.createElement('p');
@@ -958,7 +967,9 @@ export function installBattleUi(
       btn.setAttribute('aria-label', art.card.name);
       btn.classList.toggle('exhausted', art.exhausted);
       const usable = side === 'player' && canUseArtifact(state, 'player', art);
+      const isTarget = state.pending?.kind === 'artifact-target' && Boolean(state.pending.validArtifactUids?.includes(art.uid));
       btn.classList.toggle('usable', usable);
+      btn.classList.toggle('targetable', isTarget);
       btn.classList.toggle('just-summoned', recentlySummonedUids.has(art.uid));
       btn.classList.toggle('selected', selectedItem?.kind === 'artifact' && selectedItem.uid === art.uid);
 
@@ -1220,17 +1231,22 @@ export function installBattleUi(
     }
 
     if (state.phase === 'choose-house') {
+      const eligibleHouses = getEligibleHousesToChoose(state, 'player');
       decisionTitleEl.textContent = '请选择本回合激活势力';
-      decisionSubEl.textContent = '点击任意势力徽章，本回合可打出、弃置并使用该势力的全部卡牌';
+      decisionSubEl.textContent = eligibleHouses.length < p.houses.length
+        ? '受场上/卡牌效果限制，仅高亮势力为本回合合法选项'
+        : '点击任意势力徽章，本回合可打出、弃置并使用该势力的全部卡牌';
       const orbs = doc.createElement('div');
       orbs.className = 'house-orbs-row';
       for (const h of p.houses) {
+        const allowed = eligibleHouses.includes(h);
         const handCnt = p.hand.filter((c) => c.card.houseId === h).length;
         const boardCnt = p.battleline.filter((c) => c.card.houseId === h && !c.exhausted).length +
           p.artifacts.filter((a) => a.card.houseId === h && !a.exhausted).length;
         const orb = doc.createElement('button');
         orb.type = 'button';
         orb.className = 'house-orb-btn house-pick-btn';
+        orb.disabled = !allowed;
         orb.setAttribute('data-battle-cmd', 'choose-house');
         orb.setAttribute('data-battle-val', h);
 
@@ -1327,7 +1343,7 @@ export function installBattleUi(
           if (canCreatureReapOrAction(state, 'player', cr)) {
             btns.push(makeActionBtn('收获', 'reap', cr.uid, 'dock-act-btn primary'));
           }
-          if (getEligibleFightTargets(state, 'player').length > 0) {
+          if (canCreatureFight(state, 'player', cr)) {
             btns.push(makeActionBtn('战斗', 'fight', cr.uid, 'dock-act-btn danger'));
           }
           if (canCreatureReapOrAction(state, 'player', cr) && creatureHasActionAbility(cr)) {
@@ -1412,8 +1428,19 @@ export function installBattleUi(
       } else if (state.pending.kind === 'choice-binary' && state.pending.options) {
         actions.push(makeActionBtn(state.pending.options[0], 'pending', '0', 'turn-act-btn primary'));
         actions.push(makeActionBtn(state.pending.options[1], 'pending', '1', 'turn-act-btn primary'));
+      } else if (state.pending.kind === 'house-choice' && state.pending.validHouses) {
+        for (const h of state.pending.validHouses) {
+          actions.push(makeActionBtn(HOUSE_NAMES_ZH[h], 'pending', h, 'turn-act-btn primary'));
+        }
+      } else if (state.pending.kind === 'number-choice' && state.pending.validNumbers) {
+        for (const n of state.pending.validNumbers) {
+          actions.push(makeActionBtn(`力量 ${n}`, 'pending', String(n), 'turn-act-btn primary'));
+        }
       } else if (state.pending.kind === 'fight-target') {
         actions.push(makeActionBtn('取消战斗', 'cancel-pending', '', 'turn-act-btn'));
+      }
+      if (state.pending.optional) {
+        actions.push(makeActionBtn(state.pending.skipLabel ?? '结束选择 / 跳过', 'cancel-pending', '', 'turn-act-btn'));
       }
     } else {
       turnPromptEl.textContent = '拖拽手牌出牌 · 点击生物/神器在牌面下方操作 · 拖拽生物撞击敌方攻击';
@@ -1556,12 +1583,14 @@ export function installBattleUi(
 
     if (state.pending?.kind === 'discard-creature-return' && state.activeSide === 'player') {
       const validIds = state.pending.validDiscardUids ?? [];
-      const eligibleCards = p.discard.filter((c) => validIds.includes(c.uid));
+      const discOwner = state.pending.discardOwnerSide ?? 'player';
+      const eligibleCards = state.players[discOwner].discard.filter((c) => validIds.includes(c.uid));
       openDiscardModal(
-        `选择返回手牌的生物（${state.pending.sourceName}）`,
-        '请从你的弃牌堆中点击 1 张生物牌将其返回手牌（悬停可预览原图）',
+        `${state.pending.sourceName} · 弃牌堆选择`,
+        renderPerspectiveText(state.pending.prompt, 'player'),
         eligibleCards,
         validIds,
+        state.pending.optional ? (state.pending.skipLabel ?? '结束选择') : undefined,
       );
     }
 
@@ -1797,8 +1826,8 @@ export function installBattleUi(
     if (crBtn && crBtn.getAttribute('data-side') === 'player') {
       const uid = crBtn.getAttribute('data-creature-uid')!;
       const cr = state.players.player.battleline.find((c) => c.uid === uid);
-      if (!cr || cr.stunned || !canUseCreature(state, 'player', cr)) return;
-      const eligibleTargets = getEligibleFightTargets(state, 'player');
+      if (!cr || !canCreatureFight(state, 'player', cr)) return;
+      const eligibleTargets = getEligibleFightTargets(state, 'player', cr);
       if (eligibleTargets.length === 0) return;
       event.preventDefault();
       captureBoardPositions();
@@ -2160,7 +2189,13 @@ export function installBattleUi(
     if (uiAction === 'battle-rules') { setModalOpen(rulesModal, true); return; }
     if (uiAction === 'battle-modal-close') {
       setModalOpen(rulesModal, false);
-      if (state.pending?.kind !== 'discard-creature-return') setModalOpen(discardModal, false);
+      if (state.pending?.kind === 'discard-creature-return' && state.pending.optional) {
+        setModalOpen(discardModal, false);
+        hideHoverPreview();
+        dispatchAction('cancel-pending');
+      } else if (state.pending?.kind !== 'discard-creature-return') {
+        setModalOpen(discardModal, false);
+      }
       return;
     }
     if (uiAction === 'battle-view-player-discard') {
@@ -2264,6 +2299,11 @@ export function installBattleUi(
     if (artBtn) {
       const uid = artBtn.getAttribute('data-art-uid')!;
       const side = (artBtn.getAttribute('data-side') as PlayerSide) ?? 'player';
+      if (state.pending?.kind === 'artifact-target' && state.pending.validArtifactUids?.includes(uid)) {
+        hideHoverPreview();
+        dispatchAction('pending', uid);
+        return;
+      }
       if (side === 'player') {
         selectedItem = selectedItem?.kind === 'artifact' && selectedItem.uid === uid ? null : { kind: 'artifact', uid };
         renderAll();

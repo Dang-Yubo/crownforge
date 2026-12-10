@@ -129,7 +129,11 @@ function buildPerspectiveView(state, viewerKey, recentFx) {
       ai: oppSrc === state.players.player ? state.mulliganDone.player : state.mulliganDone.ai,
     },
     pending: isMyActive && state.pending
-      ? { ...state.pending, prompt: loc(state.pending.prompt) }
+      ? {
+          ...state.pending,
+          prompt: loc(state.pending.prompt),
+          discardOwnerSide: state.pending.discardOwnerSide ? mapSide(state.pending.discardOwnerSide) : undefined,
+        }
       : null,
     lastForgedEvent: state.lastForgedEvent
       ? { ...state.lastForgedEvent, side: mapSide(state.lastForgedEvent.side) }

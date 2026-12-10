@@ -1,5 +1,7 @@
 import type { HouseId } from '../shared/keyforge-cards.ts';
 import {
+  canCreatureFight,
+  canCreatureReapOrAction,
   canPlayHandCard,
   canUseArtifact,
   canUseCreature,
@@ -10,6 +12,7 @@ import {
   fightWithCreature,
   getCreaturePower,
   getEligibleFightTargets,
+  getEligibleHousesToChoose,
   getRemainingArmor,
   isInCheck,
   playHandCard,
@@ -24,11 +27,12 @@ function chooseBestHouseForAi(state: BattleState): HouseId {
   const ai = state.players.ai;
   const player = state.players.player;
   const playerInCheck = isInCheck(state, 'player');
+  const eligible = getEligibleHousesToChoose(state, 'ai');
 
-  let bestHouse = ai.houses[0];
+  let bestHouse = eligible[0] ?? ai.houses[0];
   let bestScore = -1;
 
-  for (const h of ai.houses) {
+  for (const h of eligible) {
     let score = 0;
     const handCards = ai.hand.filter((c) => c.card.houseId === h);
     const readyCreatures = ai.battleline.filter((c) => c.card.houseId === h && !c.exhausted);
@@ -57,7 +61,7 @@ function chooseBestHouseForAi(state: BattleState): HouseId {
 }
 
 function chooseBestFightTarget(state: BattleState, attacker: CreatureInPlay): CreatureInPlay | null {
-  const targets = getEligibleFightTargets(state, 'ai');
+  const targets = getEligibleFightTargets(state, 'ai', attacker);
   if (targets.length === 0) return null;
 
   const atkPow = getCreaturePower(state, 'ai', attacker);
@@ -163,17 +167,21 @@ export function performOneAiStep(state: BattleState): boolean {
       reapWithCreature(state, 'ai', cr.uid);
       return true;
     }
-    if (creatureHasActionAbility(cr) && state.players.player.amber > 0) {
+    if (creatureHasActionAbility(cr) && canCreatureReapOrAction(state, 'ai', cr)) {
       useCreatureAction(state, 'ai', cr.uid);
       return true;
     }
-    const fightTarget = chooseBestFightTarget(state, cr);
-    if (fightTarget) {
-      fightWithCreature(state, 'ai', cr.uid, fightTarget.uid);
+    if (canCreatureFight(state, 'ai', cr)) {
+      const fightTarget = chooseBestFightTarget(state, cr);
+      if (fightTarget) {
+        fightWithCreature(state, 'ai', cr.uid, fightTarget.uid);
+        return true;
+      }
+    }
+    if (canCreatureReapOrAction(state, 'ai', cr)) {
+      reapWithCreature(state, 'ai', cr.uid);
       return true;
     }
-    reapWithCreature(state, 'ai', cr.uid);
-    return true;
   }
 
   // 4. End AI turn
