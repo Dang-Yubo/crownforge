@@ -31,6 +31,12 @@ const HTTP_PORT = Number(process.env.CROWNFORGE_PVP_PORT || 57590);
 const HTTPS_PORT = Number(process.env.CROWNFORGE_HTTPS_PORT || 57591);
 const GAME_UPSTREAM_HOST = '127.0.0.1';
 const GAME_UPSTREAM_PORT = Number(process.env.CROWNFORGE_GAME_PORT || 57580);
+const ARGS = new Set(process.argv.slice(2));
+const MODE = ARGS.has('--standalone')
+  ? 'standalone'
+  : ARGS.has('--engine')
+    ? 'engine'
+    : (process.env.CROWNFORGE_MODE || 'auto');
 
 const rooms = new Map();
 
@@ -194,7 +200,18 @@ function sendJson(res, status, obj) {
   res.end(JSON.stringify(obj));
 }
 
+const STANDALONE_DIR = path.resolve(process.cwd(), 'standalone-dist');
 const RELEASE_DIR = path.resolve(process.cwd(), 'release');
+
+function pickStaticRoot() {
+  const hasStandalone = fs.existsSync(path.join(STANDALONE_DIR, 'index.html'));
+  const hasRelease = fs.existsSync(path.join(RELEASE_DIR, 'index.html'));
+  if (MODE === 'standalone') return hasStandalone ? STANDALONE_DIR : null;
+  if (MODE === 'engine') return hasRelease ? RELEASE_DIR : null;
+  if (hasStandalone) return STANDALONE_DIR;
+  if (hasRelease) return RELEASE_DIR;
+  return null;
+}
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -217,10 +234,10 @@ const MIME_TYPES = {
 
 const COMPRESSIBLE_EXTS = new Set(['.html', '.js', '.mjs', '.css', '.json', '.wasm', '.svg', '.wgsl']);
 
-function serveStaticRelease(req, res, pathname) {
+function serveStaticDir(req, res, pathname, rootDir) {
   const safePath = path.normalize(decodeURIComponent(pathname === '/' ? '/index.html' : pathname)).replace(/^(\.\.[/\\])+/, '');
-  let filePath = path.join(RELEASE_DIR, safePath);
-  if (!filePath.startsWith(RELEASE_DIR)) {
+  let filePath = path.join(rootDir, safePath);
+  if (!filePath.startsWith(rootDir)) {
     res.writeHead(403);
     res.end('Forbidden');
     return;
@@ -244,11 +261,13 @@ function serveStaticRelease(req, res, pathname) {
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
   const headers = {
     'Content-Type': contentType,
-    'Cross-Origin-Opener-Policy': 'same-origin',
-    'Cross-Origin-Embedder-Policy': 'require-corp',
-    'Cross-Origin-Resource-Policy': 'cross-origin',
     'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=86400',
   };
+  if (rootDir === RELEASE_DIR) {
+    headers['Cross-Origin-Opener-Policy'] = 'same-origin';
+    headers['Cross-Origin-Embedder-Policy'] = 'require-corp';
+    headers['Cross-Origin-Resource-Policy'] = 'cross-origin';
+  }
   const acceptEnc = String(req.headers['accept-encoding'] || '');
   if (COMPRESSIBLE_EXTS.has(ext) && acceptEnc.includes('gzip')) {
     headers['Content-Encoding'] = 'gzip';
@@ -263,8 +282,13 @@ function serveStaticRelease(req, res, pathname) {
 }
 
 function proxyToGameFrontend(req, res, pathname) {
-  if (fs.existsSync(path.join(RELEASE_DIR, 'index.html'))) {
-    serveStaticRelease(req, res, pathname);
+  const staticRoot = pickStaticRoot();
+  if (staticRoot) {
+    serveStaticDir(req, res, pathname, staticRoot);
+    return;
+  }
+  if (MODE === 'standalone') {
+    sendJson(res, 503, { ok: false, error: '尚未构建独立版，请先运行: node scripts/build-standalone.mjs' });
     return;
   }
   const headers = { ...req.headers, host: `${GAME_UPSTREAM_HOST}:${GAME_UPSTREAM_PORT}` };
@@ -480,18 +504,25 @@ function ensureSelfSignedCert(ips) {
 }
 
 const ips = getLanIps();
+const activeRoot = pickStaticRoot();
+const modeLabel = activeRoot === STANDALONE_DIR
+  ? 'Standalone (Engine-Free, HTTP direct)'
+  : activeRoot === RELEASE_DIR
+    ? 'ForgeAX Engine Release (HTTPS WebGPU-ready)'
+    : `Dev Proxy -> ${GAME_UPSTREAM_HOST}:${GAME_UPSTREAM_PORT}`;
+
 const httpServer = http.createServer(handleRequest);
 httpServer.listen(HTTP_PORT, '0.0.0.0', () => {
-  console.log(`CrownForge HTTP Gateway + PvP Server: http://0.0.0.0:${HTTP_PORT}`);
-  for (const ip of ips) console.log(`  LAN HTTP:  http://${ip}:${HTTP_PORT}/`);
+  console.log(`CrownForge Gateway + PvP Server [${modeLabel}]`);
+  console.log(`  Local HTTP: http://127.0.0.1:${HTTP_PORT}/`);
+  for (const ip of ips) console.log(`  LAN HTTP:   http://${ip}:${HTTP_PORT}/`);
 });
 
 try {
   const tls = ensureSelfSignedCert(ips);
   const httpsServer = https.createServer(tls, handleRequest);
   httpsServer.listen(HTTPS_PORT, '0.0.0.0', () => {
-    console.log(`CrownForge HTTPS Gateway + PvP Server (WebGPU-ready): https://0.0.0.0:${HTTPS_PORT}`);
-    for (const ip of ips) console.log(`  LAN HTTPS: https://${ip}:${HTTPS_PORT}/`);
+    for (const ip of ips) console.log(`  LAN HTTPS:  https://${ip}:${HTTPS_PORT}/`);
   });
 } catch (err) {
   console.error('HTTPS setup skipped:', err);

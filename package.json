@@ -8,6 +8,11 @@
   "scripts": {
     "dev": "forgeax dev start",
     "build": "forgeax project build",
+    "build:release": "forgeax project build --out-dir release --base ./",
+    "build:standalone": "node scripts/build-standalone.mjs",
+    "start:standalone": "node scripts/pvp-server.mjs --standalone",
+    "start:engine-lan": "node scripts/pvp-server.mjs --engine",
+    "start:pvp": "node scripts/pvp-server.mjs",
     "package": "forgeax project package",
     "serve": "forgeax project preview",
     "preview": "forgeax project preview",
