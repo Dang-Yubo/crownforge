@@ -449,7 +449,7 @@ export const UNTAMED_HANDLERS: Record<string, CardHandler> = {
     onArtifactAction(api, state, side, art) {
       api.removeArtifact(state, side, art, 'discard');
       state.players[side].untamedUsableThisTurn = true;
-      api.addLog(state, side, `${api.sideLabel(side)}牺牲「狩猎仪式」：本回合可跨势力使用所有友方狂野生物！`, 'info');
+      api.addLog(state, side, `${api.sideLabel(side)}牺牲「狩猎仪式」：本回合可跨势力使用所有友方狂兽生物！`, 'info');
     },
   },
 

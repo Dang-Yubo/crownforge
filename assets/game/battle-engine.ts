@@ -166,26 +166,41 @@ export function isInCheck(state: BattleState, side: PlayerSide): boolean {
   return getSpendableForgeAmber(state, side) >= getForgeCost(state, side);
 }
 
-/** Which Houses `side` is legally allowed to choose in Step 2 (enforcing 055 控制弱者, 093 深渊领主, 094 弦爪魔). */
+/**
+ * Which Houses `side` is legally allowed to choose in Step 2:
+ * - Official Glossary「控制」「选择势力」: includes your 3 identity houses PLUS the house of any permanent you currently control!
+ * - Official Glossary「无法 VS 必须」: `无法` (094 弦爪魔) ALWAYS takes precedence over `必须` (093 深渊领主 / 055 控制弱者)!
+ */
 export function getEligibleHousesToChoose(state: BattleState, side: PlayerSide): HouseId[] {
   const p = state.players[side];
   const opp = state.players[otherSide(side)];
 
-  // 093 深渊领主: while on YOUR board, you MUST choose Dis
-  if (p.battleline.some((c) => c.card.number === '093') && p.houses.includes('dis')) {
-    return ['dis'];
-  }
-  // 055 控制弱者: forced house this turn
-  if (p.forcedHouseThisTurn && p.houses.includes(p.forcedHouseThisTurn)) {
-    return [p.forcedHouseThisTurn];
-  }
-  // 094 弦爪魔 on opponent's board: locks chosen house(s)
+  // Base legal houses: 3 identity houses + any controlled permanent's house
+  const poolSet = new Set<HouseId>(p.houses);
+  for (const cr of p.battleline) poolSet.add(cr.card.houseId);
+  for (const art of p.artifacts) poolSet.add(art.effectiveHouse ?? art.card.houseId);
+  const allPossible = [...poolSet];
+
+  // 094 弦爪魔 on opponent's board: locks chosen house(s) ("无法")
   const locked = new Set<HouseId>();
   for (const cr of opp.battleline) {
     if (cr.card.number === '094' && cr.lockedHouse) locked.add(cr.lockedHouse);
   }
-  const allowed = p.houses.filter((h) => !locked.has(h));
-  return allowed.length > 0 ? allowed : [...p.houses];
+  const unlocked = allPossible.filter((h) => !locked.has(h));
+  if (unlocked.length === 0) return allPossible; // fallback if all locked
+
+  // Collect "必须" requirements (093 深渊领主 -> dis, 055 控制弱者 -> forcedHouseThisTurn)
+  // Per official rule: "无法" overrides "必须", so only honor forced houses that are NOT locked!
+  const forcedList: HouseId[] = [];
+  if (p.battleline.some((c) => c.card.number === '093') && unlocked.includes('dis')) {
+    forcedList.push('dis');
+  }
+  if (p.forcedHouseThisTurn && unlocked.includes(p.forcedHouseThisTurn) && !forcedList.includes(p.forcedHouseThisTurn)) {
+    forcedList.push(p.forcedHouseThisTurn);
+  }
+  if (forcedList.length > 0) return forcedList;
+
+  return unlocked;
 }
 
 export function isOnFlank(battleline: readonly CreatureInPlay[], index: number): boolean {
@@ -686,20 +701,25 @@ function dealDamageToCreature(
     return { dealt: 0, destroyed: false };
   }
 
-  // 310 自我之影: non-Specter neighbors redirect damage to Shadow Self!
-  if (cr.card.number !== '310' && !cr.card.traits.includes('鬼灵')) {
-    const nbs = getNeighbors(state.players[targetSide].battleline, cr);
-    const shadowSelf = nbs.find((nb) => nb.card.number === '310');
-    if (shadowSelf) {
-      addLog(state, targetSide, `「自我之影」替相邻生物「${cr.card.name}」承受了本次伤害！`, 'combat');
-      return dealDamageToCreature(state, targetSide, shadowSelf, rawAmount, options);
-    }
-  }
-
+  // Official FAQ (p.31 护甲): armor prevents damage on the target FIRST, then remaining actual damage redirects to adjacent 310 自我之影!
   const armorLeft = options?.ignoreArmor ? 0 : getRemainingArmor(state, targetSide, cr);
   const blocked = Math.min(armorLeft, rawAmount);
   cr.armorUsed += blocked;
   const dealt = rawAmount - blocked;
+
+  if (dealt > 0 && cr.card.number !== '310' && !cr.card.traits.includes('鬼灵')) {
+    const nbs = getNeighbors(state.players[targetSide].battleline, cr);
+    const shadowSelf = nbs.find((nb) => nb.card.number === '310');
+    if (shadowSelf) {
+      if (blocked > 0) {
+        addLog(state, targetSide, `「${cr.card.name}」护甲抵挡 ${blocked} 点后，剩余 ${dealt} 点伤害改由「自我之影」承受！`, 'combat');
+      } else {
+        addLog(state, targetSide, `「自我之影」替相邻生物「${cr.card.name}」承受了 ${dealt} 点伤害！`, 'combat');
+      }
+      return dealDamageToCreature(state, targetSide, shadowSelf, dealt, { ...options, ignoreArmor: true });
+    }
+  }
+
   cr.damage += dealt;
 
   const power = getCreaturePower(state, targetSide, cr);
@@ -1469,22 +1489,41 @@ function commitPlayHandCard(
     return true;
   }
 
-  // Action card: resolve Play: effect then send to discard
+  // Action card: resolve Play: effect then send to discard (115 图书馆通行证 errata: Purge itself!)
   const h = getCardHandler(card.number);
   if (h?.onPlay) h.onPlay(engineApi, state, side, { card, sourceUid: inst.uid });
-  p.discard.push(inst);
+  if (card.number === '115') {
+    p.purged.push(inst);
+  } else {
+    p.discard.push(inst);
+  }
   checkBoardStateEffects(state);
   return true;
 }
 
-/** Check continuous state-based rules (e.g. 047 不倦的克罗凯格 destroys itself if opp has no creatures). */
+/** Check continuous state-based rules (047 不倦的克罗凯格 + Official FAQ: 0-power / lethal-damage creatures are destroyed). */
 function checkBoardStateEffects(state: BattleState): void {
-  for (const s of ['player', 'ai'] as const) {
-    const opp = state.players[otherSide(s)];
-    if (opp.battleline.length === 0) {
-      for (const cr of state.players[s].battleline.filter((c) => c.card.number === '047')) {
-        addLog(state, s, '敌方场上已无生物，「不倦的克罗凯格」自行摧毁！', 'combat');
-        removeCreatureFromPlay(state, s, cr, 'discard');
+  let changed = true;
+  let guard = 0;
+  while (changed && guard < 10) {
+    changed = false;
+    guard += 1;
+    for (const s of ['player', 'ai'] as const) {
+      const opp = state.players[otherSide(s)];
+      if (opp.battleline.length === 0) {
+        for (const cr of state.players[s].battleline.filter((c) => c.card.number === '047')) {
+          addLog(state, s, '敌方场上已无生物，「不倦的克罗凯格」自行摧毁！', 'combat');
+          removeCreatureFromPlay(state, s, cr, 'discard');
+          changed = true;
+        }
+      }
+      for (const cr of [...state.players[s].battleline]) {
+        const pwr = getCreaturePower(state, s, cr);
+        if (cr.damage >= pwr) {
+          addLog(state, s, `「${cr.card.name}」力量降至 ${pwr}（已受伤害 ${cr.damage}），被摧毁！`, 'combat');
+          removeCreatureFromPlay(state, s, cr, 'discard');
+          changed = true;
+        }
       }
     }
   }
@@ -1700,9 +1739,6 @@ function resolveFight(state: BattleState, attackerSide: PlayerSide, attacker: Cr
         removeCreatureFromPlay(state, defSide, defender, 'discard', { killerSide: attackerSide, inFight: true });
         defDied = true;
       }
-      if (defDied && atkHandler?.onDestroyEnemyInFight) {
-        atkHandler.onDestroyEnemyInFight(engineApi, state, attackerSide, attacker, defender, defSide);
-      }
 
       let atkDied = false;
       if (!atkKw.skirmish && defPwr > 0) {
@@ -1713,12 +1749,17 @@ function resolveFight(state: BattleState, attackerSide: PlayerSide, attacker: Cr
           removeCreatureFromPlay(state, attackerSide, attacker, 'discard', { killerSide: defSide, inFight: true });
           atkDied = true;
         }
-        const defHandler = getCardHandler(defender.card.number);
-        if (atkDied && defHandler?.onDestroyEnemyInFight) {
-          defHandler.onDestroyEnemyInFight(engineApi, state, defSide, defender, attacker, attackerSide);
-        }
       } else if (atkKw.skirmish) {
         addLog(state, attackerSide, `「${attacker.card.name}」具有游击，免受反击伤害！`, 'combat');
+      }
+
+      // Per Official Glossary「战斗」: "after an enemy creature is destroyed fighting this creature" ONLY triggers if THIS creature survived!
+      if (defDied && !atkDied && state.players[attackerSide].battleline.includes(attacker) && atkHandler?.onDestroyEnemyInFight) {
+        atkHandler.onDestroyEnemyInFight(engineApi, state, attackerSide, attacker, defender, defSide);
+      }
+      const defHandler = getCardHandler(defender.card.number);
+      if (atkDied && !defDied && state.players[defSide].battleline.includes(defender) && defHandler?.onDestroyEnemyInFight) {
+        defHandler.onDestroyEnemyInFight(engineApi, state, defSide, defender, attacker, attackerSide);
       }
     }
   }

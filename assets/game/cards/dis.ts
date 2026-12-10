@@ -227,12 +227,12 @@ export const DIS_HANDLERS: Record<string, CardHandler> = {
     },
   },
 
-  // 064 痛苦触手: 打出：对每个生物造成1点伤害。如果你的对手上个回合锻造过钥匙，对每个生物造成额外3点伤害。
+  // 064 痛苦触手（勘误）: 打出：对每个生物造成1点伤害。如果你的对手上个回合锻造过钥匙，改为对每个生物造成4点伤害。
   '064': {
     onPlay(api, state, side) {
       const opp = state.players[api.otherSide(side)];
       const dmg = opp.forgedKeyLastTurn ? 4 : 1;
-      api.addLog(state, side, `「痛苦触手」扫过全场，对每个生物造成 ${dmg} 点伤害${opp.forgedKeyLastTurn ? '（对手上回合熔铸过王冠碎片，额外 +3 伤！）' : ''}！`, 'combat');
+      api.addLog(state, side, `「痛苦触手」扫过全场，对每个生物造成 ${dmg} 点伤害${opp.forgedKeyLastTurn ? '（对手上回合熔铸过王冠碎片，改为 4 点伤害！）' : ''}！`, 'combat');
       for (const cr of api.allCreatures(state)) {
         const f = api.findCreature(state, cr.uid);
         if (f) api.dealDamage(state, f.side, f.creature, dmg, { killerSide: side });
@@ -325,20 +325,61 @@ export const DIS_HANDLERS: Record<string, CardHandler> = {
     },
   },
 
-  // 071 三道厄运: 打出：摧毁3个力量最高的生物。
+  // 071 三道厄运（对齐 P12 官方词汇表「一组力量最高的生物」：最高力量必选，末位力量平手时由当前玩家挑选！）
   '071': {
-    onPlay(api, state, side) {
+    onPlay(api, state, side, ctx) {
       const all = api.allCreatures(state).map((cr) => {
         const f = api.findCreature(state, cr.uid)!;
         return { cr, side: f.side, power: api.getCreaturePower(state, f.side, cr) };
       });
+      if (all.length === 0) return;
       all.sort((a, b) => b.power - a.power);
-      const chosen = all.slice(0, 3);
-      for (const item of chosen) {
+      if (all.length <= 3) {
+        for (const item of all) {
+          const f = api.findCreature(state, item.cr.uid);
+          if (f) api.removeCreature(state, f.side, f.creature, 'discard', { killerSide: side });
+        }
+        api.addLog(state, side, `「三道厄运」降临，摧毁了场上全部 ${all.length} 个生物！`, 'combat');
+        return;
+      }
+      const cutoffPower = all[2]!.power;
+      const strictlyHigher = all.filter((x) => x.power > cutoffPower);
+      const tiedAtCutoff = all.filter((x) => x.power === cutoffPower);
+      for (const item of strictlyHigher) {
         const f = api.findCreature(state, item.cr.uid);
         if (f) api.removeCreature(state, f.side, f.creature, 'discard', { killerSide: side });
       }
-      api.addLog(state, side, `「三道厄运」降临，摧毁了力量最高的 ${chosen.length} 个生物！`, 'combat');
+      const needFromTied = 3 - strictlyHigher.length;
+      if (tiedAtCutoff.length <= needFromTied) {
+        for (const item of tiedAtCutoff) {
+          const f = api.findCreature(state, item.cr.uid);
+          if (f) api.removeCreature(state, f.side, f.creature, 'discard', { killerSide: side });
+        }
+        api.addLog(state, side, '「三道厄运」降临，摧毁了力量最高的 3 个生物！', 'combat');
+      } else {
+        api.promptCreature(
+          state, side, ctx.sourceUid, ctx.card.name,
+          tiedAtCutoff.map((x) => x.cr),
+          '071', 'fates-tie',
+          `「三道厄运」：多个力量 ${cutoffPower} 的生物平手，请选择要摧毁的生物（剩余 ${needFromTied} 个）`,
+          { left: needFromTied, power: cutoffPower },
+        );
+      }
+    },
+    onResolvePending(api, state, side, pending, choice) {
+      const f = api.findCreature(state, choice);
+      if (f) api.removeCreature(state, f.side, f.creature, 'discard', { killerSide: side });
+      const left = Number(pending.extra?.left ?? 1) - 1;
+      const cutoffPower = Number(pending.extra?.power ?? 0);
+      if (left > 0) {
+        const remain = api.allCreatures(state).filter((cr) => {
+          const cf = api.findCreature(state, cr.uid);
+          return cf ? api.getCreaturePower(state, cf.side, cf.creature) === cutoffPower : false;
+        });
+        if (remain.length > 0) {
+          api.promptCreature(state, side, pending.sourceUid, pending.sourceName, remain, '071', 'fates-tie', `「三道厄运」：继续选择力量 ${cutoffPower} 的平手生物（剩余 ${left} 个）`, { left, power: cutoffPower });
+        }
+      }
     },
   },
 
@@ -758,17 +799,17 @@ export const DIS_HANDLERS: Record<string, CardHandler> = {
   // 103 鸿毛鬼: 遁行。每次1个生物被摧毁，其对手获得1琥魄。(Handled in onAnyCreatureDestroyed)
   '103': { passive: true },
 
-  // 104 真祖魔: 你必须失去3琥魄才能打出真祖魔。嘲讽。摧毁：获得5琥魄。
+  // 104 占星魔（原名真祖魔，勘误改名）: 你必须失去3琥魄才能打出占星魔。嘲讽。摧毁：获得5琥魄。
   '104': {
     canPlay(_api, state, side) {
       return state.players[side].amber >= 3;
     },
     onPlay(api, state, side) {
       api.loseAmber(state, side, 3);
-      api.addLog(state, side, `${api.sideLabel(side)}支付 3 琥珀召唤了「真祖魔」！`, 'amber');
+      api.addLog(state, side, `${api.sideLabel(side)}支付 3 琥珀召唤了「占星魔」！`, 'amber');
     },
     onDestroyed(api, state, ownerSide) {
-      api.gainAmber(state, ownerSide, 5, '「真祖魔」摧毁爆发');
+      api.gainAmber(state, ownerSide, 5, '「占星魔」摧毁爆发');
     },
   },
 

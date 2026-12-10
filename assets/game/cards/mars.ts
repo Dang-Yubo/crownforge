@@ -406,14 +406,18 @@ export const MARS_HANDLERS: Record<string, CardHandler> = {
     },
   },
 
-  // 183 定制病毒: 万能：牺牲定制病毒。清除你手牌中的1个生物。摧毁所有与被清除生物具有至少1个同样特性的生物。
+  // 183 定制病毒（勘误）: 万能：摧毁定制病毒。你可以清除你手牌中的1个生物。如果你这么做，摧毁所有与被清除生物具有至少1个同样特性的生物。
   '183': {
     hasOmni: true,
     onArtifactAction(api, state, side, art) {
       api.removeArtifact(state, side, art, 'discard');
+      api.addLog(state, side, `${api.sideLabel(side)}摧毁了「定制病毒」！`, 'combat');
       const creaturesInHand = state.players[side].hand.filter((c) => c.card.type === '生物');
       if (creaturesInHand.length > 0) {
-        api.promptHand(state, side, art.uid, art.card.name, creaturesInHand, '183', 'virus', '「定制病毒」：选择手牌中 1 个生物清除，摧毁场上所有同特性生物');
+        api.promptHand(state, side, art.uid, art.card.name, creaturesInHand, '183', 'virus', '「定制病毒」：可选择手牌中 1 个生物清除，摧毁场上所有同特性生物（或跳过）', {
+          optional: true,
+          skipLabel: '跳过不清除',
+        });
       }
     },
     onResolvePending(api, state, side, _p, choice) {
@@ -471,13 +475,16 @@ export const MARS_HANDLERS: Record<string, CardHandler> = {
     },
   },
 
-  // 186 孵化舱: 万能：展示你手牌中的1个火星生物。如果你这么做，将其归档。
+  // 186 孵化舱（勘误）: 万能：你可以展示你手牌中的1个火星生物。如果你这么做，将其归档。
   '186': {
     hasOmni: true,
     onArtifactAction(api, state, side, art) {
       const marsCr = state.players[side].hand.filter((c) => c.card.houseId === 'mars' && c.card.type === '生物');
       if (marsCr.length > 0) {
-        api.promptHand(state, side, art.uid, art.card.name, marsCr, '186', 'incubate', '「孵化舱」：选择手牌中 1 个火星生物归档');
+        api.promptHand(state, side, art.uid, art.card.name, marsCr, '186', 'incubate', '「孵化舱」：可选择手牌中 1 个火星生物归档（或跳过）', {
+          optional: true,
+          skipLabel: '跳过不归档',
+        });
       }
     },
     onResolvePending(api, state, side, _p, choice) {

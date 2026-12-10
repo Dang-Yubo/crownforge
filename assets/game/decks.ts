@@ -191,6 +191,15 @@ export function generateRandomHousePod(houseId: HouseId): string[] {
     add(pick);
   }
 
+  // One-way bundle rule: if Untamed pod includes 巨熊长笛 (#340), guarantee at least 1 远古巨熊 (#345);
+  // having 远古巨熊 (#345) does NOT require 巨熊长笛 (#340).
+  if (houseId === 'untamed' && result.includes('340') && !result.includes('345')) {
+    const crIdx = result.findIndex((n) => getCardByNumber(n).type === '生物');
+    if (crIdx >= 0) {
+      result[crIdx] = '345';
+    }
+  }
+
   result.sort();
   return result;
 }

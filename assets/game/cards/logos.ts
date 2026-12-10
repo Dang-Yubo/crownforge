@@ -136,11 +136,11 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
     },
   },
 
-  // 115 图书馆通行证: 打出：本回合剩余时间内，每次你打出另一张卡牌，抽取1张卡牌。
+  // 115 图书馆通行证（勘误）: 打出：本回合剩余时间内，每次你打出另一张卡牌，抽取1张卡牌。清除图书馆通行证。
   '115': {
     onPlay(api, state, side) {
       state.players[side].libraryAccessCount += 1;
-      api.addLog(state, side, '「图书馆通行证」启动：本回合每打出一张牌额外抽取 1 张牌！', 'info');
+      api.addLog(state, side, '「图书馆通行证」启动并已被清除：本回合每打出另一张牌额外抽取 1 张牌！', 'info');
     },
   },
 
@@ -538,15 +538,27 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
     },
   },
 
-  // 141 嗜睡体: 打出：你的对手弃掉所有其归档的卡牌。每有1张以此方式弃掉的卡牌，你获得1琥魄。
+  // 141 嗜睡体（对齐官方FAQ：被收集样本/群体诱拐放入对手档案的我方生物离开时改为回手，不视为弃掉也不给琥珀）
   '141': {
     onPlay(api, state, side) {
       const opp = state.players[api.otherSide(side)];
-      const n = opp.archive.length;
-      if (n > 0) {
-        opp.discard.push(...opp.archive.splice(0));
-        api.gainAmber(state, side, n, '「嗜睡体」清毁敌方归档');
+      const foreignMap = opp.archiveForeignOwners ?? {};
+      const items = opp.archive.splice(0);
+      let discardedCount = 0;
+      let returnedForeign = 0;
+      for (const inst of items) {
+        const trueOwner = foreignMap[inst.uid];
+        if (trueOwner && trueOwner !== opp.side) {
+          state.players[trueOwner].hand.push(inst);
+          returnedForeign += 1;
+        } else {
+          opp.discard.push(inst);
+          discardedCount += 1;
+        }
       }
+      opp.archiveForeignOwners = {};
+      if (discardedCount > 0) api.gainAmber(state, side, discardedCount, '「嗜睡体」清毁敌方归档');
+      if (returnedForeign > 0) api.addLog(state, side, `「嗜睡体」触发：${returnedForeign} 张被诱拐卡牌改回原所有者手牌（不计弃掉）。`, 'info');
     },
   },
 
@@ -599,9 +611,9 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
   // 145 母机: 在你的“抽取卡牌”阶段，你额外补充1张手牌。(Handled in endTurn)
   '145': { passive: true },
 
-  // 146 中子鲨鱼: 打出/战斗/收获：摧毁1个敌方生物或神器，摧毁1个友方生物或神器。弃掉你牌库顶的1张卡牌。如果该卡牌不是逻机卡牌，再次触发本效果。
+  // 146 中子鲨鱼（对齐 P35 官方 FAQ：若中子鲨鱼自身已被摧毁离场，则其能力不再有效，不可再次触发！）
   '146': {
-    onPlay(api, state, side) {
+    onPlay(api, state, side, ctx) {
       const oppSide = api.otherSide(side);
       const p = state.players[side];
       const opp = state.players[oppSide];
@@ -613,7 +625,7 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
         if (oppT) api.removeCreature(state, oppSide, oppT, 'discard', { killerSide: side });
         else if (oppA) api.removeArtifact(state, oppSide, oppA, 'discard');
 
-        const myT = p.battleline.find((c) => c.card.number !== '146') ?? p.battleline[0];
+        const myT = p.battleline.find((c) => c.uid !== ctx.sourceUid) ?? p.battleline[0];
         const myA = p.artifacts[0];
         if (myT) api.removeCreature(state, side, myT, 'discard', { killerSide: side });
         else if (myA) api.removeArtifact(state, side, myA, 'discard');
@@ -622,6 +634,8 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
         const top = p.deck.pop()!;
         p.discard.push(top);
         api.addLog(state, side, `「中子鲨鱼」第 ${loops} 轮湮灭并弃掉牌库顶「${top.card.name}」（${top.card.house}）。`, 'combat');
+        // Per Official FAQ (p35): if Neutron Shark itself left play, stop immediately!
+        if (!p.battleline.some((c) => c.uid === ctx.sourceUid)) break;
         if (top.card.houseId === 'logos') break;
         if (p.battleline.length + p.artifacts.length === 0 && opp.battleline.length + opp.artifacts.length === 0) break;
       }
@@ -778,13 +792,13 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
   // 156 维兰鉴定师: 每次你使用1个神器，获得1琥魄。(Handled in useArtifactAction)
   '156': { passive: true },
 
-  // 157 实验疗法: 本生物属于所有势力。打出：击晕并横置本生物。
+  // 157 实验疗法（勘误）: 本生物使用时可以视为属于当前势力。打出：击晕并横置本生物。
   '157': {
     onPlay(api, state, side, ctx) {
       if (ctx.attachedTo) {
         ctx.attachedTo.creature.stunned = true;
         ctx.attachedTo.creature.exhausted = true;
-        api.addLog(state, side, `「实验疗法」附着于「${ctx.attachedTo.creature.card.name}」：现属于所有势力（已击晕并横置）。`, 'info');
+        api.addLog(state, side, `「实验疗法」附着于「${ctx.attachedTo.creature.card.name}」：使用时可视为属于当前势力（已击晕并横置）。`, 'info');
       }
     },
   },

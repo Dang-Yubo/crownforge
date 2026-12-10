@@ -67,7 +67,7 @@
     },
     {
       "id": "untamed",
-      "name": "狂野",
+      "name": "狂兽",
       "nameEn": "Untamed",
       "icon": "images/house-untamed.png",
       "color": "#9463c9",
@@ -1415,7 +1415,7 @@
       "traits": [],
       "rarity": "罕见",
       "rarityEn": "Uncommon",
-      "effect": "打出：对每个生物造成1点伤害。如果你的对手上个回合锻造过钥匙，对每个生物造成额外3点伤害。",
+      "effect": "打出：对每个生物造成1点伤害。如果你的对手上个回合锻造过钥匙，改为对每个生物造成4点伤害。",
       "flavor": null,
       "onAsmodeeSite": true,
       "asmodeeImageUrl": "https://www.asmodee.com.cn/web/image/40982"
@@ -2270,7 +2270,7 @@
       "houseId": "dis",
       "house": "冥府",
       "houseEn": "Dis",
-      "name": "真祖魔",
+      "name": "占星魔",
       "nameEn": "Truebaru",
       "type": "生物",
       "typeEn": "Creature",
@@ -2282,7 +2282,7 @@
       ],
       "rarity": "稀有",
       "rarityEn": "Rare",
-      "effect": "你必须失去3琥魄才能打出真祖魔。\n嘲讽。（本生物的相邻生物除非具有嘲讽，否则无法受到攻击。）\n摧毁：获得5琥魄。",
+      "effect": "你必须失去3琥魄才能打出占星魔。\n嘲讽。（本生物的相邻生物除非具有嘲讽，否则无法受到攻击。）\n摧毁：获得5琥魄。",
       "flavor": null,
       "onAsmodeeSite": true,
       "asmodeeImageUrl": "https://www.asmodee.com.cn/web/image/41022"
@@ -2502,7 +2502,7 @@
       "traits": [],
       "rarity": "普通",
       "rarityEn": "Common",
-      "effect": "打出：本回合剩余时间内，每次你打出另一张卡牌，抽取1张卡牌。",
+      "effect": "打出：本回合剩余时间内，每次你打出另一张卡牌，抽取1张卡牌。清除图书馆通行证。",
       "flavor": null,
       "onAsmodeeSite": false,
       "asmodeeImageUrl": null
@@ -3420,7 +3420,7 @@
       "traits": [],
       "rarity": "罕见",
       "rarityEn": "Uncommon",
-      "effect": "本生物属于所有势力。\n打出：击晕并横置本生物。",
+      "effect": "本生物使用时可以视为属于当前势力。\n打出：击晕并横置本生物。",
       "flavor": "“坦白说，我们是为了研究。那你感觉怎么样？”",
       "onAsmodeeSite": true,
       "asmodeeImageUrl": "https://www.asmodee.com.cn/web/image/41082"
@@ -3948,7 +3948,7 @@
       ],
       "rarity": "稀有",
       "rarityEn": "Rare",
-      "effect": "万能：牺牲定制病毒。清除你手牌中的1个生物。摧毁所有与被清除生物具有至少1个同样特性的生物。",
+      "effect": "万能：摧毁定制病毒。你可以清除你手牌中的1个生物。如果你这么做，摧毁所有与被清除生物具有至少1个同样特性的生物。",
       "flavor": null,
       "onAsmodeeSite": true,
       "asmodeeImageUrl": "https://www.asmodee.com.cn/web/image/41108"
@@ -4014,7 +4014,7 @@
       ],
       "rarity": "稀有",
       "rarityEn": "Rare",
-      "effect": "万能：展示你手牌中的1个火星生物。如果你这么做，将其归档。",
+      "effect": "万能：你可以展示你手牌中的1个火星生物。如果你这么做，将其归档。",
       "flavor": "熔炉秘境中大部分火星人都是从这些水箱里出来的。",
       "onAsmodeeSite": true,
       "asmodeeImageUrl": "https://www.asmodee.com.cn/web/image/41111"
@@ -5773,7 +5773,7 @@
       "traits": [],
       "rarity": "普通",
       "rarityEn": "Common",
-      "effect": "打出：如果你对手的琥魄多于你，你窃取1琥魄。如果你对手的琥魄仍然多于你，重复本卡牌效果。",
+      "effect": "打出：如果你对手的琥魄多于你，你窃取1琥魄。如果你对手的琥魄仍然多于你，重复此前的效果。",
       "flavor": "“艰难的交易。”——老布鲁诺",
       "onAsmodeeSite": true,
       "asmodeeImageUrl": "https://www.asmodee.com.cn/web/image/41244"
@@ -6538,7 +6538,7 @@
       ],
       "rarity": "罕见",
       "rarityEn": "Uncommon",
-      "effect": "遁行。（每个回合本生物第一次受到攻击时，不受到伤害。）\n打出：窃取2琥魄。\n离场：你的对手窃取2琥魄。",
+      "effect": "遁行。（每个回合本生物第一次受到攻击时，不受到伤害。）\n打出：窃取2琥魄。如果老鼠麦格达离场，你的对手窃取2琥魄。",
       "flavor": null,
       "onAsmodeeSite": true,
       "asmodeeImageUrl": "https://www.asmodee.com.cn/web/image/41280"
@@ -6881,7 +6881,7 @@
     {
       "number": "319",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "协同狩猎",
       "nameEn": "Cooperative Hunting",
@@ -6901,7 +6901,7 @@
     {
       "number": "320",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "好奇",
       "nameEn": "Curiosity",
@@ -6921,7 +6921,7 @@
     {
       "number": "321",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "丰饶颂歌",
       "nameEn": "Fertility Chant",
@@ -6941,7 +6941,7 @@
     {
       "number": "322",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "雾堤",
       "nameEn": "Fogbank",
@@ -6961,7 +6961,7 @@
     {
       "number": "323",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "满月",
       "nameEn": "Full Moon",
@@ -6981,7 +6981,7 @@
     {
       "number": "324",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "藤蔓缠绕",
       "nameEn": "Grasping Vines",
@@ -7001,7 +7001,7 @@
     {
       "number": "325",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "钥匙充电",
       "nameEn": "Key Charge",
@@ -7021,7 +7021,7 @@
     {
       "number": "326",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "生命之网",
       "nameEn": "Lifeweb",
@@ -7041,7 +7041,7 @@
     {
       "number": "327",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "林木迷途",
       "nameEn": "Lost in the Woods",
@@ -7061,7 +7061,7 @@
     {
       "number": "328",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "拟态",
       "nameEn": "Mimicry",
@@ -7081,7 +7081,7 @@
     {
       "number": "329",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "自然召唤",
       "nameEn": "Nature’s Call",
@@ -7101,7 +7101,7 @@
     {
       "number": "330",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "夜行演习",
       "nameEn": "Nocturnal Maneuver",
@@ -7121,7 +7121,7 @@
     {
       "number": "331",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "凶险荒野",
       "nameEn": "Perilous Wild",
@@ -7141,7 +7141,7 @@
     {
       "number": "332",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "二次生长",
       "nameEn": "Regrowth",
@@ -7161,7 +7161,7 @@
     {
       "number": "333",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "拯救族群",
       "nameEn": "Save the Pack",
@@ -7181,7 +7181,7 @@
     {
       "number": "334",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "侦察",
       "nameEn": "Scout",
@@ -7201,7 +7201,7 @@
     {
       "number": "335",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "万兽狂奔",
       "nameEn": "Stampede",
@@ -7221,7 +7221,7 @@
     {
       "number": "336",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "典型性感冒",
       "nameEn": "The Common Cold",
@@ -7241,7 +7241,7 @@
     {
       "number": "337",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "呼叫部队",
       "nameEn": "Troop Call",
@@ -7261,7 +7261,7 @@
     {
       "number": "338",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "活力恢复",
       "nameEn": "Vigor",
@@ -7281,7 +7281,7 @@
     {
       "number": "339",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "召回真言",
       "nameEn": "Word of Returning",
@@ -7301,7 +7301,7 @@
     {
       "number": "340",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "巨熊长笛",
       "nameEn": "Bear Flute",
@@ -7323,7 +7323,7 @@
     {
       "number": "341",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "忘忧种子",
       "nameEn": "Nepenthe Seed",
@@ -7345,7 +7345,7 @@
     {
       "number": "342",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "平衡仪式",
       "nameEn": "Ritual of Balance",
@@ -7367,7 +7367,7 @@
     {
       "number": "343",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "狩猎仪式",
       "nameEn": "Ritual of the Hunt",
@@ -7389,7 +7389,7 @@
     {
       "number": "344",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "世界之树",
       "nameEn": "World Tree",
@@ -7411,7 +7411,7 @@
     {
       "number": "345",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "远古巨熊",
       "nameEn": "Ancient Bear",
@@ -7433,7 +7433,7 @@
     {
       "number": "346",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "粗枝",
       "nameEn": "Bigtwig",
@@ -7455,7 +7455,7 @@
     {
       "number": "347",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "荒野森巫",
       "nameEn": "Witch of the Wilds",
@@ -7478,7 +7478,7 @@
     {
       "number": "348",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "荆刺幼蛆",
       "nameEn": "Briar Grubbling",
@@ -7501,7 +7501,7 @@
     {
       "number": "349",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "乔塔·哈兹利",
       "nameEn": "Chota Hazri",
@@ -7524,7 +7524,7 @@
     {
       "number": "350",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "露珠妖精",
       "nameEn": "Dew Faerie",
@@ -7546,7 +7546,7 @@
     {
       "number": "351",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "花粉仙子",
       "nameEn": "Dust Pixie",
@@ -7568,7 +7568,7 @@
     {
       "number": "352",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "芙拉可西亚",
       "nameEn": "Flaxia",
@@ -7590,7 +7590,7 @@
     {
       "number": "353",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "毛茸茸的格鲁恩",
       "nameEn": "Fuzzy Gruen",
@@ -7612,7 +7612,7 @@
     {
       "number": "354",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "巨型树懒",
       "nameEn": "Giant Sloth",
@@ -7634,7 +7634,7 @@
     {
       "number": "355",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "哈喇喀",
       "nameEn": "Halacor",
@@ -7656,7 +7656,7 @@
     {
       "number": "356",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "蜘蛛因卡",
       "nameEn": "Inka the Spider",
@@ -7678,7 +7678,7 @@
     {
       "number": "357",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "金德里丝·远射",
       "nameEn": "Kindrith Longshot",
@@ -7701,7 +7701,7 @@
     {
       "number": "358",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "嗅鼻鳄",
       "nameEn": "Snufflegator",
@@ -7723,7 +7723,7 @@
     {
       "number": "359",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "疤痕蛮兽卢普",
       "nameEn": "Lupo the Scarred",
@@ -7745,7 +7745,7 @@
     {
       "number": "360",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "猛力虎",
       "nameEn": "Mighty Tiger",
@@ -7767,7 +7767,7 @@
     {
       "number": "361",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "魔壳蟹",
       "nameEn": "Murmook",
@@ -7789,7 +7789,7 @@
     {
       "number": "362",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "蘑菇人",
       "nameEn": "Mushroom Man",
@@ -7812,7 +7812,7 @@
     {
       "number": "363",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "尼弗猿猴",
       "nameEn": "Niffle Ape",
@@ -7835,7 +7835,7 @@
     {
       "number": "364",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "尼弗女王",
       "nameEn": "Niffle Queen",
@@ -7858,7 +7858,7 @@
     {
       "number": "365",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "食人猴",
       "nameEn": "Piranha Monkeys",
@@ -7880,7 +7880,7 @@
     {
       "number": "366",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "泰莉嘉",
       "nameEn": "Teliga",
@@ -7903,7 +7903,7 @@
     {
       "number": "367",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "猎手森巫",
       "nameEn": "Hunting Witch",
@@ -7926,7 +7926,7 @@
     {
       "number": "368",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "神目森巫",
       "nameEn": "Witch of the Eye",
@@ -7949,7 +7949,7 @@
     {
       "number": "369",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "巨熊之道",
       "nameEn": "Way of the Bear",
@@ -7969,7 +7969,7 @@
     {
       "number": "370",
       "houseId": "untamed",
-      "house": "狂野",
+      "house": "狂兽",
       "houseEn": "Untamed",
       "name": "野狼之道",
       "nameEn": "Way of the Wolf",

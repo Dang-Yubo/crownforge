@@ -3,18 +3,19 @@ import type { CardHandler } from './card-api.ts';
 
 /** Complete implementations for ALL 52 Shadows cards (267–318). */
 export const SHADOWS_HANDLERS: Record<string, CardHandler> = {
-  // 267 诱导消费: 打出：如果你对手的琥魄多于你，你窃取1琥魄。如果你对手的琥魄仍然多于你，重复本卡牌效果。
+  // 267 诱导消费（勘误+FAQ）: 打出：如果你对手的琥魄多于你，你窃取1琥魄。如果你对手的琥魄仍然多于你，重复此前的效果。（最多触发2次，共窃取至多2琥珀！）
   '267': {
     onPlay(api, state, side) {
       const opp = state.players[api.otherSide(side)];
       const p = state.players[side];
       let total = 0;
-      while (opp.amber > p.amber && total < 20) {
-        const s = api.stealAmber(state, side, 1);
-        if (s === 0) break;
-        total += s;
+      if (opp.amber > p.amber) {
+        total += api.stealAmber(state, side, 1);
+        if (opp.amber > p.amber) {
+          total += api.stealAmber(state, side, 1);
+        }
       }
-      if (total > 0) api.addLog(state, side, `「诱导消费」连环窃取了 ${total} 琥珀！`, 'amber');
+      if (total > 0) api.addLog(state, side, `「诱导消费」窃取了 ${total} 琥珀（勘误版至多触发 2 次）！`, 'amber');
     },
   },
 
@@ -488,7 +489,7 @@ export const SHADOWS_HANDLERS: Record<string, CardHandler> = {
     },
   },
 
-  // 303 老鼠麦格达: 遁行。打出：窃取2琥魄。离场：你的对手窃取2琥魄。
+  // 303 老鼠麦格达（勘误）: 遁行。打出：窃取2琥魄。如果老鼠麦格达离场，你的对手窃取2琥魄。
   '303': {
     onPlay(api, state, side) { api.stealAmber(state, side, 2); },
     onLeavesPlay(api, state, ownerSide) {

@@ -1232,13 +1232,14 @@ export function installBattleUi(
 
     if (state.phase === 'choose-house') {
       const eligibleHouses = getEligibleHousesToChoose(state, 'player');
+      const displayHouses = [...new Set<HouseId>([...p.houses, ...eligibleHouses])];
       decisionTitleEl.textContent = '请选择本回合激活势力';
-      decisionSubEl.textContent = eligibleHouses.length < p.houses.length
+      decisionSubEl.textContent = eligibleHouses.length < displayHouses.length
         ? '受场上/卡牌效果限制，仅高亮势力为本回合合法选项'
         : '点击任意势力徽章，本回合可打出、弃置并使用该势力的全部卡牌';
       const orbs = doc.createElement('div');
       orbs.className = 'house-orbs-row';
-      for (const h of p.houses) {
+      for (const h of displayHouses) {
         const allowed = eligibleHouses.includes(h);
         const handCnt = p.hand.filter((c) => c.card.houseId === h).length;
         const boardCnt = p.battleline.filter((c) => c.card.houseId === h && !c.exhausted).length +
