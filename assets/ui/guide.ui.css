@@ -2687,12 +2687,35 @@
   color: #fff9e0;
 }
 
-.dl-row-dot {
+.dl-row-rarity {
   flex-shrink: 0;
-  width: 6px;
-  height: 6px;
-  transform: rotate(45deg);
-  background: #d9a03d;
+  width: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.dl-row-rarity.rarity-common {
+  color: #dcd4c4;
+  font-size: 9px;
+}
+
+.dl-row-rarity.rarity-uncommon {
+  color: #79d4e8;
+  font-size: 11px;
+}
+
+.dl-row-rarity.rarity-rare {
+  color: #f6c445;
+  font-size: 12px;
+}
+
+.dl-row-rarity.rarity-special {
+  color: #ff8ef0;
+  font-size: 13px;
+  font-weight: 800;
 }
 
 .dl-row-name {

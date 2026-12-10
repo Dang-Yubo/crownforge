@@ -12,9 +12,12 @@ function bootStandalone(): void {
 
   const shadow = host.attachShadow({ mode: 'open' });
 
+  const ver = (globalThis as { __CF_BUILD_VER__?: string }).__CF_BUILD_VER__ ?? '';
+  const suffix = ver ? `?v=${ver}` : '';
+
   const styleLink = document.createElement('link');
   styleLink.rel = 'stylesheet';
-  styleLink.href = './guide.ui.css';
+  styleLink.href = `./guide.ui.css${suffix}`;
   shadow.appendChild(styleLink);
 
   const tpl = document.getElementById('cf-ui-template') as HTMLTemplateElement | null;
@@ -27,7 +30,7 @@ function bootStandalone(): void {
   const ui: UiInstance = {
     host,
     signal: ac.signal,
-    resourceUrl: (rel: string) => `./${rel.replace(/^\.?\//, '')}`,
+    resourceUrl: (rel: string) => ({ ok: true as const, value: `./${rel.replace(/^\.?\//, '')}${suffix}` }),
     dispose: () => {
       ac.abort();
       host.remove();

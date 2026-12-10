@@ -263,9 +263,18 @@ function serveStaticDir(req, res, pathname, rootDir) {
     if (innerExt && MIME_TYPES[innerExt]) ext = innerExt;
   }
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+  const stat = fs.statSync(filePath);
+  const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+  if (req.headers['if-none-match'] === etag) {
+    res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' });
+    res.end();
+    return;
+  }
+  const isCode = ext === '.html' || ext === '.js' || ext === '.mjs' || ext === '.css';
   const headers = {
     'Content-Type': contentType,
-    'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=86400',
+    'ETag': etag,
+    'Cache-Control': isCode ? 'no-cache, no-store, must-revalidate' : 'no-cache',
   };
   if (rootDir === RELEASE_DIR) {
     headers['Cross-Origin-Opener-Policy'] = 'same-origin';

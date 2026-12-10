@@ -1540,7 +1540,20 @@ function consumeOffHouseUseAllowance(state: BattleState, side: PlayerSide, house
 export function reapWithCreature(state: BattleState, side: PlayerSide, uid: string): boolean {
   const p = state.players[side];
   const cr = p.battleline.find((c) => c.uid === uid);
-  if (!cr || !canCreatureReapOrAction(state, side, cr)) return false;
+  if (!cr) return false;
+  // Stunned creatures usable via fight-only effects (008 追随领袖 / 004 铁血战友 / 249 战争天启骑士) can still exhaust to remove Stun!
+  if (cr.stunned) {
+    if (!canUseCreature(state, side, cr)) return false;
+    cr.exhausted = true;
+    cr.usedThisTurn = true;
+    p.creaturesUsedThisTurn += 1;
+    consumeOffHouseUseAllowance(state, side, cr.card.houseId);
+    recordRuleOfSix(state, cr.card.name);
+    cr.stunned = false;
+    addLog(state, side, `「${cr.card.name}」横置并解除了击晕状态。`, 'info');
+    return true;
+  }
+  if (!canCreatureReapOrAction(state, side, cr)) return false;
 
   cr.exhausted = true;
   const isFirstUse = !cr.usedThisTurn;
@@ -1548,12 +1561,6 @@ export function reapWithCreature(state: BattleState, side: PlayerSide, uid: stri
   p.creaturesUsedThisTurn += 1;
   consumeOffHouseUseAllowance(state, side, cr.card.houseId);
   recordRuleOfSix(state, cr.card.name);
-
-  if (cr.stunned) {
-    cr.stunned = false;
-    addLog(state, side, `「${cr.card.name}」横置并解除了击晕状态。`, 'info');
-    return true;
-  }
 
   // 108 次元门: reap steals instead of gaining!
   if (p.dimensionDoorActive) {

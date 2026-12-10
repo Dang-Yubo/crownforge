@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Builds the 100% engine-free standalone web bundle of CrownForge into standalone-dist/.
 // Works with ZERO @forgeax/engine runtime — needs only Node.js >= 22 (and esbuild via local node_modules or npx).
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -70,8 +71,18 @@ async function main() {
   fs.copyFileSync(cssPath, outCss);
   copyDir(path.join(UI_DIR, 'images'), path.join(OUT_DIR, 'images'));
 
-  // Build index.html embedding guide.ui.html cleanly inside <template>
+  // Build index.html embedding guide.ui.html cleanly inside <template> with cache-busting build version!
+  const jsBuf = fs.readFileSync(outJs);
+  const cssBuf = fs.readFileSync(outCss);
   const uiHtml = fs.readFileSync(path.join(UI_DIR, 'guide.ui.html'), 'utf8');
+  const buildVer = crypto
+    .createHash('sha1')
+    .update(jsBuf)
+    .update(cssBuf)
+    .update(uiHtml)
+    .digest('hex')
+    .slice(0, 10);
+
   const indexHtml = `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -94,7 +105,8 @@ async function main() {
   <template id="cf-ui-template">
 ${uiHtml}
   </template>
-  <script type="module" src="./app.js"></script>
+  <script>window.__CF_BUILD_VER__ = "${buildVer}";</script>
+  <script type="module" src="./app.js?v=${buildVer}"></script>
 </body>
 </html>
 `;
@@ -102,8 +114,6 @@ ${uiHtml}
   fs.writeFileSync(outHtml, indexHtml, 'utf8');
 
   // Report exact initial payload sizes
-  const jsBuf = fs.readFileSync(outJs);
-  const cssBuf = fs.readFileSync(outCss);
   const htmlBuf = fs.readFileSync(outHtml);
   const gz = (b) => (zlib.gzipSync(b, { level: 6 }).length / 1024).toFixed(1);
   const kb = (b) => (b.length / 1024).toFixed(1);

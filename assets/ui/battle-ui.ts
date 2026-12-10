@@ -1033,7 +1033,7 @@ export function installBattleUi(
       frameImg.src = resolveAsset(rarityFrameFile(cr.card.rarity));
       frameImg.draggable = false;
 
-      const kw = creatureKeywords(cr);
+      const kw = creatureKeywords(cr, state, side);
       const pow = getCreaturePower(state, side, cr);
       const remHp = Math.max(0, pow - cr.damage);
       const remArm = getRemainingArmor(state, side, cr);

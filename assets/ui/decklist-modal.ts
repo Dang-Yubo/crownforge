@@ -7,6 +7,13 @@ const HOUSE_ICON: Record<HouseId, string> = Object.fromEntries(
   KEYFORGE_HOUSES.map((h) => [h.id, h.icon]),
 ) as Record<HouseId, string>;
 
+function rarityBadgeInfo(rarity: KeyforgeCard['rarity']): { sym: string; cls: string; label: string } {
+  if (rarity === '普通') return { sym: '●', cls: 'rarity-common', label: '普通' };
+  if (rarity === '罕见') return { sym: '◆', cls: 'rarity-uncommon', label: '高级' };
+  if (rarity === '稀有') return { sym: '★', cls: 'rarity-rare', label: '稀有' };
+  return { sym: '✧', cls: 'rarity-special', label: '特殊' };
+}
+
 export interface DecklistModalController {
   open(deck: ArchonDeck, badgeText?: string): void;
   close(): void;
@@ -86,9 +93,12 @@ export function installDecklistModal(
         row.className = 'dl-row';
         row.setAttribute('data-dl-card', card.number);
 
+        const rb = rarityBadgeInfo(card.rarity);
         const dot = doc.createElement('span');
-        dot.className = 'dl-row-dot';
-        dot.setAttribute('aria-hidden', 'true');
+        dot.className = `dl-row-rarity ${rb.cls}`;
+        dot.textContent = rb.sym;
+        dot.title = rb.label;
+        dot.setAttribute('aria-label', rb.label);
 
         const nameSpan = doc.createElement('span');
         nameSpan.className = 'dl-row-name';
