@@ -234,6 +234,7 @@ export const BROBNAR_HANDLERS: Record<string, CardHandler> = {
         milled += 1;
         if (top.card.houseId === 'brobnar' && top.card.type === '生物') {
           p.hand.push(top);
+          api.emitDeckTopFx(state, side, top.card, 'hand');
           api.addLog(state, side, `「吹响号角」弃牌 ${milled} 张，检索到蛮族生物「${top.card.name}」加入手牌！`, 'info');
           return;
         }

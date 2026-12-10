@@ -408,6 +408,7 @@ export const UNTAMED_HANDLERS: Record<string, CardHandler> = {
       if (found > 0) {
         p.deck.push(...p.discard.splice(0));
         api.shuffle(p.deck);
+        api.emitShuffleFx(state, side, '巨熊长笛洗牌');
       }
       api.addLog(state, side, `「巨熊长笛」检索到 ${found} 张「远古巨熊」加入手牌！`, 'info');
     },

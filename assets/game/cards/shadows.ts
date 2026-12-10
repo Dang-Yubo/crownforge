@@ -332,6 +332,7 @@ export const SHADOWS_HANDLERS: Record<string, CardHandler> = {
       if (p.amber > 0) {
         p.amber -= 1;
         art.amberOnCard = (art.amberOnCard ?? 0) + 1;
+        api.emitArtifactAmberStore(state, side, art.uid, 1);
         api.addLog(state, side, `「安全场所」存入 1 琥珀（当前共 ${art.amberOnCard} 琥珀，可用于熔铸）。`, 'amber');
       }
     },

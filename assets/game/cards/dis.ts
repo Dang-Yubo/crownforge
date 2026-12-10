@@ -18,6 +18,7 @@ export const DIS_HANDLERS: Record<string, CardHandler> = {
         const top = vp.deck.pop();
         if (!top) return;
         vp.discard.push(top);
+        api.emitDeckTopFx(state, victim, top.card, 'discard');
         const matches = vp.hand.filter((c) => c.card.houseId === top.card.houseId).length;
         if (matches > 0) api.gainAmber(state, gainer, matches, `「公平游戏」命中「${top.card.house}」`);
         else api.addLog(state, gainer, `「公平游戏」弃掉${api.sideLabel(victim)}牌库顶「${top.card.name}」（${top.card.house}），手牌无匹配。`, 'info');
@@ -493,6 +494,7 @@ export const DIS_HANDLERS: Record<string, CardHandler> = {
       const count = p.hand.length + p.discard.length;
       p.deck.push(...p.hand.splice(0), ...p.discard.splice(0));
       api.shuffle(p.deck);
+      api.emitShuffleFx(state, side, '尖啸山洞洗牌');
       api.addLog(state, side, `「尖啸山洞」将手牌与弃牌堆共 ${count} 张卡牌洗回牌库！`, 'info');
     },
   },

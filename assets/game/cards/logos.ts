@@ -82,6 +82,7 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
       }
       p.deck.push(...p.discard.splice(0));
       api.shuffle(p.deck);
+      api.emitShuffleFx(state, side, '穿越自助洗牌');
       api.addLog(state, side, found
         ? '「穿越自助」检索「时间旅行者」置入手牌，并将弃牌堆洗回牌库！'
         : '「穿越自助」未找到「时间旅行者」，已将弃牌堆洗回牌库。', 'info');
@@ -200,6 +201,7 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
       const top = p.deck.pop();
       if (top) {
         p.archive.push(top);
+        api.emitDeckTopFx(state, side, top.card, 'archive');
         api.addLog(state, side, '「随机存取档案」将牌库顶 1 张卡牌放入归档区。', 'info');
       }
     },
@@ -227,6 +229,7 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
       p.deck = p.discard;
       p.discard = oldDeck;
       api.shuffle(p.deck);
+      api.emitShuffleFx(state, side, '时间逆转洗牌');
       api.addLog(state, side, `「时间逆转」交换了牌库（现 ${p.deck.length} 张）与弃牌堆（现 ${p.discard.length} 张）并洗牌！`, 'info');
     },
   },
@@ -301,6 +304,7 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
       }
       const top = p.deck.pop();
       if (top) {
+        api.emitDeckTopFx(state, side, top.card, 'play');
         api.addLog(state, side, `「狂野虫洞」直接打出了牌库顶的「${top.card.name}」！`, 'info');
         api.playCardDirectly(state, side, top, { free: true });
       }
@@ -340,9 +344,11 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
       if (!top) return;
       if (top.card.houseId === choice) {
         p.deck.pop();
+        api.emitDeckTopFx(state, side, top.card, 'play');
         api.addLog(state, side, `「混乱传送门」命中「${top.card.name}」，立即打出！`, 'info');
         api.playCardDirectly(state, side, top, { free: true });
       } else {
+        api.emitDeckTopFx(state, side, top.card, 'reveal');
         api.addLog(state, side, `「混乱传送门」展示了牌库顶「${top.card.name}」（${top.card.house}），未命中。`, 'info');
       }
     },
@@ -426,6 +432,7 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
       if (p.amber > 0) {
         p.amber -= 1;
         art.amberOnCard = (art.amberOnCard ?? 0) + 1;
+        api.emitArtifactAmberStore(state, side, art.uid, 1);
         api.addLog(state, side, `「袋中宇宙」安全存入 1 琥珀（当前存有 ${art.amberOnCard} 琥珀，可用于熔铸）。`, 'amber');
       }
     },
@@ -736,6 +743,7 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
       const top = p.deck.pop();
       if (top) {
         p.archive.push(top);
+        api.emitDeckTopFx(state, ownerSide, top.card, 'archive');
         api.addLog(state, ownerSide, '「研究型替工者」摧毁遗愿：将牌库顶 1 张牌放入归档区！', 'info');
       }
     },
@@ -781,9 +789,11 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
       if (!top) return;
       if (top.card.houseId === choice) {
         p.archive.push(top);
+        api.emitDeckTopFx(state, side, top.card, 'archive');
         api.gainAmber(state, side, 1, `「窥窃理论家」猜中「${top.card.name}」`);
       } else {
         p.discard.push(top);
+        api.emitDeckTopFx(state, side, top.card, 'discard');
         api.addLog(state, side, `「窥窃理论家」翻出「${top.card.name}」（${top.card.house}），未猜中已弃置。`, 'info');
       }
     },

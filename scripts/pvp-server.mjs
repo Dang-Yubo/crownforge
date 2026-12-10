@@ -109,7 +109,25 @@ function buildPerspectiveView(state, viewerKey, recentFx) {
     if (evt.kind === 'amber-gain') {
       return { ...evt, toSide: mapSide(evt.toSide) };
     }
-    if (evt.kind === 'summon' || evt.kind === 'forge-shard') {
+    if (evt.kind === 'amber-capture' || evt.kind === 'projectile' || evt.kind === 'zone-fly' || evt.kind === 'control-steal') {
+      return { ...evt, fromSide: mapSide(evt.fromSide), toSide: mapSide(evt.toSide) };
+    }
+    if (
+      evt.kind === 'summon' ||
+      evt.kind === 'forge-shard' ||
+      evt.kind === 'amber-lose' ||
+      evt.kind === 'reap-burst' ||
+      evt.kind === 'card-activate' ||
+      evt.kind === 'aoe-wave' ||
+      evt.kind === 'stun-fx' ||
+      evt.kind === 'purge-vortex' ||
+      evt.kind === 'chain-fx' ||
+      evt.kind === 'check-alert' ||
+      evt.kind === 'unforge-shard' ||
+      evt.kind === 'draw-cards' ||
+      evt.kind === 'deck-top-fx' ||
+      evt.kind === 'deck-shuffle-fx'
+    ) {
       return { ...evt, side: mapSide(evt.side) };
     }
     return evt;

@@ -3940,10 +3940,22 @@
   animation: amber-pop 0.42s ease-out;
 }
 
+.amber-counter.amber-hurt {
+  animation: amber-hurt-shake 0.46s ease-out;
+}
+
 @keyframes amber-pop {
   0% { transform: scale(1); }
   45% { transform: scale(1.22); box-shadow: 0 0 20px rgb(255 212 86 / 95%); }
   100% { transform: scale(1); }
+}
+
+@keyframes amber-hurt-shake {
+  0% { transform: translateX(0) scale(1); }
+  22% { transform: translateX(-6px) scale(1.12); box-shadow: 0 0 18px rgb(255 68 58 / 95%); }
+  48% { transform: translateX(6px) scale(1.06); box-shadow: 0 0 16px rgb(255 68 58 / 85%); }
+  74% { transform: translateX(-3px) scale(1.02); }
+  100% { transform: translateX(0) scale(1); }
 }
 
 .amber-gem-ico {
@@ -4110,6 +4122,53 @@
   height: 30px;
   display: block;
   filter: drop-shadow(0 0 10px #ffc233);
+}
+
+.fx-amber-capture {
+  filter: drop-shadow(0 0 12px #ff8a2a);
+}
+
+.fx-reap-ring {
+  position: absolute;
+  width: 112px;
+  height: 112px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 3.5px solid #ffe478;
+  background: radial-gradient(circle, rgb(255 218 88 / 55%) 0%, rgb(245 162 28 / 22%) 56%, transparent 76%);
+  animation: fx-clash-burst 0.52s ease-out forwards;
+}
+
+.fx-activate-ring {
+  position: absolute;
+  width: 116px;
+  height: 116px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 3.5px solid #7deeff;
+  background: radial-gradient(circle, rgb(125 238 255 / 48%) 0%, rgb(64 176 245 / 18%) 56%, transparent 76%);
+  animation: fx-clash-burst 0.54s ease-out forwards;
+}
+
+.fx-dmg-pop.fx-amber {
+  color: #ffe87a;
+  font-size: 16px;
+  font-weight: 900;
+  text-shadow: 0 2px 6px #000, 0 0 12px rgb(255 190 36 / 95%);
+}
+
+.fx-dmg-pop.fx-steal {
+  color: #ff7a6e;
+  font-size: 15px;
+  font-weight: 900;
+  text-shadow: 0 2px 6px #000, 0 0 12px rgb(235 48 48 / 92%);
+}
+
+.fx-dmg-pop.fx-action {
+  color: #8df2ff;
+  font-size: 16px;
+  font-weight: 900;
+  text-shadow: 0 2px 6px #000, 0 0 12px rgb(56 205 255 / 92%);
 }
 
 /* Center-Screen Large Interactive Decision Overlay (Mulligan, 3 House Orbs, Archive Retrieval) */
@@ -4827,3 +4886,483 @@
     flex-direction: column;
   }
 }
+
+/* ==========================================================================
+   Advanced Battle FX Suite (Modules A / B / C / D / E)
+   ========================================================================== */
+
+/* Module E: SFX mute button state */
+.mini-ctrl-btn.is-muted {
+  opacity: 0.62;
+  border-color: rgb(201 146 52 / 30%);
+  color: #b59a74;
+}
+
+/* Module D: Active House Ambient Battlefield Aura */
+.battlefield {
+  transition: box-shadow 0.45s ease, border-color 0.45s ease;
+}
+.battlefield[data-active-house="brobnar"] {
+  box-shadow: inset 0 0 64px rgb(230 74 34 / 26%), inset 0 0 0 1.5px rgb(245 112 52 / 48%);
+}
+.battlefield[data-active-house="dis"] {
+  box-shadow: inset 0 0 64px rgb(198 36 122 / 26%), inset 0 0 0 1.5px rgb(228 68 152 / 48%);
+}
+.battlefield[data-active-house="logos"] {
+  box-shadow: inset 0 0 64px rgb(42 164 235 / 26%), inset 0 0 0 1.5px rgb(86 196 255 / 48%);
+}
+.battlefield[data-active-house="mars"] {
+  box-shadow: inset 0 0 64px rgb(74 206 84 / 26%), inset 0 0 0 1.5px rgb(118 232 104 / 48%);
+}
+.battlefield[data-active-house="sanctum"] {
+  box-shadow: inset 0 0 64px rgb(245 198 68 / 28%), inset 0 0 0 1.5px rgb(255 224 114 / 52%);
+}
+.battlefield[data-active-house="shadows"] {
+  box-shadow: inset 0 0 64px rgb(124 98 228 / 28%), inset 0 0 0 1.5px rgb(166 142 255 / 48%);
+}
+.battlefield[data-active-house="untamed"] {
+  box-shadow: inset 0 0 64px rgb(156 188 52 / 26%), inset 0 0 0 1.5px rgb(196 222 86 / 48%);
+}
+
+/* Module C: Check! Crown Breathing Gold Flame */
+.archon-crown-box.in-check-glow {
+  border-radius: 10px;
+  animation: check-crown-breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes check-crown-breathe {
+  0%, 100% { filter: drop-shadow(0 0 6px rgb(255 198 54 / 55%)); }
+  50% { filter: drop-shadow(0 0 18px rgb(255 224 96 / 98%)); }
+}
+
+.chain-widget.chain-pulse-gain {
+  animation: amber-hurt-shake 0.48s ease-out;
+}
+.chain-widget.chain-pulse-shed {
+  animation: amber-pop 0.48s ease-out;
+}
+
+/* Module A: AOE Full-Board Shockwave Ring */
+.fx-aoe-wave {
+  position: absolute;
+  width: 140px;
+  height: 140px;
+  transform: translate(-50%, -50%) scale(0.3);
+  border-radius: 50%;
+  border: 5px solid #ffbc42;
+  background: radial-gradient(circle, rgb(255 186 64 / 36%) 0%, rgb(235 66 36 / 16%) 55%, transparent 74%);
+  animation: fx-aoe-expand 0.72s cubic-bezier(0.16, 0.85, 0.25, 1) forwards;
+}
+.fx-aoe-wave.house-brobnar { border-color: #ff6e30; background: radial-gradient(circle, rgb(255 104 38 / 42%) 0%, rgb(196 36 18 / 18%) 55%, transparent 75%); }
+.fx-aoe-wave.house-dis { border-color: #f04aa8; background: radial-gradient(circle, rgb(232 48 148 / 40%) 0%, rgb(118 18 82 / 18%) 55%, transparent 75%); }
+.fx-aoe-wave.house-logos { border-color: #5ce1ff; background: radial-gradient(circle, rgb(80 210 255 / 40%) 0%, rgb(24 102 196 / 18%) 55%, transparent 75%); }
+.fx-aoe-wave.house-mars { border-color: #6ef068; background: radial-gradient(circle, rgb(92 238 86 / 40%) 0%, rgb(34 132 42 / 18%) 55%, transparent 75%); }
+.fx-aoe-wave.house-sanctum { border-color: #ffe682; background: radial-gradient(circle, rgb(255 224 104 / 42%) 0%, rgb(208 148 32 / 18%) 55%, transparent 75%); }
+.fx-aoe-wave.house-shadows { border-color: #a98cff; background: radial-gradient(circle, rgb(146 112 255 / 40%) 0%, rgb(56 32 128 / 20%) 55%, transparent 75%); }
+.fx-aoe-wave.house-untamed { border-color: #c8eb58; background: radial-gradient(circle, rgb(186 226 68 / 40%) 0%, rgb(86 128 24 / 18%) 55%, transparent 75%); }
+
+@keyframes fx-aoe-expand {
+  0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.3); }
+  70% { opacity: 0.72; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(6.4); }
+}
+
+/* Module A: Single-Target Spell / Ability Projectile */
+.fx-projectile {
+  position: absolute;
+  width: 44px;
+  height: 14px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent 0%, #ffe690 48%, #ffffff 100%);
+  box-shadow: 0 0 18px #ffaa30, 0 0 8px #ffffff;
+}
+.fx-projectile.house-brobnar { background: linear-gradient(90deg, transparent 0%, #ff5a20 45%, #fff0a8 100%); box-shadow: 0 0 18px #ff5a20; }
+.fx-projectile.house-dis { background: linear-gradient(90deg, transparent 0%, #e83294 45%, #ffd2ee 100%); box-shadow: 0 0 18px #e83294; }
+.fx-projectile.house-logos { background: linear-gradient(90deg, transparent 0%, #3ac8ff 45%, #e6faff 100%); box-shadow: 0 0 18px #3ac8ff; }
+.fx-projectile.house-mars { background: linear-gradient(90deg, transparent 0%, #52e85c 45%, #e8ffea 100%); box-shadow: 0 0 18px #52e85c; }
+.fx-projectile.house-sanctum { background: linear-gradient(90deg, transparent 0%, #ffd24a 45%, #fffce0 100%); box-shadow: 0 0 18px #ffd24a; }
+.fx-projectile.house-shadows { background: linear-gradient(90deg, transparent 0%, #9b72ff 45%, #efe6ff 100%); box-shadow: 0 0 18px #9b72ff; }
+.fx-projectile.house-untamed { background: linear-gradient(90deg, transparent 0%, #b4e03c 45%, #f5ffd6 100%); box-shadow: 0 0 18px #b4e03c; }
+
+/* Module B: Stun Lightning & Remove Spark */
+.fx-stun-apply {
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 4px dashed #ffe970;
+  box-shadow: 0 0 22px #58e6ff, inset 0 0 20px rgb(88 230 255 / 55%);
+  animation: fx-stun-spin 0.65s ease-out forwards;
+}
+
+.fx-stun-remove {
+  position: absolute;
+  width: 92px;
+  height: 92px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 3px solid #9df5a2;
+  background: radial-gradient(circle, rgb(140 245 156 / 45%), transparent 72%);
+  animation: fx-clash-burst 0.52s ease-out forwards;
+}
+
+@keyframes fx-stun-spin {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(1.45) rotate(-65deg); }
+  55% { opacity: 1; transform: translate(-50%, -50%) scale(0.92) rotate(25deg); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.15) rotate(85deg); }
+}
+
+/* Module B: Purge Void Implosion Vortex */
+.fx-purge-vortex {
+  position: absolute;
+  width: 112px;
+  height: 112px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 4px solid #c268ff;
+  background: radial-gradient(circle, #120424 18%, rgb(138 38 228 / 72%) 56%, transparent 76%);
+  box-shadow: 0 0 28px rgb(164 62 255 / 92%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: fx-purge-implode 0.78s cubic-bezier(0.32, 0, 0.2, 1) forwards;
+}
+
+.fx-purge-card {
+  width: 58px;
+  height: 82px;
+  border-radius: 6px;
+  object-fit: cover;
+  filter: hue-rotate(245deg);
+  opacity: 0.92;
+}
+
+@keyframes fx-purge-implode {
+  0% { opacity: 0.95; transform: translate(-50%, -50%) scale(1.22) rotate(0deg); }
+  55% { opacity: 1; transform: translate(-50%, -50%) scale(0.76) rotate(190deg); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.05) rotate(420deg); }
+}
+
+/* Module B: Zone Flight Mini Card (Bounce / Archive / Deck / Discard) */
+.fx-zone-card {
+  position: absolute;
+  width: 44px;
+  height: 62px;
+  border-radius: 6px;
+  border: 2px solid #f4c863;
+  background: linear-gradient(155deg, #62171b 0%, #2a0a0c 100%);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 75%), 0 0 12px rgb(245 194 82 / 60%);
+  overflow: hidden;
+}
+.fx-zone-card.dest-archive {
+  border-color: #6ce8ff;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 75%), 0 0 14px rgb(92 224 255 / 78%);
+}
+.fx-zone-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Module D: Deck-to-Hand Draw Card Slip */
+.fx-draw-slip {
+  position: absolute;
+  width: 32px;
+  height: 44px;
+  border-radius: 5px;
+  border: 1.5px solid #e6b858;
+  background: radial-gradient(circle at 50% 45%, #9b222a 0%, #480c12 72%, #240709 100%);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 72%), 0 0 8px rgb(245 190 76 / 45%);
+}
+
+/* ==========================================================================
+   Artifact Stored Aember Badge, Creature Upgrade Badge & Multi-Card Preview,
+   Forge Source Split Modal, 3D Deck-Top Flip & Riffle Shuffle Animations
+   ========================================================================== */
+
+/* 1. Artifact Top-Right Stored Aember Badge (袋中宇宙 / 安全场所) */
+.b-artifact-amber {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px 2px 4px;
+  border-radius: 999px;
+  border: 1.5px solid #ffe98a;
+  background: linear-gradient(180deg, #b5680d 0%, #622d04 100%);
+  box-shadow: 0 3px 10px rgb(0 0 0 / 82%), 0 0 12px rgb(255 196 48 / 72%);
+  pointer-events: none;
+}
+.b-artifact-amber[hidden] {
+  display: none;
+}
+.b-art-amber-ico {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+.b-art-amber-num {
+  color: #fffbe0;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+/* 2. Creature Top-Right Upgrade Attachment Badge */
+.b-creature-upg {
+  position: absolute;
+  top: 6px;
+  right: 2px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1.5px solid #96f2ff;
+  background: linear-gradient(180deg, #1d6496 0%, #0d2b4d 100%);
+  box-shadow: 0 3px 10px rgb(0 0 0 / 85%), 0 0 12px rgb(86 218 255 / 78%);
+  color: #e6fbff;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+  pointer-events: none;
+}
+.b-creature-upg[hidden] {
+  display: none;
+}
+.b-upg-chevron {
+  color: #ffe97a;
+  font-size: 10px;
+}
+.b-upg-num {
+  color: #ffffff;
+  font-size: 11px;
+}
+
+/* Multi-Card Side-by-Side Hover Preview (Creature + Attached Upgrades) */
+.hover-preview-float {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  width: auto;
+}
+.hover-preview-float[hidden] {
+  display: none;
+}
+.hover-preview-card-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 224px;
+  flex-shrink: 0;
+}
+.hover-preview-upgrades {
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+}
+.hover-preview-upgrades[hidden] {
+  display: none;
+}
+.hover-preview-card-col.is-upgrade-col .hover-preview-img {
+  border-color: #7eeeff;
+  box-shadow: 0 10px 26px rgb(0 0 0 / 85%), 0 0 16px rgb(86 218 255 / 55%);
+}
+.hover-preview-caption.is-upgrade-cap {
+  color: #9df4ff;
+  border-color: rgb(118 228 255 / 55%);
+}
+
+/* 3. Interactive Forge Source Split Modal Buttons */
+.forge-split-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  max-width: 680px;
+}
+.forge-split-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 196px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 2px solid rgb(224 166 64 / 62%);
+  background: linear-gradient(180deg, #3c170d 0%, #1e0a06 100%);
+  color: #fff2cc;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.forge-split-btn.primary {
+  border-color: #ffe384;
+  background: linear-gradient(180deg, #8e1e26 0%, #4b0d14 100%);
+  box-shadow: 0 0 18px rgb(245 190 66 / 40%);
+}
+.forge-split-btn:hover {
+  transform: translateY(-2px);
+  border-color: #fff2b2;
+  box-shadow: 0 6px 20px rgb(255 198 62 / 48%);
+}
+.fs-title {
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff7dc;
+}
+.fs-sub {
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  color: #e4c58e;
+}
+
+/* 4. High-Craft 3D Deck-Top Flip & Portal Sweep */
+.fx-decktop-portal {
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 3px solid #ffe47a;
+  background: radial-gradient(circle, rgb(255 216 96 / 58%) 0%, rgb(118 228 255 / 32%) 54%, transparent 74%);
+  animation: fx-portal-pulse 0.85s ease-out forwards;
+}
+.fx-decktop-portal.mode-archive {
+  border-color: #78f0ff;
+  background: radial-gradient(circle, rgb(120 240 255 / 58%) 0%, rgb(46 132 238 / 28%) 54%, transparent 74%);
+}
+@keyframes fx-portal-pulse {
+  0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.35); }
+  60% { opacity: 0.85; transform: translate(-50%, -50%) scale(1.4); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.85); }
+}
+
+.fx-decktop-stage {
+  position: absolute;
+  width: 112px;
+  height: 158px;
+  z-index: 44;
+}
+.fx-decktop-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.fx-decktop-back,
+.fx-decktop-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 2px solid #ffe27c;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 82%), 0 0 22px rgb(255 198 62 / 78%);
+}
+.fx-decktop-back[hidden],
+.fx-decktop-face[hidden] {
+  display: none;
+}
+.fx-decktop-card.mode-archive .fx-decktop-face {
+  border-color: #76eeff;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 82%), 0 0 22px rgb(92 226 255 / 82%);
+}
+.fx-decktop-back {
+  background: radial-gradient(circle at 50% 44%, #9e232c 0%, #4b0d14 68%, #220609 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.fx-decktop-back img {
+  width: 68px;
+  height: auto;
+  filter: drop-shadow(0 0 10px rgb(255 204 72 / 80%));
+}
+.fx-decktop-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.fx-decktop-badge {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(18 6 4 / 88%);
+  border: 1px solid #ffe284;
+  color: #fff6d2;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* 5. High-Craft 8-Card Riffle Shuffle Vortex */
+.deck-pile-widget.deck-shuffle-pulse {
+  animation: amber-pop 0.55s ease-out;
+}
+.fx-shuffle-stage {
+  position: absolute;
+  width: 150px;
+  height: 110px;
+  transform: translate(-50%, -50%);
+  z-index: 44;
+  pointer-events: none;
+}
+.fx-shuffle-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 120px;
+  height: 120px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2.5px solid rgb(255 218 106 / 75%);
+  background: radial-gradient(circle, rgb(255 196 66 / 34%) 0%, rgb(164 38 42 / 14%) 55%, transparent 74%);
+  animation: fx-shuffle-swirl 0.96s ease-out forwards;
+}
+@keyframes fx-shuffle-swirl {
+  0% { opacity: 0.2; transform: translate(-50%, -50%) scale(0.45) rotate(0deg); }
+  45% { opacity: 0.95; transform: translate(-50%, -50%) scale(1.18) rotate(140deg); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.42) rotate(260deg); }
+}
+.fx-shuffle-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 62px;
+  border-radius: 6px;
+  border: 1.5px solid #f4c863;
+  background: radial-gradient(circle at 50% 42%, #a2242d 0%, #4d0e15 70%, #24070a 100%);
+  box-shadow: 0 5px 14px rgb(0 0 0 / 75%), 0 0 8px rgb(245 192 78 / 45%);
+}
+.fx-shuffle-label {
+  position: absolute;
+  left: 50%;
+  bottom: -2px;
+  transform: translateX(-50%);
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgb(22 8 5 / 90%);
+  border: 1px solid #f5ca64;
+  color: #fff3c4;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 70%);
+}
+

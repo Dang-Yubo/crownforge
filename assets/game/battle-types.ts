@@ -142,6 +142,7 @@ export type PendingChoiceKind =
   | 'discard-creature-return'// Choose a card from discard pile (creature or any card)
   | 'house-choice'           // Choose a House (e.g. 控制弱者, 亡者复苏, 目盲光线, 混乱传送门)
   | 'number-choice'          // Choose a number (e.g. 057 末日之舞)
+  | 'forge-split'            // Choose how much Æmber to spend from Safe Artifacts (袋中宇宙/安全场所) vs Pool when forging
   | 'choice-binary';         // Choose between two labeled effect options
 
 export interface PendingChoice {
@@ -220,6 +221,33 @@ export type BattleFxEvent =
       readonly sourceUid?: string;
     }
   | {
+      readonly kind: 'amber-capture';
+      readonly fromSide: PlayerSide;
+      readonly toSide: PlayerSide;
+      readonly targetUid: string;
+      readonly amount: number;
+    }
+  | {
+      readonly kind: 'amber-lose';
+      readonly side: PlayerSide;
+      readonly amount: number;
+      readonly reason?: 'steal' | 'lose';
+    }
+  | {
+      readonly kind: 'reap-burst';
+      readonly side: PlayerSide;
+      readonly sourceUid: string;
+      readonly cardName: string;
+    }
+  | {
+      readonly kind: 'card-activate';
+      readonly side: PlayerSide;
+      readonly uid: string;
+      readonly cardNumber: string;
+      readonly cardName: string;
+      readonly actionType: '行动' | '万能';
+    }
+  | {
       readonly kind: 'summon';
       readonly uid: string;
       readonly side: PlayerSide;
@@ -237,6 +265,78 @@ export type BattleFxEvent =
       readonly side: PlayerSide;
       readonly shard: 1 | 2 | 3;
       readonly cost: number;
+    }
+  | {
+      readonly kind: 'aoe-wave';
+      readonly side: PlayerSide;
+      readonly houseId: HouseId;
+      readonly scope: 'all' | 'enemy' | 'friendly';
+    }
+  | {
+      readonly kind: 'projectile';
+      readonly fromSide: PlayerSide;
+      readonly fromUid?: string;
+      readonly toSide: PlayerSide;
+      readonly toUid: string;
+      readonly houseId: HouseId;
+    }
+  | {
+      readonly kind: 'stun-fx';
+      readonly side: PlayerSide;
+      readonly targetUid: string;
+      readonly mode: 'apply' | 'remove';
+    }
+  | {
+      readonly kind: 'purge-vortex';
+      readonly side: PlayerSide;
+      readonly targetUid: string;
+      readonly cardNumber: string;
+      readonly rarity: RarityZh;
+    }
+  | {
+      readonly kind: 'zone-fly';
+      readonly fromSide: PlayerSide;
+      readonly toSide: PlayerSide;
+      readonly fromUid?: string;
+      readonly cardNumber?: string;
+      readonly dest: 'hand' | 'archive' | 'deck' | 'discard';
+    }
+  | {
+      readonly kind: 'control-steal';
+      readonly fromSide: PlayerSide;
+      readonly toSide: PlayerSide;
+      readonly targetUid: string;
+    }
+  | {
+      readonly kind: 'chain-fx';
+      readonly side: PlayerSide;
+      readonly delta: number;
+    }
+  | {
+      readonly kind: 'check-alert';
+      readonly side: PlayerSide;
+    }
+  | {
+      readonly kind: 'unforge-shard';
+      readonly side: PlayerSide;
+      readonly remainingCrowns: number;
+    }
+  | {
+      readonly kind: 'draw-cards';
+      readonly side: PlayerSide;
+      readonly count: number;
+    }
+  | {
+      readonly kind: 'deck-top-fx';
+      readonly side: PlayerSide;
+      readonly cardNumber: string;
+      readonly cardName: string;
+      readonly mode: 'play' | 'archive' | 'discard' | 'hand' | 'reveal';
+    }
+  | {
+      readonly kind: 'deck-shuffle-fx';
+      readonly side: PlayerSide;
+      readonly reason?: string;
     };
 
 export interface BattleVisualEvent {

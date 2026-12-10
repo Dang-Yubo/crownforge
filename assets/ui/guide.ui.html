@@ -334,6 +334,7 @@
       </div>
 
       <div class="battle-top-controls">
+        <button type="button" class="mini-ctrl-btn" data-ui-action="battle-sfx-toggle" data-ui-part="battle-sfx-btn" title="切换战斗音效">音效:开</button>
         <button type="button" class="mini-ctrl-btn" data-ui-action="battle-rules">规则</button>
         <button type="button" class="mini-ctrl-btn" data-ui-action="battle-restart">重开</button>
         <button type="button" class="mini-ctrl-btn mini-ctrl-exit" data-ui-action="battle-exit">退出</button>
@@ -473,10 +474,13 @@
   <!-- Direct Card Contextual Action Dock (Positioned RIGHT BELOW selected board card or ABOVE hand card!) -->
   <div class="card-action-dock" data-ui-part="card-action-dock" hidden></div>
 
-  <!-- Floating Mouse-Above Large Card Preview (Original Chinese Artwork) -->
+  <!-- Floating Mouse-Above Large Card Preview (Original Chinese Artwork + Side-by-Side Attached Upgrades!) -->
   <div class="hover-preview-float" data-ui-part="hover-preview" hidden aria-hidden="true">
-    <img class="hover-preview-img" data-ui-part="hover-preview-img" src="images/cards/001.webp" alt="" />
-    <span class="hover-preview-caption" data-ui-part="hover-preview-caption"></span>
+    <div class="hover-preview-card-col">
+      <img class="hover-preview-img" data-ui-part="hover-preview-img" src="images/cards/001.webp" alt="" />
+      <span class="hover-preview-caption" data-ui-part="hover-preview-caption"></span>
+    </div>
+    <div class="hover-preview-upgrades" data-ui-part="hover-preview-upgrades" hidden></div>
   </div>
 
   <!-- Dragged Card Ghost Following Pointer -->
@@ -976,6 +980,10 @@
       <img class="b-cap-ico" src="images/icon-amber.svg" alt="" />
       <strong class="b-cap-num">1</strong>
     </span>
+    <span class="b-creature-upg" hidden title="已附着升级">
+      <span class="b-upg-chevron">▲</span>
+      <strong class="b-upg-num">1</strong>
+    </span>
     <span class="b-creature-stun" hidden>⚡</span>
     <span class="b-creature-stats">
       <span class="b-stat-badge b-stat-atk">
@@ -1002,6 +1010,10 @@
     <img class="b-artifact-frame" src="images/frame-artifact.svg" alt="" />
     <span class="b-artifact-house-badge">
       <img class="b-artifact-house" src="images/house-brobnar.png" alt="" />
+    </span>
+    <span class="b-artifact-amber" hidden>
+      <img class="b-art-amber-ico" src="images/icon-amber.svg" alt="" />
+      <strong class="b-art-amber-num">1</strong>
     </span>
   </button>
 </template>

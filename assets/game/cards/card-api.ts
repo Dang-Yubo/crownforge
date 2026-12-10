@@ -95,6 +95,9 @@ export interface CardEngineApi {
   unforgeOpponentKey(state: BattleState, oppSide: PlayerSide, reason: string): boolean;
   triggerReapEffect(state: BattleState, side: PlayerSide, cr: CreatureInPlay): void;
   triggerPlayEffect(state: BattleState, side: PlayerSide, card: KeyforgeCard, sourceUid: string): void;
+  emitDeckTopFx(state: BattleState, side: PlayerSide, card: KeyforgeCard, mode: 'play' | 'archive' | 'discard' | 'hand' | 'reveal'): void;
+  emitShuffleFx(state: BattleState, side: PlayerSide, reason?: string): void;
+  emitArtifactAmberStore(state: BattleState, side: PlayerSide, artUid: string, amount: number): void;
 
   /** Interactive choice helpers (auto-smart for AI, prompt for human; supports optional / up-to-N early stop!) */
   promptCreature(

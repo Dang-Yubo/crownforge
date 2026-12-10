@@ -466,6 +466,7 @@ export const MARS_HANDLERS: Record<string, CardHandler> = {
         milled += 1;
         if (top.card.houseId === 'mars' && top.card.type === '生物') {
           p.hand.push(top);
+          api.emitDeckTopFx(state, side, top.card, 'hand');
           api.addLog(state, side, `「入侵传送门」检索 ${milled} 张，将火星生物「${top.card.name}」加入手牌！`, 'info');
           return;
         }

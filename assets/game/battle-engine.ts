@@ -96,11 +96,10 @@ export function chainDrawPenalty(chains: number): number {
   return 4;
 }
 
-/** Total spendable Æmber for forging (pool + 131 袋中宇宙 + 289 安全场所). */
-export function getSpendableForgeAmber(state: BattleState, side: PlayerSide): number {
-  const p = state.players[side];
-  let total = p.amber;
-  for (const art of p.artifacts) {
+/** Total Æmber stored on forge-spendable artifacts (131 袋中宇宙 / 289 安全场所). */
+export function getStoredArtifactAmber(state: BattleState, side: PlayerSide): number {
+  let total = 0;
+  for (const art of state.players[side].artifacts) {
     if ((art.card.number === '131' || art.card.number === '289') && art.amberOnCard) {
       total += art.amberOnCard;
     }
@@ -108,23 +107,34 @@ export function getSpendableForgeAmber(state: BattleState, side: PlayerSide): nu
   return total;
 }
 
-function spendForgeAmber(state: BattleState, side: PlayerSide, cost: number): void {
+/** Total spendable Æmber for forging (pool + 131 袋中宇宙 + 289 安全场所). */
+export function getSpendableForgeAmber(state: BattleState, side: PlayerSide): number {
+  return state.players[side].amber + getStoredArtifactAmber(state, side);
+}
+
+function spendForgeAmberWithSplit(state: BattleState, side: PlayerSide, cost: number, safeToSpend?: number): { fromPool: number; fromSafe: number } {
   const p = state.players[side];
-  let remain = cost;
-  // Spend stored safe Æmber from Pocket Universe / Safe Place first or pool first — spend pool first, fallback to safe artifacts
-  const fromPool = Math.min(p.amber, remain);
+  const safeTotal = getStoredArtifactAmber(state, side);
+  const minSafe = Math.max(0, cost - p.amber);
+  const maxSafe = Math.min(safeTotal, cost);
+  // Default (AI or unspecified): spend pool first (keep safe amber protected!)
+  const chosenSafe =
+    safeToSpend !== undefined
+      ? Math.max(minSafe, Math.min(maxSafe, safeToSpend))
+      : minSafe;
+  const fromPool = Math.min(p.amber, Math.max(0, cost - chosenSafe));
   p.amber -= fromPool;
-  remain -= fromPool;
-  if (remain > 0) {
-    for (const art of p.artifacts) {
-      if (remain <= 0) break;
-      if ((art.card.number === '131' || art.card.number === '289') && art.amberOnCard) {
-        const take = Math.min(art.amberOnCard, remain);
-        art.amberOnCard -= take;
-        remain -= take;
-      }
+
+  let remainSafe = chosenSafe;
+  for (const art of p.artifacts) {
+    if (remainSafe <= 0) break;
+    if ((art.card.number === '131' || art.card.number === '289') && art.amberOnCard) {
+      const take = Math.min(art.amberOnCard, remainSafe);
+      art.amberOnCard -= take;
+      remainSafe -= take;
     }
   }
+  return { fromPool, fromSafe: chosenSafe };
 }
 
 /** Effective Crown Shard forge cost for `side` (default 6 + all continuous modifiers). */
@@ -439,6 +449,7 @@ export function drawCards(state: BattleState, side: PlayerSide, count: number): 
       if (p.discard.length === 0) break;
       p.deck.push(...p.discard.splice(0, p.discard.length));
       shuffle(p.deck);
+      state.fxQueue.push({ kind: 'deck-shuffle-fx', side, reason: '弃牌堆重组洗牌' });
       addLog(state, side, `${sideLabel(side)}牌库抽空，将弃牌堆洗混重组成新牌库。`, 'info');
     }
     const card = p.deck.pop();
@@ -446,21 +457,37 @@ export function drawCards(state: BattleState, side: PlayerSide, count: number): 
     p.hand.push(card);
     drawn += 1;
   }
+  if (drawn > 0 && state.phase !== 'mulligan') {
+    state.fxQueue.push({ kind: 'draw-cards', side, count: drawn });
+  }
   return drawn;
 }
 
-function gainAmber(state: BattleState, side: PlayerSide, amount: number, reason?: string): number {
+function gainAmber(
+  state: BattleState,
+  side: PlayerSide,
+  amount: number,
+  reason?: string,
+  fxOpts?: { fromKind?: 'card-play' | 'reap' | 'steal' | 'effect'; sourceUid?: string },
+): number {
   if (amount <= 0) return 0;
   // 192 以太蜘蛛 on OPPONENT'S board: any Æmber that would be added to your pool is instead captured by Ether Spider!
   const oppSide = otherSide(side);
   const spider = state.players[oppSide].battleline.find((c) => c.card.number === '192');
   if (spider) {
     spider.capturedAmber += amount;
+    state.fxQueue.push({ kind: 'amber-capture', fromSide: side, toSide: oppSide, targetUid: spider.uid, amount });
     addLog(state, oppSide, `「以太蜘蛛」截获了本应属于${sideLabel(side)}的 ${amount} 琥珀！`, 'amber');
     return 0;
   }
   state.players[side].amber += amount;
-  state.fxQueue.push({ kind: 'amber-gain', toSide: side, amount, fromKind: 'effect' });
+  state.fxQueue.push({
+    kind: 'amber-gain',
+    toSide: side,
+    amount,
+    fromKind: fxOpts?.fromKind ?? 'effect',
+    sourceUid: fxOpts?.sourceUid,
+  });
   if (reason) addLog(state, side, `${sideLabel(side)}${reason}，获得 ${amount} 琥珀。`, 'amber');
   return amount;
 }
@@ -468,6 +495,9 @@ function gainAmber(state: BattleState, side: PlayerSide, amount: number, reason?
 function loseAmber(state: BattleState, side: PlayerSide, amount: number): number {
   const actual = Math.min(state.players[side].amber, Math.max(0, amount));
   state.players[side].amber -= actual;
+  if (actual > 0) {
+    state.fxQueue.push({ kind: 'amber-lose', side, amount: actual, reason: 'lose' });
+  }
   return actual;
 }
 
@@ -481,10 +511,12 @@ function stealAmber(state: BattleState, thiefSide: PlayerSide, amount: number): 
   const actual = Math.min(state.players[victimSide].amber, Math.max(0, amount));
   if (actual > 0) {
     state.players[victimSide].amber -= actual;
+    state.fxQueue.push({ kind: 'amber-lose', side: victimSide, amount: actual, reason: 'steal' });
     // Respect 192 以太蜘蛛 on victim's board if any
     const spider = state.players[victimSide].battleline.find((c) => c.card.number === '192');
     if (spider) {
       spider.capturedAmber += actual;
+      state.fxQueue.push({ kind: 'amber-capture', fromSide: thiefSide, toSide: victimSide, targetUid: spider.uid, amount: actual });
       addLog(state, victimSide, `「以太蜘蛛」拦截了${sideLabel(thiefSide)}窃取的 ${actual} 琥珀！`, 'amber');
     } else {
       state.players[thiefSide].amber += actual;
@@ -507,6 +539,7 @@ function captureAmber(
   if (actual > 0) {
     state.players[victimSide].amber -= actual;
     cr.capturedAmber += actual;
+    state.fxQueue.push({ kind: 'amber-capture', fromSide: victimSide, toSide: captorSide, targetUid: cr.uid, amount: actual });
     addLog(state, captorSide, `「${cr.card.name}」抢占了${sideLabel(victimSide)}的 ${actual} 琥珀。`, 'amber');
   }
   return actual;
@@ -514,7 +547,11 @@ function captureAmber(
 
 function gainChains(state: BattleState, side: PlayerSide, amount: number): void {
   const p = state.players[side];
+  const before = p.chains;
   p.chains = Math.min(24, p.chains + amount);
+  if (p.chains > before) {
+    state.fxQueue.push({ kind: 'chain-fx', side, delta: p.chains - before });
+  }
   addLog(state, side, `${sideLabel(side)}获得 ${amount} 层枷锁（当前 ${p.chains} 层）。`, 'info');
 }
 
@@ -525,6 +562,7 @@ function discardRandomHandCard(state: BattleState, side: PlayerSide): CardInstan
   const [removed] = p.hand.splice(idx, 1);
   if (!removed) return null;
   p.discard.push(removed);
+  state.fxQueue.push({ kind: 'zone-fly', fromSide: side, toSide: side, cardNumber: removed.card.number, dest: 'discard' });
   addLog(state, side, `${sideLabel(side)}随机弃掉了手牌「${removed.card.name}」。`, 'info');
   return removed;
 }
@@ -600,7 +638,21 @@ function removeCreatureFromPlay(
   const curIdx = p.battleline.indexOf(cr);
   if (curIdx < 0) return;
 
-  if (destination === 'discard' || destination === 'purge') {
+  // 072 歼灭仪式: creatures going to discard from play are purged instead!
+  const hasAnnihilationRitual =
+    state.players.player.artifacts.some((a) => a.card.number === '072') ||
+    state.players.ai.artifacts.some((a) => a.card.number === '072');
+  const finalDest = destination === 'discard' && hasAnnihilationRitual ? 'purge' : destination;
+
+  if (finalDest === 'purge') {
+    state.fxQueue.push({
+      kind: 'purge-vortex',
+      side: targetSide,
+      targetUid: cr.uid,
+      cardNumber: cr.card.number,
+      rarity: cr.card.rarity,
+    });
+  } else if (finalDest === 'discard') {
     state.fxQueue.push({
       kind: 'destroy',
       targetUid: cr.uid,
@@ -608,12 +660,23 @@ function removeCreatureFromPlay(
       cardNumber: cr.card.number,
       rarity: cr.card.rarity,
     });
+  } else {
+    const destSide = finalDest === 'archive' ? (options?.archiveToSide ?? cr.owner) : cr.owner;
+    state.fxQueue.push({
+      kind: 'zone-fly',
+      fromSide: targetSide,
+      toSide: destSide,
+      fromUid: cr.uid,
+      cardNumber: cr.card.number,
+      dest: finalDest === 'deck-top' || finalDest === 'deck-shuffle' ? 'deck' : finalDest,
+    });
   }
 
   // Return captured Æmber to opponent of controller
   if (cr.capturedAmber > 0) {
     const oppSide = otherSide(targetSide);
     state.players[oppSide].amber += cr.capturedAmber;
+    state.fxQueue.push({ kind: 'amber-gain', toSide: oppSide, amount: cr.capturedAmber, fromKind: 'effect', sourceUid: cr.uid });
     addLog(state, oppSide, `「${cr.card.name}」离场，其上抢占的 ${cr.capturedAmber} 琥珀归还给${sideLabel(oppSide)}。`, 'amber');
     cr.capturedAmber = 0;
   }
@@ -627,18 +690,16 @@ function removeCreatureFromPlay(
   }
   cr.upgrades = [];
 
-  // 072 歼灭仪式: creatures going to discard from play are purged instead!
-  const hasAnnihilationRitual =
-    state.players.player.artifacts.some((a) => a.card.number === '072') ||
-    state.players.ai.artifacts.some((a) => a.card.number === '072');
-  const finalDest = destination === 'discard' && hasAnnihilationRitual ? 'purge' : destination;
-
   const inst: CardInstance = { uid: cr.uid, card: cr.card, owner: cr.owner };
   const ownerP = state.players[cr.owner];
   if (finalDest === 'discard') ownerP.discard.push(inst);
   else if (finalDest === 'hand') ownerP.hand.push(inst);
   else if (finalDest === 'deck-top') ownerP.deck.push(inst);
-  else if (finalDest === 'deck-shuffle') { ownerP.deck.push(inst); shuffle(ownerP.deck); }
+  else if (finalDest === 'deck-shuffle') {
+    ownerP.deck.push(inst);
+    shuffle(ownerP.deck);
+    state.fxQueue.push({ kind: 'deck-shuffle-fx', side: cr.owner, reason: '洗回牌库' });
+  }
   else if (finalDest === 'purge') ownerP.purged.push(inst);
   else if (finalDest === 'archive') {
     const arcSide = options?.archiveToSide ?? cr.owner;
@@ -679,10 +740,19 @@ function removeArtifactFromPlay(
   const inst: CardInstance = { uid: art.uid, card: art.card, owner: art.owner };
   const ownerP = state.players[art.owner];
   if (destination === 'discard') ownerP.discard.push(inst);
-  else if (destination === 'hand') ownerP.hand.push(inst);
-  else if (destination === 'deck-top') ownerP.deck.push(inst);
-  else if (destination === 'purge') ownerP.purged.push(inst);
-  else if (destination === 'archive') ownerP.archive.push(inst);
+  else if (destination === 'hand') {
+    ownerP.hand.push(inst);
+    state.fxQueue.push({ kind: 'zone-fly', fromSide: targetSide, toSide: art.owner, fromUid: art.uid, cardNumber: art.card.number, dest: 'hand' });
+  } else if (destination === 'deck-top') {
+    ownerP.deck.push(inst);
+    state.fxQueue.push({ kind: 'zone-fly', fromSide: targetSide, toSide: art.owner, fromUid: art.uid, cardNumber: art.card.number, dest: 'deck' });
+  } else if (destination === 'purge') {
+    ownerP.purged.push(inst);
+    state.fxQueue.push({ kind: 'purge-vortex', side: targetSide, targetUid: art.uid, cardNumber: art.card.number, rarity: art.card.rarity });
+  } else if (destination === 'archive') {
+    ownerP.archive.push(inst);
+    state.fxQueue.push({ kind: 'zone-fly', fromSide: targetSide, toSide: art.owner, fromUid: art.uid, cardNumber: art.card.number, dest: 'archive' });
+  }
 }
 
 /** Apply damage with immunity, 310 自我之影 redirection, armor absorption, and destruction. */
@@ -1046,6 +1116,7 @@ export function resolveMulligan(state: BattleState, doMulligan: boolean, side: P
     p.deck.push(...p.hand);
     p.hand = [];
     shuffle(p.deck);
+    state.fxQueue.push({ kind: 'deck-shuffle-fx', side, reason: '开局调度洗牌' });
     drawCards(state, side, newCount);
     addLog(state, side, `${sideLabel(side)}执行了开局调度，少抽1张并重抽 ${newCount} 张手牌。`, 'info');
   } else {
@@ -1057,31 +1128,71 @@ export function resolveMulligan(state: BattleState, doMulligan: boolean, side: P
   }
 }
 
-/** Shared Crown Shard forge helper (used by Step 1 AND Key-Cheat cards 166/231/273/325/349). */
-function forgeKeyNow(state: BattleState, side: PlayerSide, cost: number, reason?: string): boolean {
+/** Shared Crown Shard forge helper (supports interactive Pool vs Artifact-Stored Æmber split choice!). */
+function forgeKeyNow(
+  state: BattleState,
+  side: PlayerSide,
+  cost: number,
+  reason?: string,
+  opts?: { fromStep1?: boolean; forcedSafeSpend?: number },
+): boolean {
   const p = state.players[side];
   const oppSide = otherSide(side);
   const opp = state.players[oppSide];
   if (p.crowns >= 3) return false;
   if (getSpendableForgeAmber(state, side) < cost) return false;
 
-  spendForgeAmber(state, side, cost);
+  // If player has BOTH Pool Æmber and Safe Artifact Æmber (袋中宇宙 / 安全场所) with >1 legal split, let them choose!
+  const safeTotal = getStoredArtifactAmber(state, side);
+  if (opts?.forcedSafeSpend === undefined && safeTotal > 0 && p.amber > 0 && cost > 0 && !isAutomatedSide(state, side)) {
+    const minSafe = Math.max(0, cost - p.amber);
+    const maxSafe = Math.min(safeTotal, cost);
+    if (maxSafe > minSafe) {
+      const safeNames = [...new Set(
+        p.artifacts
+          .filter((a) => (a.card.number === '131' || a.card.number === '289') && (a.amberOnCard ?? 0) > 0)
+          .map((a) => `「${a.card.name}」`),
+      )].join('/');
+      const validNumbers: number[] = [];
+      for (let s = minSafe; s <= maxSafe; s++) validNumbers.push(s);
+      state.pending = {
+        kind: 'forge-split',
+        prompt: `熔铸王冠碎片（费用 ${cost} 琥珀）：请选择消耗多少来自${safeNames}的存珀（池中 ${p.amber} / 神器存珀 ${safeTotal}）`,
+        sourceUid: 'forge',
+        sourceName: '熔铸王冠碎片',
+        validNumbers,
+        effectKey: 'forge-split',
+        extra: {
+          cost,
+          fromStep1: Boolean(opts?.fromStep1),
+          reason: reason ?? '',
+          safeNames,
+          poolBefore: p.amber,
+          safeBefore: safeTotal,
+        },
+      };
+      return false; // Waiting for player's forge-split selection!
+    }
+  }
+
+  const split = spendForgeAmberWithSplit(state, side, cost, opts?.forcedSafeSpend);
   p.crowns += 1;
   p.forgedKeyThisTurn = true;
   const shard = p.crowns as 1 | 2 | 3;
   state.lastForgedEvent = { side, shard, turn: state.turn };
   state.fxQueue.push({ kind: 'forge-shard', side, shard, cost });
+  const splitDesc = split.fromSafe > 0 ? `（池中 ${split.fromPool} + 神器存珀 ${split.fromSafe}）` : '';
   emitVisualEvent(state, {
     kind: 'forge',
     side,
     shard,
     title: `${sideLabel(side)}熔铸第 ${shard} 枚王冠碎片`,
-    subtitle: `${reason ? `${reason} · ` : ''}消耗 ${cost} 琥珀 · 点亮【${SHARD_LABEL[shard]}】`,
+    subtitle: `${reason ? `${reason} · ` : ''}消耗 ${cost} 琥珀${splitDesc} · 点亮【${SHARD_LABEL[shard]}】`,
   });
   addLog(
     state,
     side,
-    `★ ${sideLabel(side)}${reason ? `通过${reason}` : ''}消耗 ${cost} 琥珀，成功熔铸第 ${shard} 枚王冠碎片——【${SHARD_LABEL[shard]}】！`,
+    `★ ${sideLabel(side)}${reason ? `通过${reason}` : ''}消耗 ${cost} 琥珀${splitDesc}，成功熔铸第 ${shard} 枚王冠碎片——【${SHARD_LABEL[shard]}】！`,
     'forge',
   );
 
@@ -1184,8 +1295,12 @@ export function beginTurnStep1(state: BattleState): void {
     const cost = getForgeCost(state, side);
     p.extraForgeCostNextTurn = 0;
     if (getSpendableForgeAmber(state, side) >= cost && p.crowns < 3) {
-      forgeKeyNow(state, side, cost);
+      forgeKeyNow(state, side, cost, undefined, { fromStep1: true });
       if ((state.phase as string) === 'game-over') return;
+      if (state.pending !== null) {
+        state.phase = 'choose-house';
+        return;
+      }
     }
   }
 
@@ -1346,7 +1461,7 @@ function commitPlayHandCard(
 
   // Resolve printed bonus Æmber immediately (respecting 192 以太蜘蛛!)
   if (card.amber > 0) {
-    gainAmber(state, side, card.amber);
+    gainAmber(state, side, card.amber, undefined, { fromKind: 'card-play', sourceUid: inst.uid });
   }
 
   // 115 图书馆通行证: draw 1 card whenever you play another card this turn!
@@ -1423,8 +1538,11 @@ function commitPlayHandCard(
     }
 
     if (p.battleline.includes(creature)) {
+      const stunBefore = snapshotStunned(state);
+      const fxStart = state.fxQueue.length;
       const h = getCardHandler(card.number);
       if (h?.onPlay) h.onPlay(engineApi, state, side, { card, sourceUid: creature.uid, creature });
+      finalizeActionFx(state, side, card.houseId, creature.uid, stunBefore, fxStart);
     }
     checkBoardStateEffects(state);
     return true;
@@ -1489,16 +1607,87 @@ function commitPlayHandCard(
     return true;
   }
 
+  const stunBefore = snapshotStunned(state);
+  const fxStart = state.fxQueue.length;
+
   // Action card: resolve Play: effect then send to discard (115 图书馆通行证 errata: Purge itself!)
   const h = getCardHandler(card.number);
   if (h?.onPlay) h.onPlay(engineApi, state, side, { card, sourceUid: inst.uid });
   if (card.number === '115') {
     p.purged.push(inst);
+    state.fxQueue.push({ kind: 'purge-vortex', side, targetUid: inst.uid, cardNumber: card.number, rarity: card.rarity });
   } else {
     p.discard.push(inst);
   }
   checkBoardStateEffects(state);
+  finalizeActionFx(state, side, card.houseId, inst.uid, stunBefore, fxStart);
   return true;
+}
+
+function snapshotStunned(state: BattleState): Set<string> {
+  const set = new Set<string>();
+  for (const s of ['player', 'ai'] as const) {
+    for (const cr of state.players[s].battleline) {
+      if (cr.stunned) set.add(cr.uid);
+    }
+  }
+  return set;
+}
+
+/**
+ * Automatically synthesizes symmetric Stun apply/remove lightning FX, AOE shockwaves,
+ * and single-target spell/ability projectiles across ALL 370 cards!
+ */
+function finalizeActionFx(
+  state: BattleState,
+  actorSide: PlayerSide,
+  houseId: HouseId,
+  sourceUid: string | undefined,
+  stunBefore: Set<string>,
+  fxStart: number,
+): void {
+  // 1. Stun diff -> emit stun-fx apply / remove
+  for (const s of ['player', 'ai'] as const) {
+    for (const cr of state.players[s].battleline) {
+      const was = stunBefore.has(cr.uid);
+      if (!was && cr.stunned) {
+        state.fxQueue.push({ kind: 'stun-fx', side: s, targetUid: cr.uid, mode: 'apply' });
+      } else if (was && !cr.stunned) {
+        state.fxQueue.push({ kind: 'stun-fx', side: s, targetUid: cr.uid, mode: 'remove' });
+      }
+    }
+  }
+
+  // 2. Inspect newly added events for non-melee AOE waves or single-target projectiles
+  const added = state.fxQueue.slice(fxStart);
+  const hasFightClash = added.some((e) => e.kind === 'fight-clash');
+  if (hasFightClash) return;
+
+  const hitTargets = new Map<string, PlayerSide>();
+  for (const e of added) {
+    if (e.kind === 'damage' || e.kind === 'destroy') hitTargets.set(e.targetUid, e.targetSide);
+    else if (e.kind === 'purge-vortex') hitTargets.set(e.targetUid, e.side);
+    else if (e.kind === 'stun-fx' && e.mode === 'apply') hitTargets.set(e.targetUid, e.side);
+  }
+
+  if (hitTargets.size >= 2) {
+    const sides = new Set(hitTargets.values());
+    const scope: 'all' | 'enemy' | 'friendly' =
+      sides.size > 1 ? 'all' : sides.has(actorSide) ? 'friendly' : 'enemy';
+    state.fxQueue.splice(fxStart, 0, { kind: 'aoe-wave', side: actorSide, houseId, scope });
+  } else if (hitTargets.size === 1) {
+    const [[toUid, toSide]] = [...hitTargets.entries()];
+    if (toUid && toUid !== sourceUid) {
+      state.fxQueue.splice(fxStart, 0, {
+        kind: 'projectile',
+        fromSide: actorSide,
+        fromUid: sourceUid,
+        toSide,
+        toUid,
+        houseId,
+      });
+    }
+  }
 }
 
 /** Check continuous state-based rules (047 不倦的克罗凯格 + Official FAQ: 0-power / lethal-damage creatures are destroyed). */
@@ -1550,6 +1739,7 @@ export function reapWithCreature(state: BattleState, side: PlayerSide, uid: stri
     consumeOffHouseUseAllowance(state, side, cr.card.houseId);
     recordRuleOfSix(state, cr.card.name);
     cr.stunned = false;
+    state.fxQueue.push({ kind: 'stun-fx', side, targetUid: cr.uid, mode: 'remove' });
     addLog(state, side, `「${cr.card.name}」横置并解除了击晕状态。`, 'info');
     return true;
   }
@@ -1562,16 +1752,18 @@ export function reapWithCreature(state: BattleState, side: PlayerSide, uid: stri
   consumeOffHouseUseAllowance(state, side, cr.card.houseId);
   recordRuleOfSix(state, cr.card.name);
 
+  state.fxQueue.push({ kind: 'reap-burst', side, sourceUid: cr.uid, cardName: cr.card.name });
+
   // 108 次元门: reap steals instead of gaining!
   if (p.dimensionDoorActive) {
     const stolen = stealAmber(state, side, 1);
     if (stolen === 0) addLog(state, side, `「${cr.card.name}」在「次元门」下收获，但对手已无琥珀可窃取。`, 'info');
   } else {
-    gainAmber(state, side, 1, `「${cr.card.name}」收获`);
+    gainAmber(state, side, 1, `「${cr.card.name}」收获`, { fromKind: 'reap', sourceUid: cr.uid });
   }
 
   // 182 水晶蜂城: +1 Æmber whenever any creature reaps
-  if (p.crystalHiveActive) gainAmber(state, side, 1, '「水晶蜂城」收获加成');
+  if (p.crystalHiveActive) gainAmber(state, side, 1, '「水晶蜂城」收获加成', { fromKind: 'reap', sourceUid: cr.uid });
 
   // 133 光谱隧道掘进机: draw 1 card on reap
   if (cr.tempFlankAndDrawReapThisTurn) {
@@ -1580,7 +1772,10 @@ export function reapWithCreature(state: BattleState, side: PlayerSide, uid: stri
   }
 
   // Trigger creature + upgrade Reap effects
+  const stunBefore = snapshotStunned(state);
+  const fxStart = state.fxQueue.length;
   triggerReapEffects(state, side, cr);
+  finalizeActionFx(state, side, cr.card.houseId, cr.uid, stunBefore, fxStart);
 
   // 158 火箭长靴: ready on first use this turn!
   if (isFirstUse && cr.upgrades.some((u) => u.card.number === '158') && p.battleline.includes(cr)) {
@@ -1653,6 +1848,7 @@ function resolveFight(state: BattleState, attackerSide: PlayerSide, attacker: Cr
     const top = p.deck.pop();
     if (top) {
       p.discard.push(top);
+      state.fxQueue.push({ kind: 'deck-top-fx', side: attackerSide, cardNumber: top.card.number, cardName: top.card.name, mode: 'discard' });
       if (top.card.houseId === state.activeHouse) {
         attacker.exhausted = true;
         addLog(state, attackerSide, `「闪避法印」触发！弃掉牌库顶「${top.card.name}」属于当前势力，「${attacker.card.name}」战斗被取消！`, 'info');
@@ -1806,12 +2002,25 @@ export function useCreatureAction(state: BattleState, side: PlayerSide, uid: str
   }
 
   const h = getCardHandler(cr.card.number);
+  const actLabel: '行动' | '万能' = creatureHasOmni(cr) ? '万能' : '行动';
+  state.fxQueue.push({ kind: 'card-activate', side, uid: cr.uid, cardNumber: cr.card.number, cardName: cr.card.name, actionType: actLabel });
+  emitVisualEvent(state, {
+    kind: 'card-play',
+    side,
+    cardNumber: cr.card.number,
+    houseId: cr.card.houseId,
+    title: `${sideLabel(side)}发动「${cr.card.name}」`,
+    subtitle: `${cr.card.house} · 生物${actLabel}异能`,
+  });
+  const stunBefore = snapshotStunned(state);
+  const fxStart = state.fxQueue.length;
   if (h?.onCreatureAction) h.onCreatureAction(engineApi, state, side, cr);
   for (const up of cr.upgrades) {
     const uh = getCardHandler(up.card.number);
     if (uh?.onCreatureAction) uh.onCreatureAction(engineApi, state, side, cr);
   }
   checkBoardStateEffects(state);
+  finalizeActionFx(state, side, cr.card.houseId, cr.uid, stunBefore, fxStart);
   return true;
 }
 
@@ -1837,8 +2046,21 @@ export function useArtifactAction(state: BattleState, side: PlayerSide, uid: str
   if (appraisers > 0) gainAmber(state, side, appraisers, '「维兰鉴定师」神器鉴定');
 
   const h = getCardHandler(art.card.number);
+  const actLabel: '行动' | '万能' = artifactHasOmni(art) ? '万能' : '行动';
+  state.fxQueue.push({ kind: 'card-activate', side, uid: art.uid, cardNumber: art.card.number, cardName: art.card.name, actionType: actLabel });
+  emitVisualEvent(state, {
+    kind: 'card-play',
+    side,
+    cardNumber: art.card.number,
+    houseId: art.card.houseId,
+    title: `${sideLabel(side)}发动「${art.card.name}」`,
+    subtitle: `${art.card.house} · 神器${actLabel}异能`,
+  });
+  const stunBefore = snapshotStunned(state);
+  const fxStart = state.fxQueue.length;
   if (h?.onArtifactAction) h.onArtifactAction(engineApi, state, side, art);
   checkBoardStateEffects(state);
+  finalizeActionFx(state, side, art.card.houseId, art.uid, stunBefore, fxStart);
   return true;
 }
 
@@ -1860,6 +2082,18 @@ export function resolvePendingChoice(state: BattleState, choiceValue: string): v
   const side = state.activeSide;
   const p = state.players[side];
   state.pending = null;
+
+  if (pending.kind === 'forge-split') {
+    const cost = Number(pending.extra?.cost ?? 6);
+    const fromStep1 = Boolean(pending.extra?.fromStep1);
+    const reason = pending.extra?.reason ? String(pending.extra.reason) : undefined;
+    const safeSpend = Number(choiceValue);
+    forgeKeyNow(state, side, cost, reason || undefined, { fromStep1, forcedSafeSpend: Number.isFinite(safeSpend) ? safeSpend : 0 });
+    if (fromStep1 && (state.phase as string) !== 'game-over') {
+      state.phase = 'choose-house';
+    }
+    return;
+  }
 
   if (pending.kind === 'flank') {
     const flank = choiceValue === 'left' ? 'left' : 'right';
@@ -1939,8 +2173,12 @@ export function resolvePendingChoice(state: BattleState, choiceValue: string): v
 
   // Dispatch to card handler's onResolvePending
   if (pending.handlerCardNumber) {
+    const stunBefore = snapshotStunned(state);
+    const fxStart = state.fxQueue.length;
     const h = getCardHandler(pending.handlerCardNumber);
     if (h?.onResolvePending) h.onResolvePending(engineApi, state, side, pending, choiceValue);
+    const srcHouse = getCardByNumber(pending.handlerCardNumber).houseId;
+    finalizeActionFx(state, side, srcHouse, pending.sourceUid, stunBefore, fxStart);
   }
   checkBoardStateEffects(state);
 }
@@ -2016,10 +2254,12 @@ export function endTurn(state: BattleState): void {
 
   if (p.chains > 0 && wouldDrawWithoutChains > actualToDraw) {
     p.chains -= 1;
+    state.fxQueue.push({ kind: 'chain-fx', side, delta: -1 });
     addLog(state, side, `${sideLabel(side)}因枷锁少抽牌，卸除了 1 层枷锁（剩余 ${p.chains} 层）。`, 'info');
   }
 
   if (isInCheck(state, side)) {
+    state.fxQueue.push({ kind: 'check-alert', side });
     addLog(state, side, `⚡ ${sideLabel(side)}报将（Check）！下回合将满足熔铸王冠碎片条件！`, 'forge');
   }
 
@@ -2079,6 +2319,7 @@ const engineApi: CardEngineApi = {
     const [inst] = p.hand.splice(idx, 1);
     if (!inst) return null;
     p.archive.push(inst);
+    state.fxQueue.push({ kind: 'zone-fly', fromSide: side, toSide: side, cardNumber: inst.card.number, dest: 'archive' });
     addLog(state, side, `${sideLabel(side)}归档了 1 张手牌（当前归档区 ${p.archive.length} 张）。`, 'info');
     return inst;
   },
@@ -2129,6 +2370,7 @@ const engineApi: CardEngineApi = {
     cr.exhausted = true;
     if (stolenByUid !== undefined) cr.stolenByUid = stolenByUid;
     state.players[newController].battleline.push(cr);
+    state.fxQueue.push({ kind: 'control-steal', fromSide: oldController, toSide: newController, targetUid: cr.uid });
   },
   takeControlOfArtifact(state, newController, oldController, art, forceShadowIfOffDeck) {
     if (newController === oldController) return;
@@ -2141,6 +2383,7 @@ const engineApi: CardEngineApi = {
       art.effectiveHouse = 'shadows';
     }
     state.players[newController].artifacts.push(art);
+    state.fxQueue.push({ kind: 'control-steal', fromSide: oldController, toSide: newController, targetUid: art.uid });
   },
   swapFriendlyCreatures(state, side, uidA, uidB) {
     const bl = state.players[side].battleline;
@@ -2224,6 +2467,7 @@ const engineApi: CardEngineApi = {
     const opp = state.players[oppSide];
     if (opp.crowns <= 0) return false;
     opp.crowns -= 1;
+    state.fxQueue.push({ kind: 'unforge-shard', side: oppSide, remainingCrowns: opp.crowns });
     addLog(state, otherSide(oppSide), `${reason}熔毁了${sideLabel(oppSide)}的 1 枚王冠碎片（剩余 ${opp.crowns}/3）！`, 'forge');
     return true;
   },
@@ -2231,6 +2475,15 @@ const engineApi: CardEngineApi = {
   triggerPlayEffect(state, side, card, sourceUid) {
     const h = getCardHandler(card.number);
     if (h?.onPlay) h.onPlay(engineApi, state, side, { card, sourceUid });
+  },
+  emitDeckTopFx(state, side, card, mode) {
+    state.fxQueue.push({ kind: 'deck-top-fx', side, cardNumber: card.number, cardName: card.name, mode });
+  },
+  emitShuffleFx(state, side, reason) {
+    state.fxQueue.push({ kind: 'deck-shuffle-fx', side, reason });
+  },
+  emitArtifactAmberStore(state, side, artUid, amount) {
+    state.fxQueue.push({ kind: 'amber-capture', fromSide: side, toSide: side, targetUid: artUid, amount });
   },
   promptCreature(state, side, sourceUid, sourceName, candidates, handlerCardNumber, effectKey, prompt, extraOrOpts) {
     if (candidates.length === 0) return;

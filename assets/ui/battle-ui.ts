@@ -51,6 +51,7 @@ import {
 } from '../game/decks.ts';
 import { defaultPvpServerUrl, PvpClient } from '../game/pvp-client.ts';
 import type { DecklistModalController } from './decklist-modal.ts';
+import { sfx } from './sfx.ts';
 
 const HOUSE_ICON: Record<HouseId, string> = Object.fromEntries(
   KEYFORGE_HOUSES.map((h) => [h.id, h.icon]),
@@ -119,6 +120,7 @@ export function installBattleUi(
   const battleShellEl = part<HTMLElement>('battle-shell');
   const battlefieldEl = part<HTMLElement>('battlefield');
   const aiCrownImg = part<HTMLImageElement>('ai-crown-img');
+  const aiCrownBox = aiCrownImg.closest<HTMLElement>('.archon-crown-box');
   const aiAmberBox = part<HTMLElement>('ai-amber-box');
   const aiAmberEl = part<HTMLElement>('ai-amber');
   const aiForgeCostEl = part<HTMLElement>('ai-forge-cost');
@@ -126,15 +128,24 @@ export function installBattleUi(
   const aiDeckNameEl = part<HTMLElement>('ai-deck-name');
   const aiHousesEl = part<HTMLElement>('ai-houses');
   const aiPilesEl = part<HTMLElement>('ai-piles');
+  const aiDeckWidget = part<HTMLElement>('ai-deck-widget');
+  const aiDiscardWidget = part<HTMLElement>('ai-discard-widget');
   const aiDeckCountEl = part<HTMLElement>('ai-deck-count');
   const aiDiscardCountEl = part<HTMLElement>('ai-discard-count');
   const aiChainCountEl = part<HTMLElement>('ai-chain-count');
   const aiChainTipEl = part<HTMLElement>('ai-chain-tip');
   const aiChainWidget = part<HTMLElement>('ai-chain-widget');
+  const aiArchiveWidget = part<HTMLElement>('ai-archive-widget');
   const aiArchiveCountEl = part<HTMLElement>('ai-archive-count');
   const aiArchiveTextEl = part<HTMLElement>('ai-archive-text');
   const aiArtifactsEl = part<HTMLElement>('ai-artifacts');
   const aiBattlelineEl = part<HTMLElement>('ai-battleline');
+  const sfxToggleBtn = part<HTMLButtonElement>('battle-sfx-btn');
+  const syncSfxLabel = () => {
+    sfxToggleBtn.textContent = sfx.isMuted() ? '音效:关' : '音效:开';
+    sfxToggleBtn.classList.toggle('is-muted', sfx.isMuted());
+  };
+  syncSfxLabel();
 
   const turnNumEl = part<HTMLElement>('turn-number');
   const turnSideEl = part<HTMLElement>('turn-side');
@@ -152,15 +163,19 @@ export function installBattleUi(
   const playerBattlelineEl = part<HTMLElement>('player-battleline');
   const playerArtifactsEl = part<HTMLElement>('player-artifacts');
   const playerCrownImg = part<HTMLImageElement>('player-crown-img');
+  const playerCrownBox = playerCrownImg.closest<HTMLElement>('.archon-crown-box');
   const playerAmberBox = part<HTMLElement>('player-amber-box');
   const playerAmberEl = part<HTMLElement>('player-amber');
   const playerForgeCostEl = part<HTMLElement>('player-forge-cost');
   const playerCheckEl = part<HTMLElement>('player-check');
+  const playerDeckWidget = part<HTMLElement>('player-deck-widget');
+  const playerDiscardWidget = part<HTMLElement>('player-discard-widget');
   const playerDeckCountEl = part<HTMLElement>('player-deck-count');
   const playerDiscardCountEl = part<HTMLElement>('player-discard-count');
   const playerChainCountEl = part<HTMLElement>('player-chain-count');
   const playerChainTipEl = part<HTMLElement>('player-chain-tip');
   const playerChainWidget = part<HTMLElement>('player-chain-widget');
+  const playerArchiveWidget = part<HTMLElement>('player-archive-widget');
   const playerArchiveCountEl = part<HTMLElement>('player-archive-count');
   const playerArchiveListEl = part<HTMLElement>('player-archive-list');
   const playerHandEl = part<HTMLElement>('player-hand');
@@ -172,6 +187,7 @@ export function installBattleUi(
   const hoverPreviewEl = part<HTMLElement>('hover-preview');
   const hoverPreviewImg = part<HTMLImageElement>('hover-preview-img');
   const hoverPreviewCaption = part<HTMLElement>('hover-preview-caption');
+  const hoverPreviewUpgrades = part<HTMLElement>('hover-preview-upgrades');
   const dragGhostEl = part<HTMLElement>('drag-ghost');
   const dragGhostImg = part<HTMLImageElement>('drag-ghost-img');
   const dragGhostLabel = part<HTMLElement>('drag-ghost-label');
@@ -316,14 +332,22 @@ export function installBattleUi(
     hoverPreviewEl.hidden = true;
   };
 
-  const showHoverPreviewAbove = (anchor: Element, card: KeyforgeCard, caption?: string, preferLeft = false) => {
+  const showHoverPreviewAbove = (
+    anchor: Element,
+    card: KeyforgeCard,
+    caption?: string,
+    preferLeft = false,
+    extraCards?: readonly { card: KeyforgeCard; label: string }[],
+  ) => {
     if (dragState?.active || attackDrag?.active) {
       hideHoverPreview();
       return;
     }
+    const extras = extraCards ?? [];
     const rect = anchor.getBoundingClientRect();
     const hostRect = battleViewport.getBoundingClientRect();
-    const previewW = 236;
+    const cardW = 224;
+    const previewW = extras.length > 0 ? cardW * (1 + extras.length) + 12 * extras.length + 14 : 236;
     const previewH = 348;
     const margin = 10;
 
@@ -331,7 +355,6 @@ export function installBattleUi(
     let top: number;
 
     if (preferLeft) {
-      // Anchor cleanly to the left edge of the log rail so it never covers log text!
       const railRect = logRailEl.getBoundingClientRect();
       left = Math.max(margin, railRect.left - hostRect.left - previewW - 14);
       top = Math.max(margin, Math.min(hostRect.height - previewH - margin, rect.top - hostRect.top - previewH * 0.35));
@@ -350,6 +373,30 @@ export function installBattleUi(
     hoverPreviewImg.src = cardArtSrc(card.number);
     hoverPreviewImg.alt = card.name;
     hoverPreviewCaption.textContent = caption ?? `${card.name}（${card.house} · ${card.type}${card.amber > 0 ? ` · 宝石${card.amber}` : ''}）`;
+
+    if (extras.length > 0) {
+      const cols: HTMLElement[] = [];
+      for (const ex of extras) {
+        const col = doc.createElement('div');
+        col.className = 'hover-preview-card-col is-upgrade-col';
+        const img = doc.createElement('img');
+        img.className = 'hover-preview-img';
+        img.src = cardArtSrc(ex.card.number);
+        img.alt = ex.card.name;
+        const cap = doc.createElement('span');
+        cap.className = 'hover-preview-caption is-upgrade-cap';
+        cap.textContent = ex.label;
+        col.append(img, cap);
+        cols.push(col);
+      }
+      hoverPreviewUpgrades.replaceChildren(...cols);
+      hoverPreviewUpgrades.hidden = false;
+    } else {
+      hoverPreviewUpgrades.replaceChildren();
+      hoverPreviewUpgrades.hidden = true;
+    }
+
+    hoverPreviewEl.classList.toggle('has-upgrades', extras.length > 0);
     hoverPreviewEl.style.left = `${Math.round(left)}px`;
     hoverPreviewEl.style.top = `${Math.round(top)}px`;
     hoverPreviewEl.hidden = false;
@@ -420,7 +467,20 @@ export function installBattleUi(
     battleShellEl.classList.add(cls);
   };
 
-  const spawnFloatingNumber = (x: number, y: number, text: string, kind: 'dmg' | 'block' | 'dodge' | 'heal') => {
+  const getBoardCardCenter = (uid: string | undefined): { x: number; y: number } | null => {
+    if (!uid) return null;
+    const hostRect = battleViewport.getBoundingClientRect();
+    const el = battleViewport.querySelector<HTMLElement>(`[data-creature-uid="${uid}"], [data-art-uid="${uid}"]`);
+    if (el && hostRect.width > 0) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        return { x: r.left + r.width / 2 - hostRect.left, y: r.top + r.height / 2 - hostRect.top };
+      }
+    }
+    return cachedCenters.get(uid) ?? null;
+  };
+
+  const spawnFloatingNumber = (x: number, y: number, text: string, kind: 'dmg' | 'block' | 'dodge' | 'heal' | 'amber' | 'steal' | 'action') => {
     const pop = doc.createElement('div');
     pop.className = `fx-dmg-pop fx-${kind}`;
     if (kind === 'dmg') {
@@ -442,13 +502,19 @@ export function installBattleUi(
     setTimeout(() => pop.remove(), 1150);
   };
 
-  const spawnImpactRing = (x: number, y: number, kind: 'clash' | 'slam' = 'clash') => {
+  const spawnImpactRing = (x: number, y: number, kind: 'clash' | 'slam' | 'reap' | 'activate' = 'clash') => {
     const ring = doc.createElement('div');
-    ring.className = kind === 'slam' ? 'fx-slam-ring' : 'fx-clash-ring';
+    ring.className = kind === 'slam'
+      ? 'fx-slam-ring'
+      : kind === 'reap'
+      ? 'fx-reap-ring'
+      : kind === 'activate'
+      ? 'fx-activate-ring'
+      : 'fx-clash-ring';
     ring.style.left = `${Math.round(x)}px`;
     ring.style.top = `${Math.round(y)}px`;
     fxLayerEl.append(ring);
-    setTimeout(() => ring.remove(), 600);
+    setTimeout(() => ring.remove(), 650);
   };
 
   const playCollisionLunge = (attackerUid: string, defenderUid: string) => {
@@ -506,10 +572,16 @@ export function installBattleUi(
       const r = oppBox.getBoundingClientRect();
       startX = r.left + 16 - hostRect.left;
       startY = r.top + r.height / 2 - hostRect.top;
-    } else if (evt.sourceUid && cachedCenters.has(evt.sourceUid)) {
-      const p = cachedCenters.get(evt.sourceUid)!;
-      startX = p.x;
-      startY = p.y;
+    } else if (evt.sourceUid) {
+      const p = getBoardCardCenter(evt.sourceUid);
+      if (p) {
+        startX = p.x;
+        startY = p.y;
+      } else {
+        const bf = battlefieldEl.getBoundingClientRect();
+        startX = bf.left + bf.width * 0.46 - hostRect.left;
+        startY = bf.top + bf.height * (evt.toSide === 'player' ? 0.62 : 0.36) - hostRect.top;
+      }
     } else {
       const bf = battlefieldEl.getBoundingClientRect();
       startX = bf.left + bf.width * 0.46 - hostRect.left;
@@ -551,6 +623,517 @@ export function installBattleUi(
         setTimeout(() => gem.remove(), 750 + delay);
       }
     }
+  };
+
+  const spawnCaptureAmber = (evt: Extract<BattleFxEvent, { kind: 'amber-capture' }>) => {
+    const hostRect = battleViewport.getBoundingClientRect();
+    if (hostRect.width === 0) return;
+    const fromBox = evt.fromSide === 'player' ? playerAmberBox : aiAmberBox;
+    const fromRect = fromBox.getBoundingClientRect();
+    const startX = fromRect.left + 16 - hostRect.left;
+    const startY = fromRect.top + fromRect.height / 2 - hostRect.top;
+    const targetPos = getBoardCardCenter(evt.targetUid);
+    const endX = targetPos?.x ?? hostRect.width * 0.44;
+    const endY = targetPos?.y ?? hostRect.height * (evt.toSide === 'player' ? 0.62 : 0.34);
+
+    fromBox.classList.remove('amber-hurt');
+    void fromBox.offsetWidth;
+    fromBox.classList.add('amber-hurt');
+    spawnFloatingNumber(startX + 26, startY + (evt.fromSide === 'ai' ? 22 : -22), `被抢占 -${evt.amount}`, 'steal');
+
+    const gemCount = Math.min(Math.max(1, evt.amount), 5);
+    for (let i = 0; i < gemCount; i++) {
+      const gem = doc.createElement('img');
+      gem.src = amberIconSrc();
+      gem.alt = '';
+      gem.className = 'fx-amber-fly fx-amber-capture';
+      gem.style.left = `${Math.round(startX - 14)}px`;
+      gem.style.top = `${Math.round(startY - 14)}px`;
+      fxLayerEl.append(gem);
+      const dx = endX - startX;
+      const dy = endY - startY;
+      const arcX = dx * 0.5 + (i - (gemCount - 1) / 2) * 24;
+      const arcY = dy * 0.45 - 52;
+      const delay = i * 90;
+      if (typeof gem.animate === 'function') {
+        const anim = gem.animate(
+          [
+            { transform: 'translate(0px, 0px) scale(0.55)', opacity: 0.35 },
+            { transform: `translate(${Math.round(arcX)}px, ${Math.round(arcY)}px) scale(1.22)`, opacity: 1, offset: 0.48 },
+            { transform: `translate(${Math.round(dx)}px, ${Math.round(dy)}px) scale(0.75)`, opacity: 0.95 },
+          ],
+          { duration: 760, delay, easing: 'cubic-bezier(0.25, 0.8, 0.25, 1)', fill: 'forwards' },
+        );
+        anim.onfinish = () => {
+          gem.remove();
+          if (i === gemCount - 1) spawnImpactRing(endX, endY, 'reap');
+        };
+      } else {
+        setTimeout(() => gem.remove(), 760 + delay);
+      }
+    }
+  };
+
+  const spawnAmberLose = (evt: Extract<BattleFxEvent, { kind: 'amber-lose' }>) => {
+    const hostRect = battleViewport.getBoundingClientRect();
+    if (hostRect.width === 0) return;
+    const box = evt.side === 'player' ? playerAmberBox : aiAmberBox;
+    const r = box.getBoundingClientRect();
+    const x = r.left + r.width / 2 - hostRect.left;
+    const y = r.top + r.height / 2 - hostRect.top + (evt.side === 'ai' ? 24 : -24);
+    box.classList.remove('amber-hurt');
+    void box.offsetWidth;
+    box.classList.add('amber-hurt');
+    spawnFloatingNumber(x, y, evt.reason === 'steal' ? `被窃取 -${evt.amount}` : `失去 -${evt.amount}`, 'steal');
+  };
+
+  const playReapBurst = (evt: Extract<BattleFxEvent, { kind: 'reap-burst' }>) => {
+    const pos = getBoardCardCenter(evt.sourceUid);
+    if (!pos) return;
+    spawnImpactRing(pos.x, pos.y, 'reap');
+    spawnFloatingNumber(pos.x, pos.y - 26, '收获 +1', 'amber');
+    const el = battleViewport.querySelector<HTMLElement>(`[data-creature-uid="${evt.sourceUid}"]`);
+    if (el && typeof el.animate === 'function') {
+      el.animate(
+        [
+          { transform: 'scale(1)' },
+          { transform: 'translateY(-10px) scale(1.12)', offset: 0.42 },
+          { transform: 'scale(1)' },
+        ],
+        { duration: 460, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+      );
+    }
+  };
+
+  const playCardActivate = (evt: Extract<BattleFxEvent, { kind: 'card-activate' }>) => {
+    const pos = getBoardCardCenter(evt.uid);
+    if (!pos) return;
+    sfx.playActivate();
+    spawnImpactRing(pos.x, pos.y, 'activate');
+    spawnFloatingNumber(pos.x, pos.y - 24, `${evt.actionType}!`, 'action');
+    const el = battleViewport.querySelector<HTMLElement>(`[data-creature-uid="${evt.uid}"], [data-art-uid="${evt.uid}"]`);
+    if (el && typeof el.animate === 'function') {
+      el.animate(
+        [
+          { transform: 'scale(1)' },
+          { transform: 'scale(1.16)', offset: 0.4 },
+          { transform: 'scale(1)' },
+        ],
+        { duration: 480, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+      );
+    }
+  };
+
+  // --- Module A: AOE Full-Board Shockwave & Single-Target Spell Projectile ---
+  const playAoeWave = (evt: Extract<BattleFxEvent, { kind: 'aoe-wave' }>) => {
+    const hostRect = battleViewport.getBoundingClientRect();
+    if (hostRect.width === 0) return;
+    const bf = battlefieldEl.getBoundingClientRect();
+    const cx = bf.left + bf.width / 2 - hostRect.left;
+    const cy = bf.top + bf.height * (evt.scope === 'enemy' ? (evt.side === 'player' ? 0.32 : 0.68) : 0.5) - hostRect.top;
+    const wave = doc.createElement('div');
+    wave.className = `fx-aoe-wave house-${evt.houseId}`;
+    wave.style.left = `${Math.round(cx)}px`;
+    wave.style.top = `${Math.round(cy)}px`;
+    fxLayerEl.append(wave);
+    sfx.playAoeWave();
+    triggerBoardShake('hit');
+    setTimeout(() => wave.remove(), 760);
+  };
+
+  const playProjectile = (evt: Extract<BattleFxEvent, { kind: 'projectile' }>) => {
+    const hostRect = battleViewport.getBoundingClientRect();
+    if (hostRect.width === 0) return;
+    const toPos = getBoardCardCenter(evt.toUid);
+    if (!toPos) return;
+    const fromPos = getBoardCardCenter(evt.fromUid);
+    const bf = battlefieldEl.getBoundingClientRect();
+    const sx = fromPos?.x ?? (bf.left + bf.width * 0.48 - hostRect.left);
+    const sy = fromPos?.y ?? (bf.top + bf.height * (evt.fromSide === 'player' ? 0.84 : 0.16) - hostRect.top);
+    const dx = toPos.x - sx;
+    const dy = toPos.y - sy;
+    const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+
+    const bolt = doc.createElement('div');
+    bolt.className = `fx-projectile house-${evt.houseId}`;
+    bolt.style.left = `${Math.round(sx)}px`;
+    bolt.style.top = `${Math.round(sy)}px`;
+    fxLayerEl.append(bolt);
+    sfx.playProjectile();
+
+    if (typeof bolt.animate === 'function') {
+      const anim = bolt.animate(
+        [
+          { transform: `translate(-50%, -50%) rotate(${angle.toFixed(1)}deg) scale(0.6)`, opacity: 0.4 },
+          { transform: `translate(${Math.round(dx * 0.55)}px, ${Math.round(dy * 0.55)}px) translate(-50%, -50%) rotate(${angle.toFixed(1)}deg) scale(1.25)`, opacity: 1, offset: 0.55 },
+          { transform: `translate(${Math.round(dx)}px, ${Math.round(dy)}px) translate(-50%, -50%) rotate(${angle.toFixed(1)}deg) scale(0.9)`, opacity: 0.95 },
+        ],
+        { duration: 360, easing: 'cubic-bezier(0.2, 0.8, 0.25, 1)', fill: 'forwards' },
+      );
+      anim.onfinish = () => {
+        bolt.remove();
+        spawnImpactRing(toPos.x, toPos.y, 'clash');
+      };
+    } else {
+      setTimeout(() => bolt.remove(), 380);
+    }
+  };
+
+  // --- Module B: Stun Lightning, Void Purge Vortex, Zone Flight & Control Steal Chain ---
+  const playStunFx = (evt: Extract<BattleFxEvent, { kind: 'stun-fx' }>) => {
+    const pos = getBoardCardCenter(evt.targetUid);
+    if (!pos) return;
+    sfx.playStun(evt.mode === 'apply');
+    const burst = doc.createElement('div');
+    burst.className = evt.mode === 'apply' ? 'fx-stun-apply' : 'fx-stun-remove';
+    burst.style.left = `${Math.round(pos.x)}px`;
+    burst.style.top = `${Math.round(pos.y)}px`;
+    fxLayerEl.append(burst);
+    spawnFloatingNumber(pos.x, pos.y - 26, evt.mode === 'apply' ? '⚡ 击晕!' : '解除击晕', evt.mode === 'apply' ? 'action' : 'heal');
+    setTimeout(() => burst.remove(), 680);
+  };
+
+  const playPurgeVortex = (evt: Extract<BattleFxEvent, { kind: 'purge-vortex' }>) => {
+    const hostRect = battleViewport.getBoundingClientRect();
+    const pos = getBoardCardCenter(evt.targetUid);
+    const x = pos?.x ?? hostRect.width * 0.44;
+    const y = pos?.y ?? hostRect.height * (evt.side === 'ai' ? 0.34 : 0.62);
+    sfx.playPurge();
+
+    const vortex = doc.createElement('div');
+    vortex.className = 'fx-purge-vortex';
+    vortex.style.left = `${Math.round(x)}px`;
+    vortex.style.top = `${Math.round(y)}px`;
+    const mini = doc.createElement('img');
+    mini.src = cardArtSrc(evt.cardNumber);
+    mini.className = 'fx-purge-card';
+    mini.alt = '';
+    vortex.append(mini);
+    fxLayerEl.append(vortex);
+    spawnFloatingNumber(x, y - 30, '✦ 已清除', 'steal');
+    setTimeout(() => vortex.remove(), 820);
+  };
+
+  const getZoneTargetCenter = (side: PlayerSide, dest: 'hand' | 'archive' | 'deck' | 'discard'): { x: number; y: number } => {
+    const hostRect = battleViewport.getBoundingClientRect();
+    const el = dest === 'archive'
+      ? (side === 'player' ? playerArchiveWidget : aiArchiveWidget)
+      : dest === 'deck'
+      ? (side === 'player' ? playerDeckWidget : aiDeckWidget)
+      : dest === 'discard'
+      ? (side === 'player' ? playerDiscardWidget : aiDiscardWidget)
+      : (side === 'player' ? playerHandEl : aiPilesEl);
+    const r = el.getBoundingClientRect();
+    return {
+      x: r.left + r.width / 2 - hostRect.left,
+      y: r.top + r.height / 2 - hostRect.top,
+    };
+  };
+
+  const playZoneFly = (evt: Extract<BattleFxEvent, { kind: 'zone-fly' }>) => {
+    const hostRect = battleViewport.getBoundingClientRect();
+    if (hostRect.width === 0) return;
+    const fromPos = getBoardCardCenter(evt.fromUid) ?? getZoneTargetCenter(evt.fromSide, 'hand');
+    const toPos = getZoneTargetCenter(evt.toSide, evt.dest);
+    const card = doc.createElement('div');
+    card.className = `fx-zone-card dest-${evt.dest}`;
+    if (evt.cardNumber && evt.dest !== 'archive') {
+      const img = doc.createElement('img');
+      img.src = cardArtSrc(evt.cardNumber);
+      img.alt = '';
+      card.append(img);
+    }
+    card.style.left = `${Math.round(fromPos.x - 22)}px`;
+    card.style.top = `${Math.round(fromPos.y - 31)}px`;
+    fxLayerEl.append(card);
+
+    const dx = toPos.x - fromPos.x;
+    const dy = toPos.y - fromPos.y;
+    if (typeof card.animate === 'function') {
+      const anim = card.animate(
+        [
+          { transform: 'translate(0px, 0px) scale(1) rotate(0deg)', opacity: 0.96 },
+          { transform: `translate(${Math.round(dx * 0.5)}px, ${Math.round(dy * 0.5 - 42)}px) scale(0.86) rotate(12deg)`, opacity: 1, offset: 0.5 },
+          { transform: `translate(${Math.round(dx)}px, ${Math.round(dy)}px) scale(0.38) rotate(24deg)`, opacity: 0.25 },
+        ],
+        { duration: 620, easing: 'cubic-bezier(0.25, 0.8, 0.25, 1)', fill: 'forwards' },
+      );
+      anim.onfinish = () => {
+        card.remove();
+        spawnImpactRing(toPos.x, toPos.y, evt.dest === 'archive' ? 'activate' : 'reap');
+      };
+    } else {
+      setTimeout(() => card.remove(), 650);
+    }
+  };
+
+  const playControlSteal = (evt: Extract<BattleFxEvent, { kind: 'control-steal' }>) => {
+    const hostRect = battleViewport.getBoundingClientRect();
+    if (hostRect.width === 0) return;
+    const pos = getBoardCardCenter(evt.targetUid);
+    const x = pos?.x ?? hostRect.width * 0.44;
+    const y = pos?.y ?? hostRect.height * (evt.toSide === 'player' ? 0.62 : 0.34);
+    const oldY = hostRect.height * (evt.fromSide === 'player' ? 0.62 : 0.34);
+    sfx.playControlSteal();
+    spawnImpactRing(x, y, 'activate');
+    spawnFloatingNumber(x, (y + oldY) / 2, '⛓ 夺取控制!', 'amber');
+  };
+
+  // --- Module C: Chains Clang/Shatter, Check! Alert, Key Unforge ---
+  const playChainFx = (evt: Extract<BattleFxEvent, { kind: 'chain-fx' }>) => {
+    const hostRect = battleViewport.getBoundingClientRect();
+    if (hostRect.width === 0) return;
+    const widget = evt.side === 'player' ? playerChainWidget : aiChainWidget;
+    const r = widget.getBoundingClientRect();
+    const x = r.left + r.width / 2 - hostRect.left;
+    const y = r.top + r.height / 2 - hostRect.top + (evt.side === 'ai' ? 24 : -24);
+    sfx.playChain(evt.delta > 0);
+    widget.classList.remove('chain-pulse-gain', 'chain-pulse-shed');
+    void widget.offsetWidth;
+    widget.classList.add(evt.delta > 0 ? 'chain-pulse-gain' : 'chain-pulse-shed');
+    spawnFloatingNumber(x, y, evt.delta > 0 ? `⛓ 枷锁 +${evt.delta}` : '⛓ 卸锁 -1', evt.delta > 0 ? 'steal' : 'heal');
+  };
+
+  const playCheckAlert = (evt: Extract<BattleFxEvent, { kind: 'check-alert' }>) => {
+    const hostRect = battleViewport.getBoundingClientRect();
+    if (hostRect.width === 0) return;
+    const box = evt.side === 'player' ? playerCrownBox : aiCrownBox;
+    if (box) {
+      const r = box.getBoundingClientRect();
+      spawnImpactRing(r.left + r.width / 2 - hostRect.left, r.top + r.height / 2 - hostRect.top, 'reap');
+      spawnFloatingNumber(
+        r.left + r.width / 2 - hostRect.left,
+        r.top + r.height / 2 - hostRect.top + (evt.side === 'ai' ? 30 : -30),
+        '⚡ 报将!',
+        'amber',
+      );
+    }
+    sfx.playCheck();
+  };
+
+  const playUnforgeShard = (evt: Extract<BattleFxEvent, { kind: 'unforge-shard' }>) => {
+    const hostRect = battleViewport.getBoundingClientRect();
+    if (hostRect.width === 0) return;
+    const img = evt.side === 'player' ? playerCrownImg : aiCrownImg;
+    const r = img.getBoundingClientRect();
+    const x = r.left + r.width / 2 - hostRect.left;
+    const y = r.top + r.height / 2 - hostRect.top;
+    sfx.playUnforge();
+    triggerBoardShake('hit');
+    spawnImpactRing(x, y, 'clash');
+    spawnFloatingNumber(x, y + (evt.side === 'ai' ? 28 : -28), '王冠碎片熔毁!', 'steal');
+  };
+
+  // --- Module D: Deck-to-Hand Draw Card Slips ---
+  const playDrawCards = (evt: Extract<BattleFxEvent, { kind: 'draw-cards' }>) => {
+    const hostRect = battleViewport.getBoundingClientRect();
+    if (hostRect.width === 0) return;
+    const from = getZoneTargetCenter(evt.side, 'deck');
+    const to = getZoneTargetCenter(evt.side, 'hand');
+    const count = Math.min(evt.count, 6);
+    for (let i = 0; i < count; i++) {
+      const slip = doc.createElement('div');
+      slip.className = 'fx-draw-slip';
+      slip.style.left = `${Math.round(from.x - 16)}px`;
+      slip.style.top = `${Math.round(from.y - 22)}px`;
+      fxLayerEl.append(slip);
+      const dx = to.x - from.x + (i - (count - 1) / 2) * 26;
+      const dy = to.y - from.y;
+      const delay = i * 75;
+      sfx.playDraw(i);
+      if (typeof slip.animate === 'function') {
+        const anim = slip.animate(
+          [
+            { transform: 'translate(0px, 0px) scale(0.55) rotate(-8deg)', opacity: 0.4 },
+            { transform: `translate(${Math.round(dx * 0.5)}px, ${Math.round(dy * 0.5 - 32)}px) scale(0.92) rotate(6deg)`, opacity: 1, offset: 0.5 },
+            { transform: `translate(${Math.round(dx)}px, ${Math.round(dy)}px) scale(0.75) rotate(0deg)`, opacity: 0.15 },
+          ],
+          { duration: 480, delay, easing: 'cubic-bezier(0.22, 0.8, 0.3, 1)', fill: 'forwards' },
+        );
+        anim.onfinish = () => slip.remove();
+      } else {
+        setTimeout(() => slip.remove(), 500 + delay);
+      }
+    }
+  };
+
+  // --- High-Craft 3D Deck-Top Flip & Sweep Animation (狂野虫洞 / 随机存取档案 / 混乱传送门 / 吹响号角 / 窥窃理论家 等) ---
+  const playDeckTopFx = (evt: Extract<BattleFxEvent, { kind: 'deck-top-fx' }>) => {
+    const hostRect = battleViewport.getBoundingClientRect();
+    if (hostRect.width === 0) return;
+    const deckPos = getZoneTargetCenter(evt.side, 'deck');
+    const bf = battlefieldEl.getBoundingClientRect();
+    const midX = bf.left + bf.width * 0.46 - hostRect.left;
+    const midY = bf.top + bf.height * (evt.side === 'player' ? 0.56 : 0.42) - hostRect.top;
+
+    const endPos = evt.mode === 'archive'
+      ? getZoneTargetCenter(evt.side, 'archive')
+      : evt.mode === 'hand'
+      ? getZoneTargetCenter(evt.side, 'hand')
+      : evt.mode === 'discard'
+      ? getZoneTargetCenter(evt.side, 'discard')
+      : evt.mode === 'reveal'
+      ? deckPos
+      : { x: midX, y: midY };
+
+    const modeLabel = evt.mode === 'play'
+      ? '牌库顶打出!'
+      : evt.mode === 'archive'
+      ? '牌库顶归档!'
+      : evt.mode === 'hand'
+      ? '牌库顶检索!'
+      : evt.mode === 'discard'
+      ? '牌库顶弃置'
+      : '牌库顶展示';
+
+    sfx.playDeckFlip();
+    spawnImpactRing(deckPos.x, deckPos.y, 'activate');
+
+    // Arcane portal halo at deck origin
+    const portal = doc.createElement('div');
+    portal.className = `fx-decktop-portal mode-${evt.mode}`;
+    portal.style.left = `${Math.round(deckPos.x)}px`;
+    portal.style.top = `${Math.round(deckPos.y)}px`;
+    fxLayerEl.append(portal);
+    setTimeout(() => portal.remove(), 950);
+
+    // 3D Flipping Card Actor
+    const stage = doc.createElement('div');
+    stage.className = 'fx-decktop-stage';
+    stage.style.left = `${Math.round(deckPos.x - 56)}px`;
+    stage.style.top = `${Math.round(deckPos.y - 79)}px`;
+
+    const cardEl = doc.createElement('div');
+    cardEl.className = `fx-decktop-card mode-${evt.mode}`;
+
+    const back = doc.createElement('div');
+    back.className = 'fx-decktop-back';
+    const backCrest = doc.createElement('img');
+    backCrest.src = resolveAsset('images/crown-3.svg');
+    backCrest.alt = '';
+    back.append(backCrest);
+
+    const face = doc.createElement('div');
+    face.className = 'fx-decktop-face';
+    face.hidden = true;
+    const img = doc.createElement('img');
+    img.src = cardArtSrc(evt.cardNumber);
+    img.alt = evt.cardName;
+    const badge = doc.createElement('span');
+    badge.className = 'fx-decktop-badge';
+    badge.textContent = modeLabel;
+    face.append(img, badge);
+
+    cardEl.append(back, face);
+    stage.append(cardEl);
+    fxLayerEl.append(stage);
+
+    const toMidX = midX - deckPos.x;
+    const toMidY = midY - deckPos.y;
+    const toEndX = endPos.x - deckPos.x;
+    const toEndY = endPos.y - deckPos.y;
+
+    if (typeof stage.animate === 'function' && typeof cardEl.animate === 'function') {
+      // Trajectory: Deck -> Rise to Center Showcase -> Hold to read -> Sweep into Destination
+      const moveAnim = stage.animate(
+        [
+          { transform: 'translate(0px, 0px) scale(0.32)', opacity: 0.4 },
+          { transform: `translate(${Math.round(toMidX)}px, ${Math.round(toMidY)}px) scale(1.06)`, opacity: 1, offset: 0.32 },
+          { transform: `translate(${Math.round(toMidX)}px, ${Math.round(toMidY - 8)}px) scale(1.08)`, opacity: 1, offset: 0.7 },
+          { transform: `translate(${Math.round(toEndX)}px, ${Math.round(toEndY)}px) scale(${evt.mode === 'play' ? 1.24 : 0.34})`, opacity: 0 },
+        ],
+        { duration: 1260, easing: 'cubic-bezier(0.22, 0.85, 0.25, 1)', fill: 'forwards' },
+      );
+      // Portable crisp flip: card-back squeezes to edge -> swaps to face -> unfolds cleanly!
+      cardEl.animate(
+        [
+          { transform: 'scaleX(1) rotate(-7deg)' },
+          { transform: 'scaleX(0.04) rotate(-2deg)', offset: 0.16 },
+          { transform: 'scaleX(1.04) rotate(0deg)', offset: 0.32 },
+          { transform: 'scaleX(1) rotate(0deg)', offset: 0.72 },
+          { transform: evt.mode === 'archive' ? 'scaleX(0.08) rotate(10deg)' : 'scaleX(1) rotate(6deg)' },
+        ],
+        { duration: 1260, easing: 'cubic-bezier(0.22, 0.85, 0.25, 1)', fill: 'forwards' },
+      );
+      setTimeout(() => {
+        back.hidden = true;
+        face.hidden = false;
+      }, 205);
+      if (evt.mode === 'archive') {
+        setTimeout(() => {
+          face.hidden = true;
+          back.hidden = false;
+        }, 1050);
+      }
+      moveAnim.onfinish = () => {
+        stage.remove();
+        spawnImpactRing(endPos.x, endPos.y, evt.mode === 'archive' ? 'activate' : 'reap');
+      };
+    } else {
+      back.hidden = true;
+      face.hidden = false;
+      setTimeout(() => stage.remove(), 1280);
+    }
+  };
+
+  // --- High-Craft Casino Riffle-Shuffle & Arcane Vortex Deck Animation ---
+  const playDeckShuffleFx = (evt: Extract<BattleFxEvent, { kind: 'deck-shuffle-fx' }>) => {
+    const hostRect = battleViewport.getBoundingClientRect();
+    if (hostRect.width === 0) return;
+    const deckPos = getZoneTargetCenter(evt.side, 'deck');
+    const widget = evt.side === 'player' ? playerDeckWidget : aiDeckWidget;
+    const liftY = evt.side === 'player' ? -68 : 68;
+
+    sfx.playShuffle();
+    widget.classList.remove('deck-shuffle-pulse');
+    void widget.offsetWidth;
+    widget.classList.add('deck-shuffle-pulse');
+
+    const stage = doc.createElement('div');
+    stage.className = 'fx-shuffle-stage';
+    stage.style.left = `${Math.round(deckPos.x)}px`;
+    stage.style.top = `${Math.round(deckPos.y + liftY)}px`;
+
+    const halo = doc.createElement('div');
+    halo.className = 'fx-shuffle-ring';
+    stage.append(halo);
+
+    // 8 layered crimson-gold card backs performing two crisp riffle splits & interleaves!
+    for (let i = 0; i < 8; i++) {
+      const card = doc.createElement('div');
+      card.className = 'fx-shuffle-card';
+      const isLeft = i % 2 === 0;
+      const spreadX = isLeft ? -36 - (i * 2) : 36 + (i * 2);
+      const tilt = isLeft ? -14 : 14;
+      const stackY = (4 - i) * 1.6;
+      card.style.zIndex = String(i + 1);
+      stage.append(card);
+
+      if (typeof card.animate === 'function') {
+        card.animate(
+          [
+            { transform: `translate(-50%, -50%) translateY(${stackY}px) scale(0.7)`, opacity: 0 },
+            { transform: `translate(-50%, -50%) translate(${spreadX}px, ${stackY - 6}px) rotate(${tilt}deg) scale(1)`, opacity: 1, offset: 0.24 },
+            { transform: `translate(-50%, -50%) translate(0px, ${stackY - 12}px) rotate(0deg) scale(1.04)`, opacity: 1, offset: 0.46 },
+            { transform: `translate(-50%, -50%) translate(${-spreadX * 0.85}px, ${stackY - 4}px) rotate(${-tilt * 0.8}deg) scale(1)`, opacity: 1, offset: 0.68 },
+            { transform: `translate(-50%, -50%) translate(0px, ${stackY}px) rotate(0deg) scale(0.98)`, opacity: 1, offset: 0.86 },
+            { transform: `translate(-50%, -50%) translate(0px, ${-liftY * 0.55}px) scale(0.5)`, opacity: 0 },
+          ],
+          { duration: 920, delay: i * 26, easing: 'cubic-bezier(0.25, 0.85, 0.3, 1)', fill: 'forwards' },
+        );
+      }
+    }
+
+    const lbl = doc.createElement('span');
+    lbl.className = 'fx-shuffle-label';
+    lbl.textContent = evt.reason || '牌库洗混';
+    stage.append(lbl);
+    fxLayerEl.append(stage);
+
+    setTimeout(() => {
+      stage.remove();
+      spawnImpactRing(deckPos.x, deckPos.y, 'reap');
+    }, 1180);
   };
 
   // --- Item 1: Hearthstone Creature Destruction Shatter Exit Animation ---
@@ -802,6 +1385,7 @@ export function installBattleUi(
 
     if (hadHeavySlam) {
       setTimeout(() => {
+        sfx.playCardSlam();
         triggerBoardShake('thud');
         const hostRect = battleViewport.getBoundingClientRect();
         for (const uid of recentlySummonedUids) {
@@ -815,14 +1399,25 @@ export function installBattleUi(
     }
 
     for (const evt of queue) {
-      if (evt.kind === 'fight-clash') {
+      if (evt.kind === 'aoe-wave') {
+        playAoeWave(evt);
+      } else if (evt.kind === 'projectile') {
+        playProjectile(evt);
+      } else if (evt.kind === 'fight-clash') {
+        sfx.playClash();
         playCollisionLunge(evt.attackerUid, evt.defenderUid);
       } else if (evt.kind === 'destroy') {
+        sfx.playDestroy();
         playDestroyAnimation(evt);
+      } else if (evt.kind === 'purge-vortex') {
+        playPurgeVortex(evt);
       } else if (evt.kind === 'forge-shard') {
+        sfx.playForgeShard(evt.shard);
         playForgeCinematic(evt);
+      } else if (evt.kind === 'unforge-shard') {
+        playUnforgeShard(evt);
       } else if (evt.kind === 'damage') {
-        const pos = cachedCenters.get(evt.targetUid);
+        const pos = getBoardCardCenter(evt.targetUid);
         const hostRect = battleViewport.getBoundingClientRect();
         const fallbackX = hostRect.width * 0.42;
         const fallbackY = hostRect.height * (evt.targetSide === 'ai' ? 0.34 : 0.62);
@@ -835,13 +1430,47 @@ export function installBattleUi(
           hadDamage = true;
           spawnFloatingNumber(x, y - 8, `-${evt.dealt}`, 'dmg');
         } else if (evt.blocked > 0) {
+          sfx.playArmorBlock();
           spawnFloatingNumber(x, y - 14, `护甲 -${evt.blocked}`, 'block');
         }
       } else if (evt.kind === 'heal') {
-        const pos = cachedCenters.get(evt.targetUid);
-        if (pos) spawnFloatingNumber(pos.x, pos.y - 16, `+${evt.amount}`, 'heal');
+        const pos = getBoardCardCenter(evt.targetUid);
+        if (pos) {
+          sfx.playHeal();
+          spawnImpactRing(pos.x, pos.y, 'activate');
+          spawnFloatingNumber(pos.x, pos.y - 16, `+${evt.amount}`, 'heal');
+        }
       } else if (evt.kind === 'amber-gain') {
+        if (evt.fromKind === 'steal') sfx.playAmberSteal();
+        else sfx.playAmberGain(0);
         spawnFlyingAmber(evt);
+      } else if (evt.kind === 'amber-capture') {
+        sfx.playAmberSteal();
+        spawnCaptureAmber(evt);
+      } else if (evt.kind === 'amber-lose') {
+        if (evt.reason !== 'steal') sfx.playAmberLose();
+        spawnAmberLose(evt);
+      } else if (evt.kind === 'reap-burst') {
+        sfx.playReap();
+        playReapBurst(evt);
+      } else if (evt.kind === 'card-activate') {
+        playCardActivate(evt);
+      } else if (evt.kind === 'stun-fx') {
+        playStunFx(evt);
+      } else if (evt.kind === 'zone-fly') {
+        playZoneFly(evt);
+      } else if (evt.kind === 'control-steal') {
+        playControlSteal(evt);
+      } else if (evt.kind === 'chain-fx') {
+        playChainFx(evt);
+      } else if (evt.kind === 'check-alert') {
+        playCheckAlert(evt);
+      } else if (evt.kind === 'draw-cards') {
+        playDrawCards(evt);
+      } else if (evt.kind === 'deck-top-fx') {
+        playDeckTopFx(evt);
+      } else if (evt.kind === 'deck-shuffle-fx') {
+        playDeckShuffleFx(evt);
       }
     }
 
@@ -983,8 +1612,21 @@ export function installBattleUi(
       frameImg.draggable = false;
 
       const houseImg = btn.querySelector<HTMLImageElement>('.b-artifact-house')!;
-      houseImg.src = houseSrc(art.card.houseId);
+      houseImg.src = houseSrc(art.effectiveHouse ?? art.card.houseId);
       houseImg.draggable = false;
+
+      const artAmber = btn.querySelector<HTMLElement>('.b-artifact-amber');
+      if (artAmber) {
+        const stored = art.amberOnCard ?? 0;
+        if (stored > 0) {
+          artAmber.hidden = false;
+          artAmber.querySelector<HTMLElement>('.b-art-amber-num')!.textContent = String(stored);
+          btn.classList.add('has-amber');
+        } else {
+          artAmber.hidden = true;
+          btn.classList.remove('has-amber');
+        }
+      }
 
       nodes.push(btn);
     }
@@ -1066,6 +1708,19 @@ export function installBattleUi(
         capEl.querySelector<HTMLElement>('.b-cap-num')!.textContent = String(cr.capturedAmber);
       } else {
         capEl.hidden = true;
+      }
+
+      // Top-right Upgrade attachment indicator badge!
+      const upgEl = btn.querySelector<HTMLElement>('.b-creature-upg');
+      if (upgEl) {
+        if (cr.upgrades.length > 0) {
+          upgEl.hidden = false;
+          upgEl.querySelector<HTMLElement>('.b-upg-num')!.textContent = String(cr.upgrades.length);
+          btn.classList.add('has-upgrades');
+        } else {
+          upgEl.hidden = true;
+          btn.classList.remove('has-upgrades');
+        }
       }
 
       btn.querySelector<HTMLElement>('.b-creature-stun')!.hidden = !cr.stunned;
@@ -1186,7 +1841,10 @@ export function installBattleUi(
     }
 
     const needsMyMulligan = state.phase === 'mulligan' && !state.mulliganDone.player;
-    const needsMyDecision = needsMyMulligan || (state.activeSide === 'player' && (state.phase === 'choose-house' || state.phase === 'archive-choice'));
+    const needsMyForgeSplit = state.activeSide === 'player' && state.pending?.kind === 'forge-split';
+    const needsMyDecision = needsMyMulligan || needsMyForgeSplit || (
+      state.activeSide === 'player' && state.pending === null && (state.phase === 'choose-house' || state.phase === 'archive-choice')
+    );
 
     if (!needsMyDecision) {
       centerDecisionEl.hidden = true;
@@ -1196,7 +1854,7 @@ export function installBattleUi(
       return;
     }
 
-    const phaseKey = `${state.turn}:${state.phase}`;
+    const phaseKey = `${state.turn}:${state.phase}:${state.pending?.kind ?? ''}`;
     if (phaseKey !== lastDecisionPhase) {
       lastDecisionPhase = phaseKey;
       decisionHidden = false;
@@ -1205,7 +1863,9 @@ export function installBattleUi(
     if (decisionHidden) {
       centerDecisionEl.hidden = true;
       decisionRestorePill.hidden = false;
-      decisionRestorePill.textContent = state.phase === 'choose-house'
+      decisionRestorePill.textContent = needsMyForgeSplit
+        ? '返回选择熔铸琥珀来源'
+        : state.phase === 'choose-house'
         ? '返回选择激活势力'
         : state.phase === 'archive-choice'
         ? '返回归档区决策'
@@ -1215,6 +1875,44 @@ export function installBattleUi(
 
     decisionRestorePill.hidden = true;
     const p = state.players.player;
+
+    if (needsMyForgeSplit && state.pending) {
+      const cost = Number(state.pending.extra?.cost ?? 6);
+      const poolBefore = Number(state.pending.extra?.poolBefore ?? p.amber);
+      const safeBefore = Number(state.pending.extra?.safeBefore ?? 0);
+      const safeNames = String(state.pending.extra?.safeNames ?? '神器存珀');
+      decisionTitleEl.textContent = '选择熔铸琥珀来源';
+      decisionSubEl.textContent = `本次熔铸需 ${cost} 琥珀 · 当前公共琥珀池 ${poolBefore} ｜ ${safeNames} 存珀 ${safeBefore}`;
+      const grid = doc.createElement('div');
+      grid.className = 'forge-split-grid';
+      const nums = state.pending.validNumbers ?? [];
+      for (const safeSpend of nums) {
+        const poolSpend = cost - safeSpend;
+        const btn = doc.createElement('button');
+        btn.type = 'button';
+        btn.className = 'forge-split-btn' + (safeSpend === nums[0] ? ' primary' : '');
+        btn.setAttribute('data-battle-cmd', 'pending');
+        btn.setAttribute('data-battle-val', String(safeSpend));
+
+        const title = doc.createElement('strong');
+        title.className = 'fs-title';
+        title.textContent = safeSpend === 0
+          ? `全用池中琥珀（池 ${poolSpend}）`
+          : poolSpend === 0
+          ? `全用神器存珀（存珀 ${safeSpend}）`
+          : `池中 ${poolSpend} + 神器存珀 ${safeSpend}`;
+
+        const sub = doc.createElement('span');
+        sub.className = 'fs-sub';
+        sub.textContent = `熔铸后剩余：池 ${poolBefore - poolSpend} · 存珀 ${safeBefore - safeSpend}`;
+
+        btn.append(title, sub);
+        grid.append(btn);
+      }
+      decisionBodyEl.replaceChildren(grid);
+      centerDecisionEl.hidden = false;
+      return;
+    }
 
     if (state.phase === 'mulligan') {
       decisionTitleEl.textContent = '开局手牌调度';
@@ -1538,10 +2236,16 @@ export function installBattleUi(
     const aiCost = getForgeCost(state, 'ai');
     const pCost = getForgeCost(state, 'player');
 
+    const aiInCheck = isInCheck(state, 'ai');
+    const pInCheck = isInCheck(state, 'player');
+    battlefieldEl.setAttribute('data-active-house', state.activeHouse ?? '');
+    aiCrownBox?.classList.toggle('in-check-glow', aiInCheck);
+    playerCrownBox?.classList.toggle('in-check-glow', pInCheck);
+
     renderCrownProgress(aiCrownImg, ai.crowns, state.lastForgedEvent?.side === 'ai');
     aiAmberEl.textContent = String(ai.amber);
     aiForgeCostEl.textContent = String(aiCost);
-    aiCheckEl.hidden = !isInCheck(state, 'ai');
+    aiCheckEl.hidden = !aiInCheck;
     aiDeckNameEl.textContent = `敌方 · ${ai.deckName}`;
     renderHouseBadges(aiHousesEl, ai.houses, state.activeHouse, state.activeSide === 'ai');
     aiPilesEl.textContent = `手牌 ${ai.hand.length}`;
@@ -1786,6 +2490,7 @@ export function installBattleUi(
   };
 
   battleScreen.addEventListener('pointerdown', (event) => {
+    sfx.unlock();
     if (!state || event.button !== 0) return;
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
@@ -2187,6 +2892,11 @@ export function installBattleUi(
       callbacks.openRulebook();
       return;
     }
+    if (uiAction === 'battle-sfx-toggle') {
+      sfx.toggleMute();
+      syncSfxLabel();
+      return;
+    }
     if (uiAction === 'battle-rules') { setModalOpen(rulesModal, true); return; }
     if (uiAction === 'battle-modal-close') {
       setModalOpen(rulesModal, false);
@@ -2345,10 +3055,16 @@ export function installBattleUi(
         const pow = getCreaturePower(state, side, cr);
         const remHp = Math.max(0, pow - cr.damage);
         const arm = getRemainingArmor(state, side, cr);
+        const upgradeCards = cr.upgrades.map((u) => ({
+          card: u.card,
+          label: `升级 · ${u.card.name}`,
+        }));
         showHoverPreviewAbove(
           crBtn,
           cr.card,
-          `攻 ${pow} · 血 ${remHp}${arm > 0 ? ` · 甲 ${arm}` : ''}${cr.capturedAmber > 0 ? ` · 抢占 ×${cr.capturedAmber}` : ''}`,
+          `攻 ${pow} · 血 ${remHp}${arm > 0 ? ` · 甲 ${arm}` : ''}${cr.capturedAmber > 0 ? ` · 抢占 ×${cr.capturedAmber}` : ''}${cr.upgrades.length > 0 ? ` · 升级 ×${cr.upgrades.length}` : ''}`,
+          false,
+          upgradeCards,
         );
       }
       return;
@@ -2357,7 +3073,14 @@ export function installBattleUi(
     if (artBtn) {
       const side = (artBtn.getAttribute('data-side') as PlayerSide) ?? 'player';
       const art = state.players[side].artifacts.find((a) => a.uid === artBtn.getAttribute('data-art-uid'));
-      if (art) showHoverPreviewAbove(artBtn, art.card, art.exhausted ? '神器 · 已横置' : '神器 · 已重整');
+      if (art) {
+        const stored = art.amberOnCard ?? 0;
+        showHoverPreviewAbove(
+          artBtn,
+          art.card,
+          `${art.exhausted ? '神器 · 已横置' : '神器 · 已重整'}${stored > 0 ? ` · 存珀 ×${stored}（可用于熔铸）` : ''}`,
+        );
+      }
       return;
     }
     const arcRow = target.closest<HTMLElement>('[data-archive-card]');
