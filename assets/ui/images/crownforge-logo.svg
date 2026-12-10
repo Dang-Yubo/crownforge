@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 258" width="920" height="258">
+  <defs>
+    <!-- Luminous KeyForge-style Forged Gold Bevel Gradient -->
+    <linearGradient id="goldMetal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fffbe0"/>
+      <stop offset="20%" stop-color="#ffe17d"/>
+      <stop offset="46%" stop-color="#e8a735"/>
+      <stop offset="52%" stop-color="#a65b12"/>
+      <stop offset="70%" stop-color="#dc992a"/>
+      <stop offset="90%" stop-color="#f9d26b"/>
+      <stop offset="100%" stop-color="#b87018"/>
+    </linearGradient>
+
+    <linearGradient id="goldBright" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fffde8"/>
+      <stop offset="35%" stop-color="#ffe07a"/>
+      <stop offset="72%" stop-color="#d48e24"/>
+      <stop offset="100%" stop-color="#8b4d0e"/>
+    </linearGradient>
+
+    <linearGradient id="bronzeFrame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f5ca64"/>
+      <stop offset="38%" stop-color="#be7f22"/>
+      <stop offset="78%" stop-color="#6c3b0d"/>
+      <stop offset="100%" stop-color="#3c1d07"/>
+    </linearGradient>
+
+    <linearGradient id="ironDark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#583020"/>
+      <stop offset="48%" stop-color="#2f140d"/>
+      <stop offset="100%" stop-color="#170805"/>
+    </linearGradient>
+
+    <linearGradient id="crimsonBanner" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#a81d29"/>
+      <stop offset="48%" stop-color="#701019"/>
+      <stop offset="100%" stop-color="#3d070c"/>
+    </linearGradient>
+
+    <radialGradient id="rubyGem" cx="36%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#ffb8be"/>
+      <stop offset="28%" stop-color="#ea2838"/>
+      <stop offset="68%" stop-color="#960a19"/>
+      <stop offset="100%" stop-color="#450209"/>
+    </radialGradient>
+
+    <radialGradient id="arcaneCyan" cx="35%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#e8ffff"/>
+      <stop offset="42%" stop-color="#47d9ea"/>
+      <stop offset="100%" stop-color="#105c6f"/>
+    </radialGradient>
+
+    <radialGradient id="crestGlow" cx="50%" cy="46%" r="50%">
+      <stop offset="0%" stop-color="#ffbe44" stop-opacity="0.52"/>
+      <stop offset="46%" stop-color="#cf2d2a" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#cf2d2a" stop-opacity="0"/>
+    </radialGradient>
+
+    <filter id="heavyDrop" x="-10%" y="-15%" width="120%" height="145%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#120402" flood-opacity="0.86"/>
+    </filter>
+    <filter id="softGlow" x="-35%" y="-35%" width="170%" height="170%">
+      <feGaussianBlur stdDeviation="3.4" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Warm radial forge backlight behind crest & title -->
+  <ellipse cx="460" cy="142" rx="430" ry="112" fill="url(#crestGlow)"/>
+
+  <!-- Forged Iron & Gold Winged Banner Behind Wordmark -->
+  <g filter="url(#heavyDrop)">
+    <!-- Outer forged iron silhouette with KeyForge angular wing tips -->
+    <path d="M 68 152 L 130 118 L 320 112 L 460 98 L 600 112 L 790 118 L 852 152 L 826 178 L 846 206 L 780 228 L 598 234 L 460 248 L 322 234 L 140 228 L 74 206 L 94 178 Z"
+          fill="url(#ironDark)" stroke="url(#bronzeFrame)" stroke-width="4.5" stroke-linejoin="round"/>
+    <!-- Inner royal crimson velvet banner plate -->
+    <path d="M 90 155 L 142 128 L 326 122 L 460 110 L 594 122 L 778 128 L 830 155 L 808 178 L 826 200 L 768 218 L 592 224 L 460 236 L 328 224 L 152 218 L 94 200 L 112 178 Z"
+          fill="url(#crimsonBanner)" stroke="#f0c45e" stroke-width="2" stroke-opacity="0.82"/>
+    <!-- Subtle inner filigree frame lines -->
+    <path d="M 146 135 L 326 129 L 460 118 L 594 129 L 774 135"
+          fill="none" stroke="#ffe59b" stroke-width="1" stroke-opacity="0.42"/>
+    <!-- KeyForge forged side diamond studs -->
+    <polygon points="94,178 112,167 127,178 112,189" fill="url(#goldBright)" stroke="#2a1208" stroke-width="1.8"/>
+    <polygon points="826,178 808,167 793,178 808,189" fill="url(#goldBright)" stroke="#2a1208" stroke-width="1.8"/>
+    <circle cx="152" cy="142" r="3.6" fill="#ffe285" stroke="#2a1208" stroke-width="1.2"/>
+    <circle cx="768" cy="142" r="3.6" fill="#ffe285" stroke="#2a1208" stroke-width="1.2"/>
+    <circle cx="152" cy="208" r="3.6" fill="#ffe285" stroke="#2a1208" stroke-width="1.2"/>
+    <circle cx="768" cy="208" r="3.6" fill="#ffe285" stroke="#2a1208" stroke-width="1.2"/>
+  </g>
+
+  <!-- Signature 3-Shard Interlocking Crown Crest (Left Wing + Right Wing + Central Core Keystone) -->
+  <g filter="url(#heavyDrop)">
+    <!-- Ornate brass filigree scroll wings extending left & right -->
+    <path d="M 374 104 C 336 90, 308 72, 272 84 C 292 96, 318 104, 340 115 L 382 115 Z"
+          fill="url(#bronzeFrame)" stroke="#230e07" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M 546 104 C 584 90, 612 72, 648 84 C 628 96, 602 104, 580 115 L 538 115 Z"
+          fill="url(#bronzeFrame)" stroke="#230e07" stroke-width="2.2" stroke-linejoin="round"/>
+    <!-- Left Wing Shard -->
+    <path d="M 382 106 L 368 42 L 400 64 L 416 24 L 432 60 L 443 76 L 430 92 L 438 108 Q 410 102 382 106 Z"
+          fill="url(#goldMetal)" stroke="#2a1208" stroke-width="2.6" stroke-linejoin="round"/>
+    <polygon points="406,70 414,77 406,84 398,77" fill="url(#arcaneCyan)" stroke="#230e07" stroke-width="1.4" filter="url(#softGlow)"/>
+    <circle cx="368" cy="41" r="4.2" fill="url(#goldBright)" stroke="#230e07" stroke-width="1.6"/>
+    <circle cx="416" cy="23" r="4.2" fill="url(#goldBright)" stroke="#230e07" stroke-width="1.6"/>
+    <!-- Right Wing Shard -->
+    <path d="M 538 106 L 552 42 L 520 64 L 504 24 L 488 60 L 477 76 L 490 92 L 482 108 Q 510 102 538 106 Z"
+          fill="url(#goldMetal)" stroke="#2a1208" stroke-width="2.6" stroke-linejoin="round"/>
+    <polygon points="514,70 522,77 514,84 506,77" fill="url(#arcaneCyan)" stroke="#230e07" stroke-width="1.4" filter="url(#softGlow)"/>
+    <circle cx="552" cy="41" r="4.2" fill="url(#goldBright)" stroke="#230e07" stroke-width="1.6"/>
+    <circle cx="504" cy="23" r="4.2" fill="url(#goldBright)" stroke="#230e07" stroke-width="1.6"/>
+    <!-- Central Core Keystone Shard (interlocks Left & Right wings) -->
+    <path d="M 460 12 L 476 54 L 485 68 L 472 78 L 484 94 L 474 111 L 460 124 L 446 111 L 436 94 L 448 78 L 435 68 L 444 54 Z"
+          fill="url(#goldMetal)" stroke="#230e07" stroke-width="2.8" stroke-linejoin="round"/>
+    <path d="M 460 18 L 460 56" stroke="#fffbe0" stroke-width="1.6" stroke-opacity="0.82"/>
+    <polygon points="460,56 476,68 476,90 460,102 444,90 444,68"
+             fill="url(#ironDark)" stroke="url(#goldBright)" stroke-width="2.8"/>
+    <polygon points="460,62 471,71 471,87 460,96 449,87 449,71"
+             fill="url(#rubyGem)" stroke="#ffda82" stroke-width="1.5"/>
+    <polygon points="460,65 467,71 460,77 453,71" fill="#ffdfe2" fill-opacity="0.68"/>
+    <circle cx="460" cy="12" r="5.2" fill="url(#goldBright)" stroke="#230e07" stroke-width="1.8"/>
+  </g>
+
+  <!-- Sculpted KeyForge-Style Wordmark: CROWNFORGE -->
+  <g filter="url(#heavyDrop)">
+    <!-- Deep 3D forged-iron extrusion -->
+    <text x="460" y="202" text-anchor="middle"
+          font-family="Palatino, 'Palatino Linotype', 'Book Antiqua', Baskerville, Georgia, serif"
+          font-weight="900" font-size="84" letter-spacing="5"
+          fill="#1d0905" stroke="#160603" stroke-width="14" stroke-linejoin="round"
+          transform="translate(0, 6)">
+      <tspan font-size="99">C</tspan>ROWN<tspan font-size="99">F</tspan>ORGE
+    </text>
+    <!-- Antique bronze bevel shadow -->
+    <text x="460" y="202" text-anchor="middle"
+          font-family="Palatino, 'Palatino Linotype', 'Book Antiqua', Baskerville, Georgia, serif"
+          font-weight="900" font-size="84" letter-spacing="5"
+          fill="#7c420e" stroke="#471f08" stroke-width="8" stroke-linejoin="round"
+          transform="translate(0, 2.5)">
+      <tspan font-size="99">C</tspan>ROWN<tspan font-size="99">F</tspan>ORGE
+    </text>
+    <!-- Luminous beveled forge-gold letter faces -->
+    <text x="460" y="202" text-anchor="middle"
+          font-family="Palatino, 'Palatino Linotype', 'Book Antiqua', Baskerville, Georgia, serif"
+          font-weight="900" font-size="84" letter-spacing="5"
+          fill="url(#goldMetal)" stroke="#2b1106" stroke-width="2.2" stroke-linejoin="round">
+      <tspan font-size="99">C</tspan>ROWN<tspan font-size="99">F</tspan>ORGE
+    </text>
+    <!-- Bright specular edge rim -->
+    <text x="460" y="200.4" text-anchor="middle"
+          font-family="Palatino, 'Palatino Linotype', 'Book Antiqua', Baskerville, Georgia, serif"
+          font-weight="900" font-size="84" letter-spacing="5"
+          fill="none" stroke="#fffbe2" stroke-width="1" stroke-opacity="0.72">
+      <tspan font-size="99">C</tspan>ROWN<tspan font-size="99">F</tspan>ORGE
+    </text>
+  </g>
+
+  <!-- Forged bottom finial bar & ruby keystone (cleanly crowns the chest clasp) -->
+  <g filter="url(#heavyDrop)">
+    <path d="M 290 238 L 414 238 L 424 244 L 304 244 Z" fill="url(#bronzeFrame)" stroke="#1f0c06" stroke-width="1.2"/>
+    <path d="M 630 238 L 506 238 L 496 244 L 616 244 Z" fill="url(#bronzeFrame)" stroke="#1f0c06" stroke-width="1.2"/>
+    <polygon points="460,226 474,240 460,254 446,240" fill="url(#rubyGem)" stroke="#ffe084" stroke-width="2"/>
+    <polygon points="460,231 467,239 460,244 453,239" fill="#ffd8dc" fill-opacity="0.62"/>
+  </g>
+</svg>

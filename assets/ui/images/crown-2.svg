@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 132" width="220" height="132">
+  <defs>
+    <linearGradient id="litGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fffce0"/>
+      <stop offset="28%" stop-color="#ffe072"/>
+      <stop offset="56%" stop-color="#e39d28"/>
+      <stop offset="82%" stop-color="#b86b12"/>
+      <stop offset="100%" stop-color="#f3c456"/>
+    </linearGradient>
+    <linearGradient id="litBand" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f8d268"/>
+      <stop offset="100%" stop-color="#8b4d0e"/>
+    </linearGradient>
+    <radialGradient id="litWingGem" cx="35%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#fff8d6"/>
+      <stop offset="38%" stop-color="#ffae24"/>
+      <stop offset="78%" stop-color="#c44b08"/>
+      <stop offset="100%" stop-color="#6b1f04"/>
+    </radialGradient>
+    <linearGradient id="unlitMetal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4e3124"/>
+      <stop offset="48%" stop-color="#2c1710"/>
+      <stop offset="100%" stop-color="#170a07"/>
+    </linearGradient>
+    <radialGradient id="unlitGem" cx="38%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#6a2a30"/>
+      <stop offset="55%" stop-color="#331115"/>
+      <stop offset="100%" stop-color="#170608"/>
+    </radialGradient>
+    <radialGradient id="wingGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffbe3b" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#ffbe3b" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="cShadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#0b0302" flood-opacity="0.82"/>
+    </filter>
+    <filter id="goldGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#ffbe3b" flood-opacity="0.72"/>
+    </filter>
+  </defs>
+
+  <ellipse cx="60" cy="70" rx="56" ry="46" fill="url(#wingGlow)"/>
+  <ellipse cx="160" cy="70" rx="56" ry="46" fill="url(#wingGlow)"/>
+
+  <g filter="url(#cShadow)">
+    <!-- Shard 1: Left Wing (LIT!) -->
+    <g filter="url(#goldGlow)">
+      <path d="M 32 104 L 18 40 L 50 62 L 66 22 L 82 58 L 93 74 L 80 90 L 88 106 Q 60 100 32 104 Z"
+            fill="url(#litGold)" stroke="#fff3be" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M 65 26 L 61 62 M 23 45 L 44 76" stroke="#fffbe0" stroke-width="1.3" stroke-opacity="0.8"/>
+      <path d="M 33 93 Q 58 88 83 94 L 87 106 Q 59 100 32 104 Z"
+            fill="url(#litBand)" stroke="#3c1b07" stroke-width="1.4"/>
+      <polygon points="56,68 64,75 56,82 48,75" fill="url(#litWingGem)" stroke="#fff4c4" stroke-width="1.5"/>
+      <circle cx="18" cy="39" r="4.2" fill="#fff4bd" stroke="#5a2e08" stroke-width="1.4"/>
+      <circle cx="66" cy="21" r="4.5" fill="#fff4bd" stroke="#5a2e08" stroke-width="1.4"/>
+    </g>
+
+    <!-- Shard 2: Right Wing (LIT!) -->
+    <g filter="url(#goldGlow)">
+      <path d="M 188 104 L 202 40 L 170 62 L 154 22 L 138 58 L 127 74 L 140 90 L 132 106 Q 160 100 188 104 Z"
+            fill="url(#litGold)" stroke="#fff3be" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M 155 26 L 159 62 M 197 45 L 176 76" stroke="#fffbe0" stroke-width="1.3" stroke-opacity="0.8"/>
+      <path d="M 187 93 Q 162 88 137 94 L 133 106 Q 161 100 188 104 Z"
+            fill="url(#litBand)" stroke="#3c1b07" stroke-width="1.4"/>
+      <polygon points="164,68 172,75 164,82 156,75" fill="url(#litWingGem)" stroke="#fff4c4" stroke-width="1.5"/>
+      <circle cx="202" cy="39" r="4.2" fill="#fff4bd" stroke="#5a2e08" stroke-width="1.4"/>
+      <circle cx="154" cy="21" r="4.5" fill="#fff4bd" stroke="#5a2e08" stroke-width="1.4"/>
+    </g>
+
+    <!-- Shard 3: Central Core Keystone (Waiting — Last to ignite!) -->
+    <g>
+      <path d="M 110 10 L 126 52 L 135 66 L 122 76 L 134 92 L 124 109 L 110 122 L 96 109 L 86 92 L 98 76 L 85 66 L 94 52 Z"
+            fill="url(#unlitMetal)" stroke="#9e6d36" stroke-width="2.4" stroke-linejoin="round"/>
+      <polygon points="110,56 125,68 125,88 110,100 95,88 95,68"
+               fill="#1c0b08" stroke="#8d6232" stroke-width="2"/>
+      <polygon points="110,62 120,71 120,85 110,94 100,85 100,71"
+               fill="url(#unlitGem)" stroke="#7c5228" stroke-width="1.2"/>
+      <circle cx="110" cy="10" r="4.6" fill="#4e3124" stroke="#9e6d36" stroke-width="1.5"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="chainIron" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f0d9b5"/>
+      <stop offset="35%" stop-color="#a88c68"/>
+      <stop offset="72%" stop-color="#5c4632"/>
+      <stop offset="100%" stop-color="#2b1e14"/>
+    </linearGradient>
+    <linearGradient id="chainGlow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffbf5c"/>
+      <stop offset="55%" stop-color="#c95024"/>
+      <stop offset="100%" stop-color="#6b180e"/>
+    </linearGradient>
+  </defs>
+  <!-- Diagonal interlocking forged iron chain links -->
+  <g stroke="#1b0b06" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Top-right link -->
+    <rect x="28" y="8" width="26" height="16" rx="8" fill="none" stroke="#1b0b06" stroke-width="9" transform="rotate(-45 41 16)"/>
+    <rect x="28" y="8" width="26" height="16" rx="8" fill="none" stroke="url(#chainIron)" stroke-width="5" transform="rotate(-45 41 16)"/>
+    <!-- Bottom-left link -->
+    <rect x="10" y="38" width="26" height="16" rx="8" fill="none" stroke="#1b0b06" stroke-width="9" transform="rotate(-45 23 46)"/>
+    <rect x="10" y="38" width="26" height="16" rx="8" fill="none" stroke="url(#chainIron)" stroke-width="5" transform="rotate(-45 23 46)"/>
+    <!-- Center locking crimson-gold link -->
+    <rect x="19" y="24" width="26" height="16" rx="8" fill="none" stroke="#1b0b06" stroke-width="9.5" transform="rotate(-45 32 32)"/>
+    <rect x="19" y="24" width="26" height="16" rx="8" fill="none" stroke="url(#chainGlow)" stroke-width="5.2" transform="rotate(-45 32 32)"/>
+  </g>
+</svg>

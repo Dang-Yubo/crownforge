@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <radialGradient id="ambCore" cx="38%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#ffffe0"/>
+      <stop offset="30%" stop-color="#ffdc54"/>
+      <stop offset="68%" stop-color="#e38612"/>
+      <stop offset="100%" stop-color="#7c3304"/>
+    </radialGradient>
+    <linearGradient id="ambEdge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff8cc"/>
+      <stop offset="50%" stop-color="#f2a922"/>
+      <stop offset="100%" stop-color="#6e2e05"/>
+    </linearGradient>
+    <filter id="ambGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#ffaa1a" flood-opacity="0.72"/>
+    </filter>
+  </defs>
+  <!-- Faceted KeyForge Hexagonal Aember Crystal -->
+  <g filter="url(#ambGlow)">
+    <polygon points="32,4 56,18 56,46 32,60 8,46 8,18"
+             fill="url(#ambCore)" stroke="url(#ambEdge)" stroke-width="3.2" stroke-linejoin="round"/>
+    <!-- Inner jewel facets -->
+    <polygon points="32,12 48,21 48,43 32,52 16,43 16,21"
+             fill="none" stroke="#fff6c4" stroke-width="1.4" stroke-opacity="0.65"/>
+    <polygon points="32,12 48,21 32,32 16,21" fill="#fffbe2" fill-opacity="0.45"/>
+    <polygon points="32,32 48,21 48,43 32,52" fill="#9c4204" fill-opacity="0.32"/>
+  </g>
+</svg>

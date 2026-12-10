@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <defs>
+    <radialGradient id="burstFill" cx="45%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#ff6640"/>
+      <stop offset="48%" stop-color="#cc141d"/>
+      <stop offset="100%" stop-color="#6e050b"/>
+    </radialGradient>
+    <filter id="burstShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#140202" flood-opacity="0.88"/>
+    </filter>
+  </defs>
+  <!-- Hearthstone-style Asymmetrical Jagged Impact Starburst -->
+  <polygon filter="url(#burstShadow)"
+           points="48,3 58,23 79,11 71,33 93,36 75,51 91,68 68,69 72,91 52,76 38,93 34,71 11,78 24,57 4,46 25,37 14,15 37,25"
+           fill="url(#burstFill)" stroke="#ffe588" stroke-width="3.2" stroke-linejoin="round"/>
+  <polygon points="48,14 55,28 70,20 65,36 81,39 68,50 79,62 63,63 65,78 51,68 41,80 38,65 22,69 31,55 17,47 32,40 24,25 40,31"
+           fill="none" stroke="#ffbd68" stroke-width="1.4" stroke-opacity="0.65"/>
+</svg>

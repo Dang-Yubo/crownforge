@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 320" width="220" height="320">
+  <defs>
+    <linearGradient id="cardFrame" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f2ca68"/>
+      <stop offset="45%" stop-color="#ad701e"/>
+      <stop offset="100%" stop-color="#5b320a"/>
+    </linearGradient>
+    <linearGradient id="cardField" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7c141f"/>
+      <stop offset="50%" stop-color="#4e0911"/>
+      <stop offset="100%" stop-color="#2c0509"/>
+    </linearGradient>
+    <radialGradient id="cardRuby" cx="38%" cy="32%" r="70%">
+      <stop offset="0%" stop-color="#ffa8b0"/>
+      <stop offset="35%" stop-color="#de2434"/>
+      <stop offset="100%" stop-color="#5a040c"/>
+    </radialGradient>
+  </defs>
+  <!-- Outer dark carved card silhouette -->
+  <rect x="6" y="6" width="208" height="308" rx="16" fill="#230e08" stroke="url(#cardFrame)" stroke-width="6"/>
+  <!-- Inner crimson velvet card face -->
+  <rect x="18" y="18" width="184" height="284" rx="10" fill="url(#cardField)" stroke="#e5b853" stroke-width="1.8" stroke-opacity="0.72"/>
+  <!-- KeyForge-style arched inner frame -->
+  <path d="M 32 62 C 32 34, 188 34, 188 62 L 188 258 C 188 286, 32 286, 32 258 Z"
+        fill="none" stroke="url(#cardFrame)" stroke-width="2.4" opacity="0.8"/>
+  <!-- Geometric runic rings -->
+  <circle cx="110" cy="160" r="58" fill="none" stroke="#f0c45b" stroke-width="1.6" stroke-opacity="0.45"/>
+  <circle cx="110" cy="160" r="46" fill="none" stroke="#f0c45b" stroke-width="1.2" stroke-dasharray="5 6" stroke-opacity="0.5"/>
+  <!-- Embossed Crown Crest -->
+  <path d="M 70 176 L 62 128 L 88 144 L 110 112 L 132 144 L 158 128 L 150 176 Z"
+        fill="url(#cardFrame)" stroke="#240c06" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="70" y="176" width="80" height="12" rx="3" fill="url(#cardFrame)" stroke="#240c06" stroke-width="2"/>
+  <polygon points="110,144 124,158 110,172 96,158" fill="url(#cardRuby)" stroke="#ffe599" stroke-width="1.6"/>
+  <!-- Corner studs -->
+  <circle cx="34" cy="34" r="5" fill="url(#cardFrame)" stroke="#240c06" stroke-width="1.5"/>
+  <circle cx="186" cy="34" r="5" fill="url(#cardFrame)" stroke="#240c06" stroke-width="1.5"/>
+  <circle cx="34" cy="286" r="5" fill="url(#cardFrame)" stroke="#240c06" stroke-width="1.5"/>
+  <circle cx="186" cy="286" r="5" fill="url(#cardFrame)" stroke="#240c06" stroke-width="1.5"/>
+</svg>

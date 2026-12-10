@@ -1,0 +1,945 @@
+<section class="stage" data-screen="menu">
+  <img class="backdrop" src="images/forge-backdrop.svg" alt="" aria-hidden="true" />
+
+  <div class="embers" aria-hidden="true">
+    <span class="ember e1"></span>
+    <span class="ember e2"></span>
+    <span class="ember e3"></span>
+    <span class="ember e4"></span>
+    <span class="ember e5"></span>
+    <span class="ember e6"></span>
+  </div>
+
+  <div class="centerpiece">
+    <img class="flank-card flank-left" src="images/card-left.svg" alt="" aria-hidden="true" />
+    <img class="flank-card flank-right" src="images/card-right.svg" alt="" aria-hidden="true" />
+
+    <header class="brand">
+      <h1 class="logo-heading">
+        <img class="logo" src="images/crownforge-logo.svg" alt="CrownForge" />
+      </h1>
+    </header>
+
+    <div class="chest">
+      <img class="corner tl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner tr" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner bl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner br" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <span class="chest-clasp" aria-hidden="true"></span>
+
+      <div class="chest-well">
+        <nav class="modes" aria-label="对战模式">
+          <button type="button" class="plaque plaque-story" data-ui-action="story">
+            <span class="emblem"><img src="images/icon-story.svg" alt="" aria-hidden="true" /></span>
+            <span class="label-group">
+              <span class="btn-title">剧情模式</span>
+              <span class="btn-sub">王冠纪元 · 章节征程</span>
+            </span>
+            <span class="gem" aria-hidden="true"></span>
+          </button>
+
+          <button type="button" class="plaque plaque-pvp" data-ui-action="pvp">
+            <span class="emblem"><img src="images/icon-pvp.svg" alt="" aria-hidden="true" /></span>
+            <span class="label-group">
+              <span class="btn-title">双人对战</span>
+              <span class="btn-sub">房间码联机 · 实时双人对决</span>
+            </span>
+            <span class="gem" aria-hidden="true"></span>
+          </button>
+
+          <button type="button" class="plaque plaque-pve" data-ui-action="pve">
+            <span class="emblem"><img src="images/icon-pve.svg" alt="" aria-hidden="true" /></span>
+            <span class="label-group">
+              <span class="btn-title">人机对战</span>
+              <span class="btn-sub">锻炉试炼 · 熔铸三片王冠</span>
+            </span>
+            <span class="gem gem-arcane" aria-hidden="true"></span>
+          </button>
+        </nav>
+
+        <div class="divider" aria-hidden="true">
+          <span class="divider-line"></span>
+          <img class="divider-crown" src="images/crown-3.svg" alt="" />
+          <span class="divider-line"></span>
+        </div>
+
+        <nav class="extras" aria-label="卡组与设置">
+          <button type="button" class="utility utility-deck" data-ui-action="deck">
+            <span class="mini-emblem"><img src="images/icon-deck.svg" alt="" aria-hidden="true" /></span>
+            <span class="utility-title">我的卡组</span>
+          </button>
+
+          <button type="button" class="utility utility-settings" data-ui-action="settings">
+            <span class="mini-emblem"><img src="images/icon-settings.svg" alt="" aria-hidden="true" /></span>
+            <span class="utility-title">设置</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Generic Mode / Settings Placeholder Screen -->
+<section class="stage stage-panel" data-screen="panel" hidden inert aria-hidden="true">
+  <img class="backdrop" src="images/forge-backdrop.svg" alt="" aria-hidden="true" />
+
+  <div class="panel-shell">
+    <img class="logo logo-compact" src="images/crownforge-logo.svg" alt="CrownForge" />
+
+    <div class="chest chest-panel">
+      <img class="corner tl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner tr" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner bl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner br" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <span class="chest-clasp" aria-hidden="true"></span>
+
+      <div class="chest-well panel-well">
+        <div class="panel-medallion" aria-hidden="true">
+          <img src="images/icon-story.svg" alt="" data-entry-icon="story" hidden />
+          <img src="images/icon-pvp.svg" alt="" data-entry-icon="pvp" hidden />
+          <img src="images/icon-settings.svg" alt="" data-entry-icon="settings" hidden />
+        </div>
+
+        <h2 class="panel-title" data-ui-part="panel-title"></h2>
+        <p class="panel-subtitle" data-ui-part="panel-subtitle"></p>
+
+        <div class="divider" aria-hidden="true">
+          <span class="divider-line"></span>
+          <img class="divider-crown" src="images/crown-3.svg" alt="" />
+          <span class="divider-line"></span>
+        </div>
+
+        <p class="panel-copy" data-ui-part="panel-copy"></p>
+
+        <button type="button" class="plaque plaque-rulebook" data-ui-action="open-rulebook" data-ui-part="settings-rulebook-btn" hidden>
+          <span class="emblem"><img src="images/icon-story.svg" alt="" aria-hidden="true" /></span>
+          <span class="label-group">
+            <span class="btn-title">规则书</span>
+            <span class="btn-sub">CrownForge 当前版本完整详细规则</span>
+          </span>
+        </button>
+
+        <button type="button" class="utility utility-back" data-ui-action="back">
+          <span class="utility-title">返回</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Two-Player Online PvP Lobby Screen (双人对战 · 房间码联机) -->
+<section class="stage stage-panel" data-screen="pvp-lobby" hidden inert aria-hidden="true">
+  <img class="backdrop" src="images/forge-backdrop.svg" alt="" aria-hidden="true" />
+
+  <div class="panel-shell pve-setup-shell">
+    <img class="logo logo-compact" src="images/crownforge-logo.svg" alt="CrownForge" />
+
+    <div class="chest chest-pve-setup">
+      <img class="corner tl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner tr" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner bl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner br" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <span class="chest-clasp" aria-hidden="true"></span>
+
+      <div class="chest-well pve-setup-well">
+        <div class="setup-head">
+          <img class="setup-crown" src="images/crown-3.svg" alt="" aria-hidden="true" />
+          <div class="setup-head-text">
+            <h2 class="setup-title">双人对战 · 房间码实时联机</h2>
+            <p class="setup-sub">两位玩家各自在自己设备下方操作，仅可见己方手牌与归档，实时同步整场牌局</p>
+          </div>
+        </div>
+
+        <div class="setup-columns">
+          <div class="setup-col">
+            <div class="setup-col-head">
+              <span class="setup-col-label">选择你的出战牌库</span>
+              <button type="button" class="mini-ctrl-btn" data-ui-action="pvp-roll-deck">随机生成</button>
+            </div>
+            <div class="deck-list" data-ui-part="pvp-decks"></div>
+          </div>
+
+          <div class="setup-col pvp-room-col">
+            <span class="setup-col-label">联机房间</span>
+
+            <div class="pvp-room-card">
+              <p class="pvp-card-head">创建房间并分享房间码</p>
+              <button type="button" class="plaque plaque-start-battle pvp-action-plaque" data-ui-action="pvp-create-room" data-ui-part="pvp-create-btn">
+                <span class="emblem"><img src="images/icon-pvp.svg" alt="" aria-hidden="true" /></span>
+                <span class="label-group">
+                  <span class="btn-title">创建房间</span>
+                  <span class="btn-sub">生成 6 位房间码，等待好友加入</span>
+                </span>
+              </button>
+
+              <div class="pvp-waiting-box" data-ui-part="pvp-waiting-box" hidden>
+                <span class="pvp-code-label">房间码（发给对手加入）：</span>
+                <div class="pvp-code-row">
+                  <strong class="pvp-code-value" data-ui-part="pvp-code-display">------</strong>
+                  <button type="button" class="mini-ctrl-btn" data-ui-action="pvp-copy-code">复制</button>
+                </div>
+                <p class="pvp-wait-status" data-ui-part="pvp-wait-status">等待对手加入房间...</p>
+              </div>
+            </div>
+
+            <div class="pvp-room-card">
+              <p class="pvp-card-head">输入好友房间码加入对局</p>
+              <div class="pvp-join-row">
+                <input type="text" class="codex-search pvp-code-input" data-ui-part="pvp-code-input" placeholder="输入 6 位房间码..." maxlength="8" aria-label="房间码" />
+                <button type="button" class="turn-act-btn primary" data-ui-action="pvp-join-room">加入房间</button>
+              </div>
+            </div>
+
+            <div class="pvp-server-row">
+              <span class="filter-label">联机服务：</span>
+              <input type="text" class="codex-search pvp-server-input" data-ui-part="pvp-server-input" aria-label="联机服务地址" />
+            </div>
+            <p class="pvp-error-msg" data-ui-part="pvp-error-msg" hidden></p>
+          </div>
+        </div>
+
+        <div class="setup-actions">
+          <button type="button" class="utility utility-back" data-ui-action="pvp-lobby-back">
+            <span class="utility-title">返回主菜单</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PvE Deck Selection Screen (with Decklist ⓘ info button + Random Deck Roll & Save to My Decks) -->
+<section class="stage stage-panel" data-screen="pve-setup" hidden inert aria-hidden="true">
+  <img class="backdrop" src="images/forge-backdrop.svg" alt="" aria-hidden="true" />
+
+  <div class="panel-shell pve-setup-shell">
+    <img class="logo logo-compact" src="images/crownforge-logo.svg" alt="CrownForge" />
+
+    <div class="chest chest-pve-setup">
+      <img class="corner tl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner tr" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner bl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner br" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <span class="chest-clasp" aria-hidden="true"></span>
+
+      <div class="chest-well pve-setup-well">
+        <div class="setup-head">
+          <img class="setup-crown" src="images/crown-3.svg" alt="" aria-hidden="true" />
+          <div class="setup-head-text">
+            <h2 class="setup-title">人机对战 · 统御者选牌</h2>
+            <p class="setup-sub">点击牌组右侧「ⓘ」查看三列牌表与原图预览 · 默认每 6 琥珀熔铸 1 枚王冠碎片（左翼 → 右翼 → 中央核心）</p>
+          </div>
+        </div>
+
+        <div class="setup-columns">
+          <div class="setup-col">
+            <div class="setup-col-head">
+              <span class="setup-col-label">你的统御者牌库</span>
+              <div class="setup-col-tools">
+                <button type="button" class="mini-ctrl-btn" data-ui-action="pve-roll-player">随机生成</button>
+                <button type="button" class="mini-ctrl-btn fav-save-btn" data-ui-action="pve-save-random" data-ui-part="pve-save-random-btn" hidden>★ 收藏到我的卡组</button>
+              </div>
+            </div>
+            <div class="deck-list" data-ui-part="pve-player-decks"></div>
+          </div>
+
+          <div class="setup-col">
+            <div class="setup-col-head">
+              <span class="setup-col-label">敌方智械牌库</span>
+              <button type="button" class="mini-ctrl-btn" data-ui-action="pve-roll-ai">随机生成</button>
+            </div>
+            <div class="deck-list" data-ui-part="pve-ai-decks"></div>
+          </div>
+        </div>
+
+        <div class="setup-actions">
+          <button type="button" class="utility utility-back" data-ui-action="back">
+            <span class="utility-title">返回</span>
+          </button>
+          <button type="button" class="plaque plaque-start-battle" data-ui-action="pve-start">
+            <span class="emblem"><img src="images/icon-pve.svg" alt="" aria-hidden="true" /></span>
+            <span class="label-group">
+              <span class="btn-title">开始对局</span>
+              <span class="btn-sub">进入锻炉牌桌 · 熔铸三片王冠</span>
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Redesigned Playable PvE Card Battle Arena (Fixed 16:9 Aspect-Ratio Tabletop) -->
+<section class="stage stage-battle" data-screen="battle" hidden inert aria-hidden="true">
+  <img class="backdrop" src="images/forge-backdrop.svg" alt="" aria-hidden="true" />
+
+  <div class="battle-stage-viewport" data-ui-part="battle-viewport">
+  <div class="battle-shell" data-ui-part="battle-shell">
+    <!-- Top Bar: AI Archon Status + Crown 3-Shard Display + Clickable Deck/Discard/Chain/Archive -->
+    <header class="battle-bar battle-bar-ai">
+      <div class="archon-crown-box">
+        <img class="battle-crown-img" data-ui-part="ai-crown-img" src="images/crown-0.svg" alt="敌方王冠进度" />
+        <div class="crown-meta">
+          <div class="amber-row">
+            <span class="amber-counter" data-ui-part="ai-amber-box">
+              <img class="amber-gem-ico" src="images/icon-amber.svg" alt="" />
+              <span class="amber-x">×</span>
+              <strong class="amber-num" data-ui-part="ai-amber">0</strong>
+            </span>
+            <span class="check-badge" data-ui-part="ai-check" hidden>报将!</span>
+          </div>
+          <div class="forge-cost-line">
+            <span>当前锻造费用</span>
+            <img class="amber-gem-ico-sm" src="images/icon-amber.svg" alt="" />
+            <span>×</span>
+            <strong data-ui-part="ai-forge-cost">6</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="archon-info">
+        <div class="archon-name-row">
+          <strong class="archon-name" data-ui-part="ai-deck-name">敌方统御者</strong>
+          <div class="archon-houses" data-ui-part="ai-houses"></div>
+        </div>
+        <div class="pile-strip" data-ui-part="ai-piles">手牌 6</div>
+      </div>
+
+      <!-- AI Dedicated Clickable Deck (opens 3-Col Decklist!), Discard, Chain & Archive Icons -->
+      <div class="status-widgets">
+        <button type="button" class="pile-icon-widget deck-pile-widget" data-ui-action="battle-ai-decklist" data-ui-part="ai-deck-widget" title="点击查看敌方牌表">
+          <img class="pile-svg-icon" src="images/icon-deck-pile.svg" alt="敌方牌库与牌表" />
+          <span class="deck-pile-num" data-ui-part="ai-deck-count">30</span>
+        </button>
+
+        <button type="button" class="pile-icon-widget discard-pile-widget" data-ui-action="battle-view-ai-discard" data-ui-part="ai-discard-widget" title="点击查看敌方弃牌堆">
+          <img class="pile-svg-icon" src="images/icon-discard-pile.svg" alt="敌方弃牌堆" />
+          <span class="pile-badge" data-ui-part="ai-discard-count">0</span>
+        </button>
+
+        <div class="chain-widget" data-ui-part="ai-chain-widget" tabindex="0">
+          <img class="chain-icon" src="images/icon-chains.svg" alt="敌方枷锁" />
+          <span class="chain-count" data-ui-part="ai-chain-count">0</span>
+          <div class="chain-tooltip" data-ui-part="ai-chain-tip">敌方当前 0 层枷锁（无抽牌惩罚）</div>
+        </div>
+
+        <div class="archive-widget" data-ui-part="ai-archive-widget" tabindex="0">
+          <img class="archive-icon" src="images/icon-archive.svg" alt="敌方归档区" />
+          <span class="archive-count" data-ui-part="ai-archive-count">0</span>
+          <div class="archive-popover" data-ui-part="ai-archive-pop">
+            <p class="arc-pop-title">敌方归档区（面朝下）</p>
+            <p class="arc-pop-empty" data-ui-part="ai-archive-text">当前 0 张卡牌</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="battle-top-controls">
+        <button type="button" class="mini-ctrl-btn" data-ui-action="battle-rules">规则</button>
+        <button type="button" class="mini-ctrl-btn" data-ui-action="battle-restart">重开</button>
+        <button type="button" class="mini-ctrl-btn mini-ctrl-exit" data-ui-action="battle-exit">退出</button>
+      </div>
+    </header>
+
+    <!-- Middle Arena: Wide Battlefield + Dedicated Right Activity Feed -->
+    <div class="battle-main">
+      <div class="battlefield" data-ui-part="battlefield">
+        <div class="zone-artifacts zone-ai-artifacts" data-ui-part="ai-artifacts"></div>
+        <div class="zone-battleline zone-ai-line" data-ui-part="ai-battleline"></div>
+
+        <!-- Center Turn Banner & Contextual Action Prompt -->
+        <div class="turn-strip" data-ui-part="turn-strip">
+          <div class="turn-badges">
+            <span class="turn-badge" data-ui-part="turn-number">第 1 回合</span>
+            <span class="turn-side-badge" data-ui-part="turn-side">你的回合</span>
+            <span class="turn-house-badge" data-ui-part="turn-house" hidden></span>
+            <span class="turn-rule-badge" data-ui-part="turn-first-rule" hidden>首回合限出/弃 1 张</span>
+          </div>
+          <p class="turn-prompt" data-ui-part="turn-prompt">请决策开局手牌</p>
+          <div class="turn-actions" data-ui-part="turn-actions"></div>
+        </div>
+
+        <div class="zone-battleline zone-player-line" data-ui-part="player-battleline"></div>
+        <div class="zone-artifacts zone-player-artifacts" data-ui-part="player-artifacts"></div>
+
+        <!-- Drag-and-Drop Hint Banner & Flank Bounce Warning Toast -->
+        <div class="drag-toast" data-ui-part="drag-toast" hidden></div>
+
+        <!-- Hearthstone-style Card Flight & Showcase Animation -->
+        <div class="card-fly-stage" data-ui-part="card-fly-stage" hidden aria-hidden="true">
+          <div class="card-fly-actor" data-ui-part="card-fly-actor">
+            <span class="card-fly-ring" aria-hidden="true"></span>
+            <img class="card-fly-img" data-ui-part="card-fly-img" src="images/cards/001.webp" alt="" />
+            <div class="card-fly-caption">
+              <strong data-ui-part="card-fly-title"></strong>
+              <span data-ui-part="card-fly-sub"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Center-Screen Large Interactive Prompts (Mulligan / Choose House / Archive) with Peek Board Toggle -->
+        <div class="center-decision" data-ui-part="center-decision" hidden>
+          <button type="button" class="decision-peek-btn" data-ui-action="decision-hide">查看战场</button>
+          <h3 class="decision-title" data-ui-part="decision-title"></h3>
+          <p class="decision-sub" data-ui-part="decision-sub"></p>
+          <div class="decision-body" data-ui-part="decision-body"></div>
+        </div>
+
+        <!-- Floating Restore Pill when player hides center decision to inspect battlefield -->
+        <button type="button" class="decision-restore-pill" data-ui-part="decision-restore-pill" data-ui-action="decision-show" hidden>
+          返回当前决策
+        </button>
+
+        <!-- Center-Screen Dramatic Cutscene Overlay (Forge Crown Shard / Choose House / Turn End) -->
+        <div class="center-cutscene" data-ui-part="center-cutscene" hidden aria-hidden="true">
+          <div class="cutscene-card">
+            <img class="cutscene-icon" data-ui-part="cutscene-icon" src="images/crown-1.svg" alt="" />
+            <strong class="cutscene-title" data-ui-part="cutscene-title"></strong>
+            <span class="cutscene-sub" data-ui-part="cutscene-sub"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Dedicated Detailed Battle Action History (战局动态) -->
+      <aside class="battle-log-rail" aria-label="战局动态">
+        <div class="log-rail-head">
+          <span class="log-rail-title">战局动态</span>
+          <span class="log-rail-hint">操作与效果全记录</span>
+        </div>
+        <div class="log-rail-list" data-ui-part="battle-log-rail"></div>
+      </aside>
+    </div>
+
+    <!-- Bottom Bar: Player 3-Shard Crown + Clickable Deck (opens 3-Col Decklist!) + Discard/Chain/Archive + Hand + End Turn -->
+    <footer class="battle-bar battle-bar-player">
+      <div class="archon-crown-box archon-crown-player">
+        <img class="battle-crown-img" data-ui-part="player-crown-img" src="images/crown-0.svg" alt="我方王冠进度" />
+        <div class="crown-meta">
+          <div class="amber-row">
+            <span class="amber-counter" data-ui-part="player-amber-box">
+              <img class="amber-gem-ico" src="images/icon-amber.svg" alt="" />
+              <span class="amber-x">×</span>
+              <strong class="amber-num" data-ui-part="player-amber">0</strong>
+            </span>
+            <span class="check-badge" data-ui-part="player-check" hidden>报将!</span>
+          </div>
+          <div class="forge-cost-line">
+            <span>当前锻造费用</span>
+            <img class="amber-gem-ico-sm" src="images/icon-amber.svg" alt="" />
+            <span>×</span>
+            <strong data-ui-part="player-forge-cost">6</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Player Dedicated Clickable Deck (opens 3-Col Decklist!), Discard, Chain & Archive Icons -->
+      <div class="status-widgets status-widgets-player">
+        <button type="button" class="pile-icon-widget deck-pile-widget" data-ui-action="battle-player-decklist" data-ui-part="player-deck-widget" title="点击查看我方牌表">
+          <img class="pile-svg-icon" src="images/icon-deck-pile.svg" alt="我方牌库与牌表" />
+          <span class="deck-pile-num" data-ui-part="player-deck-count">29</span>
+        </button>
+
+        <button type="button" class="pile-icon-widget discard-pile-widget" data-ui-action="battle-view-player-discard" data-ui-part="player-discard-widget" title="点击查看我方弃牌堆">
+          <img class="pile-svg-icon" src="images/icon-discard-pile.svg" alt="我方弃牌堆" />
+          <span class="pile-badge" data-ui-part="player-discard-count">0</span>
+        </button>
+
+        <div class="chain-widget" data-ui-part="player-chain-widget" tabindex="0">
+          <img class="chain-icon" src="images/icon-chains.svg" alt="我方枷锁" />
+          <span class="chain-count" data-ui-part="player-chain-count">0</span>
+          <div class="chain-tooltip chain-tooltip-up" data-ui-part="player-chain-tip">当前 0 层枷锁（无抽牌惩罚）</div>
+        </div>
+
+        <div class="archive-widget archive-widget-player" data-ui-part="player-archive-widget" tabindex="0">
+          <img class="archive-icon" src="images/icon-archive.svg" alt="我方归档区" />
+          <span class="archive-count" data-ui-part="player-archive-count">0</span>
+          <div class="archive-popover archive-popover-up" data-ui-part="player-archive-pop">
+            <p class="arc-pop-title">我方归档区（选势力后可全取）</p>
+            <div class="arc-pop-list" data-ui-part="player-archive-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hand-tray-wrap">
+        <div class="hand-tray" data-ui-part="player-hand"></div>
+      </div>
+
+      <div class="end-turn-col">
+        <div class="archon-houses player-houses-mini" data-ui-part="player-houses"></div>
+        <button type="button" class="end-turn-btn" data-ui-action="battle-end-turn" data-ui-part="end-turn-btn">结束回合</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Direct Card Contextual Action Dock (Positioned RIGHT BELOW selected board card or ABOVE hand card!) -->
+  <div class="card-action-dock" data-ui-part="card-action-dock" hidden></div>
+
+  <!-- Floating Mouse-Above Large Card Preview (Original Chinese Artwork) -->
+  <div class="hover-preview-float" data-ui-part="hover-preview" hidden aria-hidden="true">
+    <img class="hover-preview-img" data-ui-part="hover-preview-img" src="images/cards/001.webp" alt="" />
+    <span class="hover-preview-caption" data-ui-part="hover-preview-caption"></span>
+  </div>
+
+  <!-- Dragged Card Ghost Following Pointer -->
+  <div class="drag-ghost-card" data-ui-part="drag-ghost" hidden aria-hidden="true">
+    <img class="drag-ghost-img" data-ui-part="drag-ghost-img" src="images/cards/001.webp" alt="" />
+    <span class="drag-ghost-label" data-ui-part="drag-ghost-label"></span>
+  </div>
+
+  <!-- Drag-to-Attack Targeting Arrow & Reticle -->
+  <div class="attack-arrow-line" data-ui-part="attack-arrow-line" hidden aria-hidden="true"></div>
+  <div class="attack-reticle" data-ui-part="attack-reticle" hidden aria-hidden="true"></div>
+
+  <!-- Dynamic Battle FX Layer (Flying Aember Crystals, Jagged Damage Starbursts, Clash Sparks) -->
+  <div class="fx-layer" data-ui-part="fx-layer" aria-hidden="true"></div>
+  </div><!-- /.battle-stage-viewport -->
+
+  <!-- Discard Pile Viewer & Interactive Discard Creature Selector Modal -->
+  <div class="battle-overlay" data-ui-part="battle-discard-modal" hidden inert aria-hidden="true">
+    <div class="chest battle-modal-box discard-modal-box">
+      <div class="chest-well battle-modal-well">
+        <div class="modal-head">
+          <img class="modal-crown-icon" src="images/icon-discard-pile.svg" alt="" aria-hidden="true" />
+          <h3 data-ui-part="discard-modal-title">弃牌堆</h3>
+          <button type="button" class="mini-ctrl-btn" data-ui-action="battle-modal-close" data-ui-part="discard-modal-close">关闭</button>
+        </div>
+        <p class="discard-modal-hint" data-ui-part="discard-modal-hint"></p>
+        <div class="discard-modal-grid" data-ui-part="discard-modal-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rules Quick Reference Modal -->
+  <div class="battle-overlay" data-ui-part="battle-rules-modal" hidden inert aria-hidden="true">
+    <div class="chest battle-modal-box">
+      <div class="chest-well battle-modal-well">
+        <div class="modal-head">
+          <img class="modal-crown-icon" src="images/crown-3.svg" alt="" aria-hidden="true" />
+          <h3>CrownForge 对战规则速查</h3>
+          <button type="button" class="turn-act-btn primary" data-ui-action="open-rulebook">详细规则</button>
+          <button type="button" class="mini-ctrl-btn" data-ui-action="battle-modal-close">关闭</button>
+        </div>
+        <div class="rules-scroll">
+          <p><strong>获胜目标：</strong>率先熔铸全部 <strong>3 枚王冠碎片</strong>（左翼 → 右翼 → 中央核心）即刻获胜。三枚碎片功能无差异，默认各需 <strong>6 琥珀</strong>。</p>
+          <p><strong>出牌与拖拽：</strong>点击或直接<strong>拖动</strong>亮框手牌到战场即可打出！生物牌拖到己方战线<strong>左翼或右翼</strong>虚影处松手即可入场（不可放在战线中间，特殊效果牌除外；<strong>每方站场生物上限 9 个</strong>）。</p>
+          <p><strong>回合五步骤：</strong>① <strong>熔铸碎片</strong>（达费强制熔铸，每回合至多1枚） → ② <strong>选择势力</strong>（三势力选1，随后可选取回归档区全部卡牌） → ③ <strong>打出/弃置/使用</strong>所选势力卡牌（首回合先手限出/弃1张） → ④ <strong>重整所有卡牌</strong> → ⑤ <strong>补牌至6张</strong>（受枷锁扣减并在少抽时卸1层枷锁）。</p>
+          <p><strong>枷锁等级：</strong>1–6层手牌上限-1｜7–12层-2｜13–18层-3｜19–24层-4。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory / Defeat Crown Celebration Overlay -->
+  <div class="battle-overlay" data-ui-part="battle-gameover-modal" hidden inert aria-hidden="true">
+    <div class="chest battle-modal-box gameover-box">
+      <img class="corner tl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner tr" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner bl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner br" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <div class="chest-well gameover-well">
+        <img class="gameover-crown" src="images/crown-3.svg" alt="完整王冠" />
+        <h2 class="gameover-title" data-ui-part="gameover-title">王冠圆满 · 胜利！</h2>
+        <p class="gameover-summary" data-ui-part="gameover-summary"></p>
+        <div class="gameover-actions">
+          <button type="button" class="utility utility-deck" data-ui-action="battle-restart">
+            <span class="utility-title">再来一局</span>
+          </button>
+          <button type="button" class="utility utility-settings" data-ui-action="battle-change-deck">
+            <span class="utility-title">更换牌库</span>
+          </button>
+          <button type="button" class="utility utility-back" data-ui-action="battle-exit">
+            <span class="utility-title">返回主菜单</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Upgraded My Decks Hub + Custom Deck Builder (图鉴放在右上角!) -->
+<section class="stage stage-codex" data-screen="deck" hidden inert aria-hidden="true">
+  <img class="backdrop" src="images/forge-backdrop.svg" alt="" aria-hidden="true" />
+
+  <div class="chest codex-frame">
+    <img class="corner tl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+    <img class="corner tr" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+    <img class="corner bl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+    <img class="corner br" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+
+    <div class="chest-well codex-well">
+      <header class="decks-header">
+        <button type="button" class="codex-back-btn" data-ui-action="back">返回菜单</button>
+        <div class="codex-heading-group">
+          <img class="codex-crown-icon" src="images/crown-3.svg" alt="" aria-hidden="true" />
+          <h2 class="codex-heading">我的卡组</h2>
+          <span class="codex-count">保存 · 收藏 · 自定义构筑</span>
+        </div>
+        <!-- 图鉴 entry placed cleanly in the top-right corner as requested -->
+        <button type="button" class="top-codex-btn" data-ui-action="codex">
+          <img src="images/icon-story.svg" alt="" aria-hidden="true" />
+          <span>图鉴（370张）</span>
+        </button>
+      </header>
+
+      <!-- Deck List View -->
+      <div class="decks-view" data-ui-part="deck-list-view">
+        <div class="decks-toolbar">
+          <div class="filter-group">
+            <button type="button" class="filter-pill active" data-deck-filter="all">全部牌组</button>
+            <button type="button" class="filter-pill" data-deck-filter="fav">★ 已收藏</button>
+          </div>
+          <div class="decks-create-group">
+            <button type="button" class="turn-act-btn" data-ui-action="deck-new-random">随机生成并保存</button>
+            <button type="button" class="turn-act-btn primary" data-ui-action="deck-new-custom">+ 自定义卡组</button>
+          </div>
+        </div>
+        <div class="saved-decks-grid" data-ui-part="saved-decks-grid"></div>
+      </div>
+
+      <!-- Custom Deck Builder View -->
+      <div class="builder-view" data-ui-part="deck-builder-view" hidden>
+        <div class="builder-top">
+          <input type="text" class="codex-search builder-name-input" data-ui-part="builder-name" placeholder="输入自定义卡组名称..." aria-label="卡组名称" />
+          <button type="button" class="mini-ctrl-btn" data-ui-action="builder-autofill">随机补全当前势力</button>
+          <button type="button" class="mini-ctrl-btn" data-ui-action="builder-cancel">取消</button>
+          <button type="button" class="turn-act-btn primary" data-ui-action="builder-save" data-ui-part="builder-save">保存卡组</button>
+        </div>
+
+        <div class="builder-houses-row">
+          <span class="filter-label">选择 3 个势力：</span>
+          <div class="builder-houses" data-ui-part="builder-houses"></div>
+        </div>
+
+        <div class="builder-active-tabs" data-ui-part="builder-active-tabs"></div>
+
+        <!-- Custom Deck Builder Filters: Type + Aember -->
+        <div class="builder-filters-bar">
+          <div class="builder-filter-group">
+            <span class="filter-label">类型：</span>
+            <button type="button" class="filter-pill active" data-builder-type="all">全部</button>
+            <button type="button" class="filter-pill" data-builder-type="行动">行动</button>
+            <button type="button" class="filter-pill" data-builder-type="神器">神器</button>
+            <button type="button" class="filter-pill" data-builder-type="生物">生物</button>
+            <button type="button" class="filter-pill" data-builder-type="升级">升级</button>
+          </div>
+          <div class="builder-filter-group">
+            <span class="filter-label">琥珀：</span>
+            <button type="button" class="filter-pill active" data-builder-amber="all">全部</button>
+            <button type="button" class="filter-pill" data-builder-amber="0">0</button>
+            <button type="button" class="filter-pill" data-builder-amber="1">1</button>
+            <button type="button" class="filter-pill" data-builder-amber="2">2</button>
+            <button type="button" class="filter-pill" data-builder-amber="3+">3+</button>
+          </div>
+          <span class="builder-match-count" data-ui-part="builder-match-count">显示 52 / 52 张</span>
+        </div>
+
+        <p class="builder-status" data-ui-part="builder-status"></p>
+
+        <!-- 2-Column Workspace: Filterable Full-House Card Pool + Sticky Card Face Hover Preview -->
+        <div class="builder-workspace">
+          <div class="builder-pool" data-ui-part="builder-pool"></div>
+          <aside class="builder-preview-pane" data-ui-part="builder-preview-pane" aria-label="卡牌预览">
+            <div class="builder-preview-frame">
+              <img class="builder-preview-img" data-ui-part="builder-preview-img" src="images/cards/001.webp" alt="牌面预览" />
+            </div>
+            <div class="builder-preview-meta">
+              <strong class="builder-preview-name" data-ui-part="builder-preview-name">悬停卡牌名称查看牌面</strong>
+              <span class="builder-preview-stats" data-ui-part="builder-preview-stats"></span>
+              <p class="builder-preview-effect" data-ui-part="builder-preview-effect"></p>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Full Card Codex Screen (图鉴) -->
+<section class="stage stage-codex" data-screen="codex" hidden inert aria-hidden="true">
+  <img class="backdrop" src="images/forge-backdrop.svg" alt="" aria-hidden="true" />
+
+  <div class="chest codex-frame">
+    <img class="corner tl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+    <img class="corner tr" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+    <img class="corner bl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+    <img class="corner br" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+
+    <div class="chest-well codex-well">
+      <header class="codex-header">
+        <button type="button" class="codex-back-btn" data-ui-action="codex-back">返回卡组</button>
+        <div class="codex-heading-group">
+          <img class="codex-crown-icon" src="images/crown-3.svg" alt="" aria-hidden="true" />
+          <h2 class="codex-heading">卡牌图鉴</h2>
+          <span class="codex-count" data-ui-part="codex-count">370 / 370 张</span>
+        </div>
+        <div class="codex-search-wrap">
+          <input
+            type="search"
+            class="codex-search"
+            data-ui-part="codex-search"
+            placeholder="搜索卡名、效果、特性、编号..."
+            aria-label="搜索卡牌"
+          />
+        </div>
+      </header>
+
+      <div class="codex-houses" role="tablist" aria-label="按种族筛选">
+        <button type="button" class="house-tab active" data-house-filter="all" role="tab" aria-selected="true">
+          <span class="house-tab-name">全部势力</span>
+          <span class="house-tab-num">370</span>
+        </button>
+        <button type="button" class="house-tab" data-house-filter="brobnar" role="tab" aria-selected="false">
+          <img class="house-tab-icon" src="images/house-brobnar.png" alt="" aria-hidden="true" />
+          <span class="house-tab-name">蛮族</span>
+          <span class="house-tab-num">52</span>
+        </button>
+        <button type="button" class="house-tab" data-house-filter="dis" role="tab" aria-selected="false">
+          <img class="house-tab-icon" src="images/house-dis.png" alt="" aria-hidden="true" />
+          <span class="house-tab-name">冥府</span>
+          <span class="house-tab-num">54</span>
+        </button>
+        <button type="button" class="house-tab" data-house-filter="logos" role="tab" aria-selected="false">
+          <img class="house-tab-icon" src="images/house-logos.png" alt="" aria-hidden="true" />
+          <span class="house-tab-name">逻机</span>
+          <span class="house-tab-num">53</span>
+        </button>
+        <button type="button" class="house-tab" data-house-filter="mars" role="tab" aria-selected="false">
+          <img class="house-tab-icon" src="images/house-mars.png" alt="" aria-hidden="true" />
+          <span class="house-tab-name">火星</span>
+          <span class="house-tab-num">52</span>
+        </button>
+        <button type="button" class="house-tab" data-house-filter="sanctum" role="tab" aria-selected="false">
+          <img class="house-tab-icon" src="images/house-sanctum.png" alt="" aria-hidden="true" />
+          <span class="house-tab-name">圣堂</span>
+          <span class="house-tab-num">55</span>
+        </button>
+        <button type="button" class="house-tab" data-house-filter="shadows" role="tab" aria-selected="false">
+          <img class="house-tab-icon" src="images/house-shadows.png" alt="" aria-hidden="true" />
+          <span class="house-tab-name">暗影</span>
+          <span class="house-tab-num">52</span>
+        </button>
+        <button type="button" class="house-tab" data-house-filter="untamed" role="tab" aria-selected="false">
+          <img class="house-tab-icon" src="images/house-untamed.png" alt="" aria-hidden="true" />
+          <span class="house-tab-name">狂野</span>
+          <span class="house-tab-num">52</span>
+        </button>
+      </div>
+
+      <div class="codex-filters">
+        <div class="filter-group" aria-label="按类型筛选">
+          <span class="filter-label">类型</span>
+          <button type="button" class="filter-pill active" data-type-filter="all">全部</button>
+          <button type="button" class="filter-pill" data-type-filter="生物">生物</button>
+          <button type="button" class="filter-pill" data-type-filter="行动">行动</button>
+          <button type="button" class="filter-pill" data-type-filter="神器">神器</button>
+          <button type="button" class="filter-pill" data-type-filter="升级">升级</button>
+        </div>
+        <div class="filter-group" aria-label="按宝石数量筛选">
+          <span class="filter-label">琥魄宝石</span>
+          <button type="button" class="filter-pill active" data-amber-filter="all">全部</button>
+          <button type="button" class="filter-pill" data-amber-filter="0">0</button>
+          <button type="button" class="filter-pill" data-amber-filter="1">1</button>
+          <button type="button" class="filter-pill" data-amber-filter="2+">2+</button>
+        </div>
+      </div>
+
+      <div class="codex-body">
+        <div class="codex-grid-wrap">
+          <div class="codex-grid" data-ui-part="codex-grid"></div>
+          <p class="codex-empty" data-ui-part="codex-empty" hidden>未找到符合条件的卡牌，请调整筛选或搜索词。</p>
+        </div>
+
+        <aside class="codex-detail" aria-label="卡牌详情">
+          <div class="kf-card" data-ui-part="detail-card">
+            <div class="kf-detail-head">
+              <img class="kf-head-house" data-ui-part="detail-house-icon" src="images/house-brobnar.png" alt="" />
+              <div class="kf-head-titles">
+                <h3 class="kf-card-name" data-ui-part="detail-name">怒火中烧</h3>
+                <span class="kf-head-sub" data-ui-part="detail-sub">蛮族 · #001 · 行动 · 普通</span>
+              </div>
+              <span class="kf-amber-readout" data-ui-part="detail-amber-text">宝石 1</span>
+            </div>
+
+            <div class="kf-art-stage">
+              <img class="kf-card-art" data-ui-part="detail-art" src="images/cards/001.webp" alt="怒火中烧" />
+              <p class="kf-art-empty" data-ui-part="detail-empty" hidden>当前筛选条件下没有匹配的卡牌</p>
+            </div>
+
+            <div class="kf-detail-nav">
+              <button type="button" class="kf-nav-btn" data-ui-action="codex-prev">上一张</button>
+              <span class="kf-nav-pos" data-ui-part="detail-pos">1 / 370</span>
+              <button type="button" class="kf-nav-btn" data-ui-action="codex-next">下一张</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Shared Curated Rulebook Modal (Accessible from Main Menu Settings & In-Battle Rules) -->
+<div class="battle-overlay rulebook-overlay" data-ui-part="rulebook-modal" hidden inert aria-hidden="true">
+  <div class="chest rulebook-box">
+    <img class="corner tl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+    <img class="corner tr" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+    <img class="corner bl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+    <img class="corner br" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+    <div class="chest-well rulebook-well">
+      <header class="dl-header">
+        <img class="modal-crown-icon" src="images/crown-3.svg" alt="" aria-hidden="true" />
+        <div class="dl-head-titles">
+          <h3 class="dl-title">CrownForge 完整规则书</h3>
+          <span class="dl-meta">仅收录当前游戏版本生效的核心规则与机制</span>
+        </div>
+        <button type="button" class="mini-ctrl-btn" data-ui-action="rulebook-close">关闭</button>
+      </header>
+
+      <div class="rulebook-scroll">
+        <section class="rb-sec">
+          <h4>一、胜利目标与「三碎片王冠」</h4>
+          <p>率先熔铸全部 <strong>3 枚王冠碎片</strong>（左翼 → 右翼 → 中央核心），令三片合一熔铸完整王冠的玩家立即获胜。</p>
+          <p>三枚碎片规则完全无差异，默认每枚需消耗 <strong>6 琥珀</strong>（受部分卡牌效果可提高或降低）。每个己方回合的熔铸阶段<strong>至多熔铸 1 枚</strong>；若池中琥珀达标，则必须强制熔铸。</p>
+          <p>若你在回合结束时池中琥珀已满足下回合熔铸费用，头像旁会亮起<strong>报将!</strong>提示提醒双方。</p>
+        </section>
+
+        <section class="rb-sec">
+          <h4>二、牌库构成与开局准备</h4>
+          <p>每套统御者牌库由 <strong>3 个不同势力 × 各 12 张 = 36 张卡牌</strong>组成，无费用/法力值限制。随机生成或自定义牌库均遵循：同势力同名牌最多 3 张、生物数在 4–8 张之间；逻机「穿越自助」与「时间旅行者」捆绑出现（各 1 张）；圣堂四位天启骑士（死亡/饥荒/瘟疫/战争）捆绑出现（各 1 张）。</p>
+          <p><strong>开局抽牌与调度：</strong>先手玩家抽 7 张，后手抽 6 张；双方各有 1 次调度机会（将整副起始手牌洗回牌库并少抽 1 张）。</p>
+          <p><strong>首回合规则：</strong>整场第 1 回合的先手玩家，本回合<strong>至多只能打出或弃置 1 张手牌</strong>。</p>
+        </section>
+
+        <section class="rb-sec">
+          <h4>三、回合五步骤</h4>
+          <p><strong>1. 熔铸王冠碎片：</strong>琥珀达当前费用则强制熔铸 1 枚碎片；熔铸第 3 枚即刻获胜。</p>
+          <p><strong>2. 选择激活势力：</strong>从己方 3 个势力中择 1 激活；随后若归档区有牌，可选择一次性全数取回手牌（决策时可点击右上「查看战场」暂隐浮层）。</p>
+          <p><strong>3. 打出、弃置与使用：</strong>可按任意顺序打出、弃置或使用所选势力的卡牌（受「六次规则」约束：单回合同名卡牌合计打出/使用不超过 6 次）。</p>
+          <p><strong>4. 重整卡牌：</strong>将己方所有横置生物与神器重整为可用状态，双方生物护甲值同步刷新。</p>
+          <p><strong>5. 补充手牌：</strong>抽牌直至手牌达到 6 张（手牌已 ≥6 张则保留且不抽牌）。若牌库抽空，自动将弃牌堆洗混重组成新牌库继续抽牌。</p>
+        </section>
+
+        <section class="rb-sec">
+          <h4>四、四大卡牌类型与操作方式</h4>
+          <p><strong>琥珀宝石奖励：</strong>卡牌左上角每有 1 颗宝石，打出时立即从公共供应堆获得 1 琥珀。</p>
+          <p><strong>行动（Action）：</strong>结算「打出：」效果后直接进入弃牌堆。</p>
+          <p><strong>生物（Creature）：</strong>横置入场并置于战线<strong>左翼或右翼</strong>（不可放中间），<strong>每方场上站场生物数最多 9 个</strong>（满 9 个时不可继续打出新生物，但仍可弃置手牌中的生物），离场时战线向内收拢。重整生物可<strong>收获</strong>（+1 琥珀并触发收获效果）、<strong>战斗</strong>（直接拖拽到敌方生物上撞击攻击，或点击生物在其下方按钮操作）或发动<strong>行动</strong>异能。</p>
+          <p><strong>神器（Artifact）：</strong>横置入场置于生物正下方，跨回合留场提供持续光环或「行动：」异能。</p>
+          <p><strong>升级（Upgrade）：</strong>附着于场上任意 1 个生物上（无生物时不可打出），随所附着生物离场进入拥有者弃牌堆。</p>
+        </section>
+
+        <section class="rb-sec">
+          <h4>五、战斗结算、枷锁、归档与当前版本关键词</h4>
+          <p><strong>战斗与护甲：</strong>双方同时造成等同于当前<strong>力量</strong>的伤害；<strong>护甲</strong>优先抵消伤害并在每回合开始时刷新；场上生物底部依次显示真实攻击、剩余护甲（为 0 时隐藏）与剩余血量（力量 − 已受伤害）。仅当攻击方存活时触发攻击方的「战斗：」异能。</p>
+          <p><strong>枷锁（Chains，上限 24 层）：</strong>补牌阶段削减手牌上限：1–6 层 -1 张，7–12 层 -2 张，13–18 层 -3 张，19–24 层 -4 张；每次因枷锁实际少抽至少 1 张牌时，自动卸除 1 层枷锁。</p>
+          <p><strong>归档（Archive）：</strong>面朝下存放卡牌于归档区，己方随时可悬停查看；下回合选定势力后可选择一次性全取回手牌。</p>
+          <p><strong>关键词速查：</strong><strong>嘲讽</strong>（保护左右相邻非嘲讽生物免受攻击）｜<strong>遁行</strong>（每回合首次受攻双方免力量伤害）｜<strong>游击</strong>（主动攻击不受力量反击）｜<strong>突袭 X</strong>（攻击前先造成 X 点伤害）｜<strong>危险 X</strong>（受攻前先对攻击方造成 X 点伤害）｜<strong>剧毒</strong>（战斗力量造成 ≥1 点伤害即摧毁目标）｜<strong>击晕</strong>（不能行动，下次使用改为横置解除击晕）｜<strong>溅射 X</strong>（同时对目标相邻生物造成 X 点伤害）｜<strong>抢占</strong>（拿取对手琥珀置于本生物上，离场时归还对手）｜<strong>窃取</strong>（直接从对手池转移琥珀至己方池）。</p>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Reusable Ornate 3-Column Decklist Modal (牌表 + 右侧悬停卡面原图预览) -->
+<div class="battle-overlay decklist-overlay" data-ui-part="decklist-modal" hidden inert aria-hidden="true">
+  <div class="chest decklist-box">
+    <img class="corner tl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+    <img class="corner tr" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+    <img class="corner bl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+    <img class="corner br" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+    <div class="chest-well decklist-well">
+      <header class="dl-header">
+        <img class="modal-crown-icon" src="images/crown-3.svg" alt="" aria-hidden="true" />
+        <div class="dl-head-titles">
+          <h3 class="dl-title" data-ui-part="decklist-title">牌组牌表</h3>
+          <span class="dl-meta" data-ui-part="decklist-meta"></span>
+        </div>
+        <button type="button" class="mini-ctrl-btn" data-ui-action="decklist-close">关闭</button>
+      </header>
+
+      <div class="dl-body">
+        <div class="dl-cols" data-ui-part="decklist-cols"></div>
+        <aside class="dl-preview">
+          <div class="dl-preview-stage">
+            <img class="dl-preview-img" data-ui-part="decklist-art" src="images/cards/001.webp" alt="" hidden />
+            <p class="dl-preview-hint" data-ui-part="decklist-art-hint">悬停任意卡名预览卡面</p>
+          </div>
+          <p class="dl-preview-title" data-ui-part="decklist-art-title"></p>
+        </aside>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Reusable Templates -->
+<template data-ui-template="codex-card">
+  <button type="button" class="card-tile">
+    <div class="tile-top">
+      <img class="tile-house-icon" src="images/house-brobnar.png" alt="" aria-hidden="true" />
+      <span class="tile-num">#001</span>
+      <span class="tile-amber">宝石 1</span>
+    </div>
+    <div class="tile-head">
+      <strong class="tile-name"></strong>
+      <span class="tile-type"></span>
+    </div>
+    <div class="tile-meta">
+      <span class="tile-rarity"></span>
+      <span class="tile-stats" hidden></span>
+    </div>
+    <p class="tile-effect"></p>
+  </button>
+</template>
+
+<template data-ui-template="battle-hand-card">
+  <button type="button" class="b-hand-card">
+    <img class="b-hand-art" src="images/cards/001.webp" alt="" />
+    <span class="b-hand-house-badge"><img class="b-hand-house-img" src="images/house-brobnar.png" alt="" /></span>
+    <span class="b-hand-amber" hidden>+1</span>
+    <span class="b-hand-footer">
+      <strong class="b-hand-name"></strong>
+      <span class="b-hand-type"></span>
+    </span>
+  </button>
+</template>
+
+<template data-ui-template="battle-creature">
+  <button type="button" class="b-creature">
+    <span class="b-creature-oval">
+      <img class="b-creature-art" src="images/cards/001.webp" alt="" />
+    </span>
+    <img class="b-creature-frame" src="images/frame-minion-common.svg" alt="" />
+    <span class="b-creature-house">
+      <img class="b-creature-house-img" src="images/house-brobnar.png" alt="" />
+    </span>
+    <span class="b-creature-cap" hidden>
+      <img class="b-cap-ico" src="images/icon-amber.svg" alt="" />
+      <strong class="b-cap-num">1</strong>
+    </span>
+    <span class="b-creature-stun" hidden>⚡</span>
+    <span class="b-creature-stats">
+      <span class="b-stat-badge b-stat-atk">
+        <img src="images/icon-stat-atk.svg" alt="" />
+        <strong class="b-stat-atk-val">5</strong>
+      </span>
+      <span class="b-stat-badge b-stat-arm" hidden>
+        <img src="images/icon-stat-armor.svg" alt="" />
+        <strong class="b-stat-arm-val">1</strong>
+      </span>
+      <span class="b-stat-badge b-stat-hp">
+        <img src="images/icon-stat-hp.svg" alt="" />
+        <strong class="b-stat-hp-val">5</strong>
+      </span>
+    </span>
+  </button>
+</template>
+
+<template data-ui-template="battle-artifact">
+  <button type="button" class="b-artifact">
+    <span class="b-artifact-art-wrap">
+      <img class="b-artifact-art" src="images/cards/001.webp" alt="" />
+    </span>
+    <img class="b-artifact-frame" src="images/frame-artifact.svg" alt="" />
+    <span class="b-artifact-house-badge">
+      <img class="b-artifact-house" src="images/house-brobnar.png" alt="" />
+    </span>
+  </button>
+</template>

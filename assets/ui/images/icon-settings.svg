@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="sGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff4c4"/>
+      <stop offset="50%" stop-color="#d89e35"/>
+      <stop offset="100%" stop-color="#78440e"/>
+    </linearGradient>
+    <radialGradient id="sRuby" cx="38%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#ffa8b0"/>
+      <stop offset="45%" stop-color="#d92231"/>
+      <stop offset="100%" stop-color="#58060d"/>
+    </radialGradient>
+  </defs>
+  <!-- Forged brass astrolabe cog -->
+  <path d="M 28 7 L 36 7 L 38 14 L 44 16 L 50 12 L 56 18 L 52 24 L 54 30 L 61 32 L 61 40 L 54 42 L 52 48 L 56 54 L 50 60 L 44 56 L 38 58 L 36 63 L 28 63 L 26 58 L 20 56 L 14 60 L 8 54 L 12 48 L 10 42 L 3 40 L 3 32 L 10 30 L 12 24 L 8 18 L 14 12 L 20 16 L 26 14 Z"
+        transform="translate(0, -3)"
+        fill="url(#sGold)" stroke="#240d06" stroke-width="2.6" stroke-linejoin="round"/>
+  <circle cx="32" cy="32" r="14" fill="#2c140a" stroke="#f2c862" stroke-width="2.2"/>
+  <circle cx="32" cy="32" r="7.5" fill="url(#sRuby)" stroke="#ffe599" stroke-width="1.5"/>
+</svg>

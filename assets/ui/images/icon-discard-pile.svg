@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="dsBronze" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#e8c27a"/>
+      <stop offset="55%" stop-color="#9c6b32"/>
+      <stop offset="100%" stop-color="#4d2c12"/>
+    </linearGradient>
+    <linearGradient id="dsCard" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5e3226"/>
+      <stop offset="100%" stop-color="#29120d"/>
+    </linearGradient>
+  </defs>
+  <!-- Scattered / fanned spent cards in discard pile -->
+  <rect x="12" y="12" width="32" height="42" rx="4" fill="#26100b" stroke="#855a2c" stroke-width="2" transform="rotate(-11 28 33)"/>
+  <rect x="19" y="11" width="32" height="42" rx="4" fill="url(#dsCard)" stroke="url(#dsBronze)" stroke-width="2.4" transform="rotate(9 35 32)"/>
+  <!-- Subtle spent emblem lines -->
+  <path d="M 27 24 L 41 38 M 41 24 L 27 38" stroke="#d9a452" stroke-width="2.6" stroke-linecap="round" stroke-opacity="0.78"/>
+</svg>

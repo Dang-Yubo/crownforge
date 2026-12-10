@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 132" width="220" height="132">
+  <defs>
+    <linearGradient id="litGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fffee6"/>
+      <stop offset="25%" stop-color="#ffe57f"/>
+      <stop offset="54%" stop-color="#e8a42c"/>
+      <stop offset="80%" stop-color="#b86c12"/>
+      <stop offset="100%" stop-color="#f7cb5e"/>
+    </linearGradient>
+    <linearGradient id="coreGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="22%" stop-color="#ffef9e"/>
+      <stop offset="52%" stop-color="#f2b238"/>
+      <stop offset="82%" stop-color="#c47414"/>
+      <stop offset="100%" stop-color="#ffe07c"/>
+    </linearGradient>
+    <linearGradient id="litBand" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fad872"/>
+      <stop offset="100%" stop-color="#8b4d0e"/>
+    </linearGradient>
+    <radialGradient id="litWingGem" cx="35%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#fffbe0"/>
+      <stop offset="38%" stop-color="#ffb429"/>
+      <stop offset="78%" stop-color="#c94f08"/>
+      <stop offset="100%" stop-color="#6b1f04"/>
+    </radialGradient>
+    <radialGradient id="rubyHeart" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#ffd0d6"/>
+      <stop offset="26%" stop-color="#ff293e"/>
+      <stop offset="68%" stop-color="#a60a1c"/>
+      <stop offset="100%" stop-color="#4d020a"/>
+    </radialGradient>
+    <radialGradient id="sovereignAura" cx="50%" cy="54%" r="50%">
+      <stop offset="0%" stop-color="#ffd666" stop-opacity="0.72"/>
+      <stop offset="48%" stop-color="#e8402a" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#e8402a" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="fullGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="0" stdDeviation="5" flood-color="#ffbe3b" flood-opacity="0.86"/>
+    </filter>
+    <filter id="rubyGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="0" stdDeviation="4.5" flood-color="#ff3846" flood-opacity="0.9"/>
+    </filter>
+  </defs>
+
+  <!-- Full Sovereign Crown Halo -->
+  <ellipse cx="110" cy="68" rx="98" ry="58" fill="url(#sovereignAura)"/>
+
+  <g filter="url(#fullGlow)">
+    <!-- Shard 1: Left Wing (LIT) -->
+    <g>
+      <path d="M 32 104 L 18 40 L 50 62 L 66 22 L 82 58 L 93 74 L 80 90 L 88 106 Q 60 100 32 104 Z"
+            fill="url(#litGold)" stroke="#fff6c8" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M 65 26 L 61 62 M 23 45 L 44 76" stroke="#fffce6" stroke-width="1.3" stroke-opacity="0.85"/>
+      <path d="M 33 93 Q 58 88 83 94 L 87 106 Q 59 100 32 104 Z"
+            fill="url(#litBand)" stroke="#3c1b07" stroke-width="1.4"/>
+      <polygon points="56,68 64,75 56,82 48,75" fill="url(#litWingGem)" stroke="#fff4c4" stroke-width="1.5"/>
+      <circle cx="18" cy="39" r="4.2" fill="#fff7c8" stroke="#5a2e08" stroke-width="1.4"/>
+      <circle cx="66" cy="21" r="4.5" fill="#fff7c8" stroke="#5a2e08" stroke-width="1.4"/>
+    </g>
+
+    <!-- Shard 2: Right Wing (LIT) -->
+    <g>
+      <path d="M 188 104 L 202 40 L 170 62 L 154 22 L 138 58 L 127 74 L 140 90 L 132 106 Q 160 100 188 104 Z"
+            fill="url(#litGold)" stroke="#fff6c8" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M 155 26 L 159 62 M 197 45 L 176 76" stroke="#fffce6" stroke-width="1.3" stroke-opacity="0.85"/>
+      <path d="M 187 93 Q 162 88 137 94 L 133 106 Q 161 100 188 104 Z"
+            fill="url(#litBand)" stroke="#3c1b07" stroke-width="1.4"/>
+      <polygon points="164,68 172,75 164,82 156,75" fill="url(#litWingGem)" stroke="#fff4c4" stroke-width="1.5"/>
+      <circle cx="202" cy="39" r="4.2" fill="#fff7c8" stroke="#5a2e08" stroke-width="1.4"/>
+      <circle cx="154" cy="21" r="4.5" fill="#fff7c8" stroke="#5a2e08" stroke-width="1.4"/>
+    </g>
+
+    <!-- Shard 3: Central Core Keystone (IGNITED LAST — Crown Complete!) -->
+    <g>
+      <path d="M 110 10 L 126 52 L 135 66 L 122 76 L 134 92 L 124 109 L 110 122 L 96 109 L 86 92 L 98 76 L 85 66 L 94 52 Z"
+            fill="url(#coreGold)" stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M 110 16 L 110 54" stroke="#ffffff" stroke-width="1.8" stroke-opacity="0.9"/>
+      <polygon points="110,56 125,68 125,88 110,100 95,88 95,68"
+               fill="#360c0b" stroke="#fff5c4" stroke-width="2.2"/>
+      <polygon points="110,61 121,70 121,86 110,95 99,86 99,70"
+               fill="url(#rubyHeart)" stroke="#ffe89c" stroke-width="1.5" filter="url(#rubyGlow)"/>
+      <polygon points="110,64 117,71 110,77 103,71" fill="#ffe6ea" fill-opacity="0.78"/>
+      <circle cx="110" cy="10" r="5.2" fill="#ffffff" stroke="#a65f12" stroke-width="1.6"/>
+    </g>
+  </g>
+</svg>

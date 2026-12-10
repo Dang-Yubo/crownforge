@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 132" width="90" height="132">
+  <defs>
+    <linearGradient id="scGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="22%" stop-color="#ffef9e"/>
+      <stop offset="52%" stop-color="#f2b238"/>
+      <stop offset="82%" stop-color="#c47414"/>
+      <stop offset="100%" stop-color="#ffe07c"/>
+    </linearGradient>
+    <radialGradient id="scRuby" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#ffd0d6"/>
+      <stop offset="26%" stop-color="#ff293e"/>
+      <stop offset="68%" stop-color="#a60a1c"/>
+      <stop offset="100%" stop-color="#4d020a"/>
+    </radialGradient>
+    <filter id="scGlow" x="-30%" y="-25%" width="160%" height="150%">
+      <feDropShadow dx="0" dy="0" stdDeviation="5.5" flood-color="#ffbe3b" flood-opacity="0.9"/>
+    </filter>
+  </defs>
+  <g filter="url(#scGlow)" transform="translate(-65, 0)">
+    <path d="M 110 10 L 126 52 L 135 66 L 122 76 L 134 92 L 124 109 L 110 122 L 96 109 L 86 92 L 98 76 L 85 66 L 94 52 Z"
+          fill="url(#scGold)" stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M 110 16 L 110 54" stroke="#ffffff" stroke-width="2" stroke-opacity="0.92"/>
+    <polygon points="110,56 125,68 125,88 110,100 95,88 95,68" fill="#360c0b" stroke="#fff5c4" stroke-width="2.2"/>
+    <polygon points="110,61 121,70 121,86 110,95 99,86 99,70" fill="url(#scRuby)" stroke="#ffe89c" stroke-width="1.6"/>
+    <polygon points="110,64 117,71 110,77 103,71" fill="#ffe6ea" fill-opacity="0.82"/>
+    <circle cx="110" cy="10" r="5.4" fill="#ffffff" stroke="#a65f12" stroke-width="1.6"/>
+  </g>
+</svg>

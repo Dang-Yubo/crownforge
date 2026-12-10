@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="gGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff4c2"/>
+      <stop offset="48%" stop-color="#e2ac42"/>
+      <stop offset="100%" stop-color="#874e12"/>
+    </linearGradient>
+    <linearGradient id="gCover" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#a81d28"/>
+      <stop offset="100%" stop-color="#4e0910"/>
+    </linearGradient>
+  </defs>
+  <!-- Ornate Chronicle Tome -->
+  <rect x="12" y="8" width="40" height="48" rx="5" fill="url(#gCover)" stroke="url(#gGold)" stroke-width="3.2"/>
+  <rect x="12" y="8" width="9" height="48" rx="3" fill="#3a070c" stroke="url(#gGold)" stroke-width="2"/>
+  <!-- Embossed Crown on book cover -->
+  <path d="M 26 38 L 24 24 L 31 29 L 36 20 L 41 29 L 48 24 L 46 38 Z"
+        fill="url(#gGold)" stroke="#2b1007" stroke-width="1.6" stroke-linejoin="round"/>
+  <rect x="26" y="39" width="20" height="4.5" rx="1.5" fill="url(#gGold)"/>
+  <!-- Ribbon bookmark -->
+  <path d="M 38 56 L 38 48 L 45 48 L 45 56 L 41.5 52.5 Z" fill="#f5cc63"/>
+</svg>

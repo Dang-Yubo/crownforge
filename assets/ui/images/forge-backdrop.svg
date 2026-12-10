@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <!-- Warmer, richer Hearthstone tavern hearth & crimson-gold forge light -->
+    <radialGradient id="hearthLight" cx="50%" cy="46%" r="68%">
+      <stop offset="0%" stop-color="#a83d20"/>
+      <stop offset="28%" stop-color="#702216"/>
+      <stop offset="56%" stop-color="#3c150f"/>
+      <stop offset="84%" stop-color="#220b08"/>
+      <stop offset="100%" stop-color="#120504"/>
+    </radialGradient>
+
+    <radialGradient id="amberHalo" cx="50%" cy="42%" r="42%">
+      <stop offset="0%" stop-color="#ffc152" stop-opacity="0.42"/>
+      <stop offset="44%" stop-color="#d43d24" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="drapeLeft" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#690b15"/>
+      <stop offset="38%" stop-color="#9c1927"/>
+      <stop offset="70%" stop-color="#560911"/>
+      <stop offset="100%" stop-color="#290408" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="drapeRight" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0%" stop-color="#690b15"/>
+      <stop offset="38%" stop-color="#9c1927"/>
+      <stop offset="70%" stop-color="#560911"/>
+      <stop offset="100%" stop-color="#290408" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="woodBeam" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#61331c"/>
+      <stop offset="50%" stop-color="#3a1b0e"/>
+      <stop offset="100%" stop-color="#200d07"/>
+    </linearGradient>
+
+    <linearGradient id="goldRing" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffe085" stop-opacity="0.62"/>
+      <stop offset="50%" stop-color="#c98526" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#f7cf68" stop-opacity="0.54"/>
+    </linearGradient>
+
+    <linearGradient id="goldTrim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fae08a"/>
+      <stop offset="50%" stop-color="#b97720"/>
+      <stop offset="100%" stop-color="#6b3d0d"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Base warm mahogany & crimson hearth room -->
+  <rect width="1600" height="900" fill="url(#hearthLight)"/>
+
+  <!-- Subtle carved tavern planks -->
+  <g stroke="#120604" stroke-opacity="0.45" stroke-width="2">
+    <line x1="0" y1="150" x2="1600" y2="150"/>
+    <line x1="0" y1="300" x2="1600" y2="300"/>
+    <line x1="0" y1="450" x2="1600" y2="450"/>
+    <line x1="0" y1="600" x2="1600" y2="600"/>
+    <line x1="0" y1="750" x2="1600" y2="750"/>
+  </g>
+  <g stroke="#f0b650" stroke-opacity="0.09" stroke-width="1">
+    <line x1="0" y1="152" x2="1600" y2="152"/>
+    <line x1="0" y1="302" x2="1600" y2="302"/>
+    <line x1="0" y1="452" x2="1600" y2="452"/>
+    <line x1="0" y1="602" x2="1600" y2="602"/>
+    <line x1="0" y1="752" x2="1600" y2="752"/>
+  </g>
+
+  <!-- Warm central forge glow -->
+  <rect width="1600" height="900" fill="url(#amberHalo)"/>
+
+  <!-- KeyForge-inspired Crucible Astrolabe / Forged Runic Rings -->
+  <g transform="translate(800, 470)" fill="none">
+    <circle r="420" stroke="url(#goldRing)" stroke-width="2.6"/>
+    <circle r="402" stroke="#f4c760" stroke-opacity="0.22" stroke-width="1.2" stroke-dasharray="10 14"/>
+    <circle r="338" stroke="url(#goldRing)" stroke-width="2"/>
+    <circle r="322" stroke="#ffe085" stroke-opacity="0.22" stroke-width="4" stroke-dasharray="3 22"/>
+    <circle r="245" stroke="#d9942f" stroke-opacity="0.24" stroke-width="1.6"/>
+    <!-- Octagonal KeyForge geometry -->
+    <polygon points="0,-402 284,-284 402,0 284,284 0,402 -284,284 -402,0 -284,-284"
+             stroke="#f2c45a" stroke-opacity="0.18" stroke-width="1.5"/>
+    <polygon points="0,-338 239,-239 338,0 239,239 0,338 -239,239 -338,0 -239,-239"
+             stroke="#d63434" stroke-opacity="0.24" stroke-width="1.4"/>
+    <!-- Cardinal forged compass points -->
+    <path d="M 0 -436 L 9 -402 L 0 -388 L -9 -402 Z" fill="#f0c45c" fill-opacity="0.45"/>
+    <path d="M 0 436 L 9 402 L 0 388 L -9 402 Z" fill="#f0c45c" fill-opacity="0.45"/>
+    <path d="M -436 0 L -402 9 L -388 0 L -402 -9 Z" fill="#f0c45c" fill-opacity="0.45"/>
+    <path d="M 436 0 L 402 9 L 388 0 L 402 -9 Z" fill="#f0c45c" fill-opacity="0.45"/>
+    <!-- Diagonal compass rays -->
+    <g stroke="#f0c45c" stroke-opacity="0.14" stroke-width="1.2">
+      <line x1="-540" y1="-320" x2="540" y2="320"/>
+      <line x1="540" y1="-320" x2="-540" y2="320"/>
+    </g>
+  </g>
+
+  <!-- Royal Crimson Velvet Banners on Left & Right Flanks -->
+  <path d="M 0 0 L 225 0 L 185 900 L 0 900 Z" fill="url(#drapeLeft)" opacity="0.82"/>
+  <path d="M 1600 0 L 1375 0 L 1415 900 L 1600 900 Z" fill="url(#drapeRight)" opacity="0.82"/>
+  <!-- Gold vertical banner piping -->
+  <line x1="164" y1="0" x2="132" y2="900" stroke="url(#goldTrim)" stroke-width="3.5" stroke-opacity="0.48"/>
+  <line x1="152" y1="0" x2="120" y2="900" stroke="#ffe28c" stroke-width="1.2" stroke-opacity="0.28"/>
+  <line x1="1436" y1="0" x2="1468" y2="900" stroke="url(#goldTrim)" stroke-width="3.5" stroke-opacity="0.48"/>
+  <line x1="1448" y1="0" x2="1480" y2="900" stroke="#ffe28c" stroke-width="1.2" stroke-opacity="0.28"/>
+
+  <!-- Carved Wooden Architectural Arch Top & Bottom Rim -->
+  <rect x="0" y="0" width="1600" height="22" fill="url(#woodBeam)"/>
+  <rect x="0" y="22" width="1600" height="3.5" fill="url(#goldTrim)" opacity="0.7"/>
+  <rect x="0" y="878" width="1600" height="22" fill="url(#woodBeam)"/>
+  <rect x="0" y="874.5" width="1600" height="3.5" fill="url(#goldTrim)" opacity="0.65"/>
+
+  <!-- Ornate corner brass brackets on viewport edges -->
+  <path d="M 0 0 L 130 0 L 102 26 L 26 26 L 26 102 L 0 130 Z" fill="url(#goldTrim)" opacity="0.44"/>
+  <path d="M 1600 0 L 1470 0 L 1498 26 L 1574 26 L 1574 102 L 1600 130 Z" fill="url(#goldTrim)" opacity="0.44"/>
+  <path d="M 0 900 L 130 900 L 102 874 L 26 874 L 26 798 L 0 770 Z" fill="url(#goldTrim)" opacity="0.44"/>
+  <path d="M 1600 900 L 1470 900 L 1498 874 L 1574 874 L 1574 798 L 1600 770 Z" fill="url(#goldTrim)" opacity="0.44"/>
+
+  <!-- Ambient warm ember specks -->
+  <g fill="#ffda78" opacity="0.52">
+    <circle cx="305" cy="235" r="2.4"/>
+    <circle cx="372" cy="672" r="2"/>
+    <circle cx="468" cy="176" r="1.6"/>
+    <circle cx="1175" cy="215" r="2.2"/>
+    <circle cx="1262" cy="608" r="2.6"/>
+    <circle cx="1115" cy="742" r="1.8"/>
+    <circle cx="250" cy="480" r="1.6"/>
+    <circle cx="1340" cy="410" r="1.8"/>
+  </g>
+</svg>

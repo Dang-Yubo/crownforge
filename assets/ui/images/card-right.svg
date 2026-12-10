@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 320" width="220" height="320">
+  <defs>
+    <linearGradient id="keyGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff2bd"/>
+      <stop offset="42%" stop-color="#d89d34"/>
+      <stop offset="100%" stop-color="#6d3e0d"/>
+    </linearGradient>
+    <linearGradient id="woodBack" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4e2916"/>
+      <stop offset="50%" stop-color="#31170c"/>
+      <stop offset="100%" stop-color="#1b0b06"/>
+    </linearGradient>
+    <radialGradient id="aemberCore" cx="40%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#e3ffff"/>
+      <stop offset="35%" stop-color="#46d4e4"/>
+      <stop offset="75%" stop-color="#12687c"/>
+      <stop offset="100%" stop-color="#082e38"/>
+    </radialGradient>
+  </defs>
+  <rect x="6" y="6" width="208" height="308" rx="16" fill="#1d0b06" stroke="url(#keyGold)" stroke-width="6"/>
+  <rect x="18" y="18" width="184" height="284" rx="10" fill="url(#woodBack)" stroke="#dfa944" stroke-width="1.8" stroke-opacity="0.72"/>
+  <!-- KeyForge geometric astrolabe -->
+  <circle cx="110" cy="148" r="64" fill="none" stroke="#e4b34b" stroke-width="1.5" stroke-opacity="0.45"/>
+  <polygon points="110,76 168,148 110,220 52,148" fill="none" stroke="#e4b34b" stroke-width="1.5" stroke-opacity="0.4"/>
+  <!-- Forged Vertical Crucible Key -->
+  <g stroke="#210d06" stroke-width="2.4" stroke-linejoin="round">
+    <!-- Ornate key bow -->
+    <polygon points="110,82 142,102 142,138 110,158 78,138 78,102" fill="url(#keyGold)"/>
+    <polygon points="110,96 128,108 128,132 110,144 92,132 92,108" fill="url(#aemberCore)" stroke="#ffe9a6" stroke-width="1.5"/>
+    <!-- Key shaft & forged teeth -->
+    <rect x="103" y="156" width="14" height="86" rx="2" fill="url(#keyGold)"/>
+    <path d="M 117 202 L 138 202 L 138 214 L 126 214 L 126 222 L 142 222 L 142 234 L 117 234 Z" fill="url(#keyGold)"/>
+    <path d="M 103 210 L 88 210 L 88 222 L 103 222 Z" fill="url(#keyGold)"/>
+    <!-- Pommel collar -->
+    <rect x="92" y="164" width="36" height="9" rx="3" fill="url(#keyGold)"/>
+  </g>
+  <!-- Corner diamonds -->
+  <polygon points="36,36 42,30 48,36 42,42" fill="url(#keyGold)"/>
+  <polygon points="172,36 178,30 184,36 178,42" fill="url(#keyGold)"/>
+  <polygon points="36,284 42,278 48,284 42,290" fill="url(#keyGold)"/>
+  <polygon points="172,284 178,278 184,284 178,290" fill="url(#keyGold)"/>
+</svg>

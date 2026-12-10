@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360" width="360" height="360">
+  <defs>
+    <radialGradient id="sbCore" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fffbe0" stop-opacity="0.95"/>
+      <stop offset="28%" stop-color="#ffcf54" stop-opacity="0.62"/>
+      <stop offset="64%" stop-color="#e85828" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#e85828" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sbRay" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#fff6c4" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#ffe27a" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#fff6c4" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <circle cx="180" cy="180" r="175" fill="url(#sbCore)"/>
+  <g transform="translate(180,180)" fill="url(#sbRay)">
+    <polygon points="0,-176 14,0 0,176 -14,0"/>
+    <polygon points="0,-176 14,0 0,176 -14,0" transform="rotate(30)"/>
+    <polygon points="0,-176 14,0 0,176 -14,0" transform="rotate(60)"/>
+    <polygon points="0,-176 14,0 0,176 -14,0" transform="rotate(90)"/>
+    <polygon points="0,-176 14,0 0,176 -14,0" transform="rotate(120)"/>
+    <polygon points="0,-176 14,0 0,176 -14,0" transform="rotate(150)"/>
+  </g>
+</svg>

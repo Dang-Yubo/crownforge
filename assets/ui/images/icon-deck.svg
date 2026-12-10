@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="dGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff4c4"/>
+      <stop offset="50%" stop-color="#dda339"/>
+      <stop offset="100%" stop-color="#7c4710"/>
+    </linearGradient>
+    <linearGradient id="dCard" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8f1822"/>
+      <stop offset="100%" stop-color="#45080e"/>
+    </linearGradient>
+  </defs>
+  <!-- Left & right fanned cards -->
+  <rect x="11" y="13" width="26" height="38" rx="4" fill="#3a190d" stroke="url(#dGold)" stroke-width="2.4" transform="rotate(-14 24 32)"/>
+  <rect x="27" y="13" width="26" height="38" rx="4" fill="#3a190d" stroke="url(#dGold)" stroke-width="2.4" transform="rotate(14 40 32)"/>
+  <!-- Center hero card -->
+  <rect x="19" y="10" width="26" height="40" rx="4" fill="url(#dCard)" stroke="url(#dGold)" stroke-width="2.8"/>
+  <polygon points="32,20 39,30 32,40 25,30" fill="url(#dGold)" stroke="#240c06" stroke-width="1.5"/>
+</svg>

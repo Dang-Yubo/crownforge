@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 172" width="140" height="172">
+  <defs>
+    <linearGradient id="rrGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fffbe0"/>
+      <stop offset="24%" stop-color="#f7cf64"/>
+      <stop offset="50%" stop-color="#b57118"/>
+      <stop offset="76%" stop-color="#efc150"/>
+      <stop offset="100%" stop-color="#693909"/>
+    </linearGradient>
+    <radialGradient id="rrRuby" cx="35%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#ffb8be"/>
+      <stop offset="42%" stop-color="#de2232"/>
+      <stop offset="100%" stop-color="#5c060e"/>
+    </radialGradient>
+  </defs>
+  <!-- Sculpted hammered royal gold bezel -->
+  <path fill-rule="evenodd"
+        d="M 70 4 C 108 4, 136 40, 136 86 C 136 132, 108 168, 70 168 C 32 168, 4 132, 4 86 C 4 40, 32 4, 70 4 Z
+           M 70 18 C 41 18, 18 48, 18 86 C 18 124, 41 154, 70 154 C 99 154, 122 124, 122 86 C 122 48, 99 18, 70 18 Z"
+        fill="url(#rrGold)" stroke="#2b1206" stroke-width="2.8"/>
+  <!-- Inner specular gold filigree -->
+  <ellipse cx="70" cy="86" rx="59" ry="75" fill="none" stroke="#fff8d1" stroke-opacity="0.65" stroke-width="1.4"/>
+  <ellipse cx="70" cy="86" rx="52" ry="68" fill="none" stroke="#361708" stroke-width="2.6"/>
+  <!-- Baroque gold side scroll clasps with ruby jewels -->
+  <path d="M 1 86 L 14 68 L 21 86 L 14 104 Z" fill="url(#rrGold)" stroke="#2b1206" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M 139 86 L 126 68 L 119 86 L 126 104 Z" fill="url(#rrGold)" stroke="#2b1206" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="12,86 16,80 20,86 16,92" fill="url(#rrRuby)" stroke="#ffe89c" stroke-width="1"/>
+  <polygon points="128,86 124,80 120,86 124,92" fill="url(#rrRuby)" stroke="#ffe89c" stroke-width="1"/>
+  <!-- Corner filigree studs -->
+  <circle cx="30" cy="34" r="3.6" fill="#fff3bd" stroke="#3d1b08" stroke-width="1.4"/>
+  <circle cx="110" cy="34" r="3.6" fill="#fff3bd" stroke="#3d1b08" stroke-width="1.4"/>
+</svg>
