@@ -80,6 +80,19 @@ const UNTAMED_WILD: readonly string[] = [
   '319', '323', '329', '332', '338', '342', '345', '350', '356', '358', '359', '360',
 ]; // 6 creatures
 
+// Asymmetric Boss reinforcement packs (expand Ch5–Ch8 Boss decks to 44..48 cards while matching enemyHouses)
+const BOSS_REINFORCE_CH5: readonly string[] = ['206', '205', '193', '195', '171', '172', '178', '187'];
+const BOSS_REINFORCE_CH6: readonly string[] = ['093', '075', '085', '099', '058', '060', '067', '092'];
+const BOSS_REINFORCE_CH7: readonly string[] = [
+  '239', '238', '244', '251', '252', '254', '256', '261', '215', '217', '225', '230',
+];
+const BOSS_REINFORCE_8_2: readonly string[] = [
+  '150', '145', '154', '124', '239', '251', '217', '230', '092', '060',
+];
+const BOSS_REINFORCE_8_3: readonly string[] = [
+  '239', '238', '251', '252', '217', '230', '093', '075', '085', '206', '193', '195',
+];
+
 /**
  * Campaign Stages for Chapters 5–8 (24 stages: 5-1..5-7, 6-1..6-7, 7-1..7-7, 8-1..8-3).
  * Follows the undulating difficulty pacing curve (relief valleys at X-4 & X-6, spikes at X-5 & X-7).
@@ -98,6 +111,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
     enemyName: '“约翰·史密斯”',
     enemyTitle: '火星潜伏特工',
     enemyPortraitCard: '195',
+    enemyBustId: 'bust-smyth',
     enemyHouses: ['mars', 'logos', 'shadows'],
     enemyCards: [...MARS_PATROL, ...LOGOS_SCIENCE, ...SHADOWS_RAID],
     firstRewardAmber: 45,
@@ -317,20 +331,29 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
     enemyName: '最高长老佐格',
     enemyTitle: '火星母舰旗舰司令',
     enemyPortraitCard: '206',
+    enemyBustId: 'bust-zorg',
     enemyHouses: ['mars', 'logos', 'brobnar'],
-    enemyCards: [...MARS_ZORG_BOSS, ...LOGOS_TIME, ...BROBNAR_WAR],
+    enemyCards: [...MARS_ZORG_BOSS, ...LOGOS_TIME, ...BROBNAR_WAR, ...BOSS_REINFORCE_CH5],
     firstRewardAmber: 80,
     repeatRewardAmber: 26,
     matchConfig: {
       stageId: '5-7',
       stageName: '5-7 最高长老 · 佐格旗舰',
+      baseHandLimit: { player: 6, ai: 7 },
+      bossTraits: {
+        stunImmune: true,
+        wipeDamageCap: 4,
+        maxStealPerTurn: 3,
+        passiveAmberPerTurn: 1,
+      },
       aiProfile: { tier: 'boss', archetype: 'boss-custom', bossId: 'boss-zorg', mistakeRate: 0.02 },
       boss: {
         id: 'boss-zorg',
         name: '最高长老 · 佐格',
         title: '火星母舰旗舰司令',
         portraitCard: '206',
-        passiveDesc: '佐格旗舰的昏迷主炮与轨道火网随玩家王冠碎片逐阶强化，击破旗舰将震开直通冥府的裂隙！',
+        bustId: 'bust-zorg',
+        passiveDesc: '佐格旗舰执掌 44 张母舰军库、7 牌上限、每回合 +1 王座共鸣琥珀与首领霸体，击破旗舰将震开直通冥府的裂隙！',
         phases: [
           {
             phase: 1,
@@ -338,6 +361,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
             title: '阶段 I · 轨道隔离矩阵',
             speaker: '最高长老佐格',
             speakerCard: '206',
+            bustId: 'bust-zorg',
             quote: '区区地表访客，也敢闯入火星最高旗舰？全舰启动干扰屏障！',
             effectKey: 'zorg-p1-deploy',
           },
@@ -347,6 +371,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
             title: '阶段 II · 电磁脉冲击晕波',
             speaker: '最高长老佐格',
             speakerCard: '206',
+            bustId: 'bust-zorg',
             quote: '警告：一号护盾告破！开启主炮昏迷波——让他们的战线全部定格！',
             effectKey: 'zorg-p2-emp-stun',
           },
@@ -356,6 +381,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
             title: '阶段 III · 母舰过载坠落',
             speaker: '最高长老佐格',
             speakerCard: '206',
+            bustId: 'bust-zorg',
             quote: '绝不把核心交出去！即使舰体坠入地下冥府，也要把你们一同拖进深渊！',
             effectKey: 'zorg-p3-orbital-barrage',
           },
@@ -583,20 +609,29 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
     enemyName: '深渊领主',
     enemyTitle: '裂隙深渊狱长',
     enemyPortraitCard: '093',
+    enemyBustId: 'bust-pitlord',
     enemyHouses: ['dis', 'shadows', 'mars'],
-    enemyCards: [...DIS_PITLORD_BOSS, ...SHADOWS_RAID, ...MARS_ZORG_BOSS],
+    enemyCards: [...DIS_PITLORD_BOSS, ...SHADOWS_RAID, ...MARS_ZORG_BOSS, ...BOSS_REINFORCE_CH6],
     firstRewardAmber: 90,
     repeatRewardAmber: 28,
     matchConfig: {
       stageId: '6-7',
       stageName: '6-7 深渊领主 · 裂隙狱长',
+      baseHandLimit: { player: 6, ai: 7 },
+      bossTraits: {
+        stunImmune: true,
+        wipeDamageCap: 4,
+        maxStealPerTurn: 2,
+        passiveAmberPerTurn: 1,
+      },
       aiProfile: { tier: 'boss', archetype: 'boss-custom', bossId: 'boss-pitlord', mistakeRate: 0.02 },
       boss: {
         id: 'boss-pitlord',
         name: '深渊领主 · 裂隙狱长',
         title: '冥府深渊最高狱长',
         portraitCard: '093',
-        passiveDesc: '深渊领主(#093)坐镇9攻嘲讽，借碎梦鞭梢(#075)抬高熔铸费、用碎钥铁锤(#066)重锤击碎王冠碎片！',
+        bustId: 'bust-pitlord',
+        passiveDesc: '深渊领主(#093)坐镇 44 张深渊牌库、7 牌上限、每回合王座共鸣 +1 珀与霸体结界，借碎梦鞭梢(#075)与碎钥铁锤(#066)重锤压迫！',
         phases: [
           {
             phase: 1,
@@ -604,6 +639,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
             title: '阶段 I · 碎梦铁牢',
             speaker: '深渊领主',
             speakerCard: '093',
+            bustId: 'bust-pitlord',
             quote: '坠入裂隙的灵魂从无归途——尝尝碎梦鞭梢的灼痛吧！',
             effectKey: 'pitlord-p1-lash',
           },
@@ -613,6 +649,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
             title: '阶段 II · 碎钥审判锤',
             speaker: '深渊领主',
             speakerCard: '093',
+            bustId: 'bust-pitlord',
             quote: '竟然铸出一枚王冠碎片？高举碎钥铁锤，将它连同你的希望一并砸碎！',
             effectKey: 'pitlord-p2-hammer',
           },
@@ -622,6 +659,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
             title: '阶段 III · 冥府通路决堤',
             speaker: '深渊领主',
             speakerCard: '093',
+            bustId: 'bust-pitlord',
             quote: '上方有飞艇冲破黑云？休想逃离冥府——全狱恶魔，封锁天幕！',
             effectKey: 'pitlord-p3-gateway',
           },
@@ -646,6 +684,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
     enemyName: '勇士阿纳菲尔',
     enemyTitle: '圣堂光桥盾卫长',
     enemyPortraitCard: '239',
+    enemyBustId: 'bust-remiel',
     enemyHouses: ['sanctum', 'brobnar', 'logos'],
     enemyCards: [...SANCTUM_SHIELD, ...BROBNAR_WAR, ...LOGOS_SCIENCE],
     firstRewardAmber: 68,
@@ -698,6 +737,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
     enemyName: '指挥官雷米尔',
     enemyTitle: '十一圣印守秘人',
     enemyPortraitCard: '241',
+    enemyBustId: 'bust-remiel',
     enemyHouses: ['sanctum', 'dis', 'logos'],
     enemyCards: [...SANCTUM_SEALS, ...DIS_REAPER, ...LOGOS_TIME],
     firstRewardAmber: 78,
@@ -706,6 +746,9 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
     matchConfig: {
       stageId: '7-3',
       stageName: '7-3 十一道圣印密室',
+      playerBoons: {
+        knightsEnterArmored: 1,
+      },
       aiProfile: { tier: 'elite', archetype: 'control', mistakeRate: 0.05 },
     },
     summary: '顶住「秘库护使 (#261)」防窃与「天堂门阶 (#217)」削珀考验，赢得雷米尔密约并解锁第3圣物槽！',
@@ -733,6 +776,9 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
       stageName: '7-4 孤城死守：光桥防线',
       minigameId: 'last-stand',
       crownsToWin: { player: 2, ai: 3 },
+      playerBoons: {
+        knightsEnterArmored: 1,
+      },
       skipMulligan: true,
       disableFirstTurnRule: true,
       ignoreHouseRestriction: true,
@@ -870,21 +916,30 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
     enemyName: '天启四骑士',
     enemyTitle: '终末圣裁执行者',
     enemyPortraitCard: '246',
+    enemyBustId: 'bust-horsemen',
     enemyHouses: ['sanctum', 'dis', 'brobnar'],
-    enemyCards: [...SANCTUM_HORSEMEN_BOSS, ...DIS_PITLORD_BOSS, ...BROBNAR_WAR],
+    enemyCards: [...SANCTUM_HORSEMEN_BOSS, ...DIS_PITLORD_BOSS, ...BROBNAR_WAR, ...BOSS_REINFORCE_CH7],
     firstRewardAmber: 110,
     repeatRewardAmber: 34,
     unlockPodId: 'pod-sanctum-horsemen',
     matchConfig: {
       stageId: '7-7',
       stageName: '7-7 天启四骑士 · 终末圣裁',
+      baseHandLimit: { player: 6, ai: 8 },
+      bossTraits: {
+        stunImmune: true,
+        wipeDamageCap: 4,
+        maxStealPerTurn: 2,
+        passiveAmberPerTurn: 1,
+      },
       aiProfile: { tier: 'boss', archetype: 'horsemen-boss', bossId: 'boss-horsemen', mistakeRate: 0 },
       boss: {
         id: 'boss-horsemen',
         name: '天启四骑士 · 终末圣裁',
         title: '圣堂至高审判骑士团',
         portraitCard: '246',
-        passiveDesc: '天启四骑士(#247饥荒、#248瘟疫、#249战争、#246死亡)随玩家王冠碎片数三阶降临：首阶饥荒瘟疫齐出，1冠战争号角，2冠死亡召回阵亡天启者！',
+        bustId: 'bust-horsemen',
+        passiveDesc: '天启四骑士(#247/#248/#249/#246)坐镇 48 张神圣巨库、8 牌手牌上限、霸体结界与王座共鸣，三阶天启降临震撼全屏！',
         phases: [
           {
             phase: 1,
@@ -892,6 +947,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
             title: '阶段 I · 饥荒与瘟疫双降',
             speaker: '饥荒天启骑士',
             speakerCard: '247',
+            bustId: 'bust-horsemen',
             quote: '凡踏足天穹圣殿者，先经饥荒(#247)之镰与瘟疫(#248)之雾的洗礼！',
             effectKey: 'horsemen-p1-famine-pestilence',
           },
@@ -901,6 +957,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
             title: '阶段 II · 战争骑士参战',
             speaker: '战争天启骑士',
             speakerCard: '249',
+            bustId: 'bust-horsemen',
             quote: '第一枚碎片已成！吾乃战争(#249)——全军听令，跨势力总攻！',
             effectKey: 'horsemen-p2-war-joins',
           },
@@ -910,6 +967,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
             title: '阶段 III · 死亡降临·天启复苏',
             speaker: '死亡天启骑士',
             speakerCard: '246',
+            bustId: 'bust-horsemen',
             quote: '唯有跨过死亡(#246)者，方有资格仰望中央锻塔！陨落的天启同袍啊，再度归来吧！',
             effectKey: 'horsemen-p3-death-revive',
           },
@@ -934,6 +992,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
     enemyName: '纯白哨兵矩阵',
     enemyTitle: '中央锻塔外环守卫',
     enemyPortraitCard: '145',
+    enemyBustId: 'bust-mother',
     enemyHouses: ['sanctum', 'logos', 'mars'],
     enemyCards: [...SANCTUM_ROUNDTABLE, ...LOGOS_TIME, ...MARS_ZORG_BOSS],
     firstRewardAmber: 100,
@@ -944,6 +1003,10 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
       minigameId: 'twin-gravity',
       environmentId: 'spire-allies',
       dualHousePerTurn: true,
+      playerBoons: {
+        extraHandSize: 1,
+        startAmber: 2,
+      },
       minigameParams: {
         shardName: '左翼真片',
         allyRotation: ['untamed', 'brobnar', 'shadows', 'logos', 'mars', 'dis', 'sanctum'],
@@ -966,20 +1029,33 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
     enemyName: '纯白倒影',
     enemyTitle: '绝对秩序镜像统御者',
     enemyPortraitCard: '150',
+    enemyBustId: 'bust-archon',
     enemyHouses: ['sanctum', 'logos', 'dis'],
-    enemyCards: [...SANCTUM_ROUNDTABLE, ...LOGOS_TIME, ...DIS_PITLORD_BOSS],
+    enemyCards: [...SANCTUM_ROUNDTABLE, ...LOGOS_TIME, ...DIS_PITLORD_BOSS, ...BOSS_REINFORCE_8_2],
     firstRewardAmber: 120,
     repeatRewardAmber: 36,
     matchConfig: {
       stageId: '8-2',
       stageName: '8-2 右翼真片 · 纯白倒影宿命战',
+      baseHandLimit: { player: 6, ai: 8 },
+      bossTraits: {
+        stunImmune: true,
+        wipeDamageCap: 4,
+        maxStealPerTurn: 2,
+        passiveAmberPerTurn: 1,
+      },
+      playerBoons: {
+        extraHandSize: 1,
+        startAmber: 2,
+      },
       aiProfile: { tier: 'boss', archetype: 'boss-custom', bossId: 'boss-pure-mirror', mistakeRate: 0 },
       boss: {
         id: 'boss-pure-mirror',
         name: '纯白倒影',
         title: '绝对秩序的镜像自我',
         portraitCard: '150',
-        passiveDesc: '纯白倒影复刻你的牌组构筑与节奏，每当你铸成碎片便以对称秩序法则反制，唯有破除僵化套路方能胜出！',
+        bustId: 'bust-archon',
+        passiveDesc: '纯白倒影执掌 46 张绝对秩序巨库与 8 牌上限，享受霸体与王座共鸣；你亦携七族回响获得额外手牌与开局 +2 琥珀！',
         phases: [
           {
             phase: 1,
@@ -987,6 +1063,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
             title: '阶段 I · 完美镜像同步',
             speaker: '纯白倒影',
             speakerCard: '150',
+            bustId: 'bust-archon',
             quote: '剥离混乱与偶然，只余绝对精准的纯白秩序——我即是更完美的你。',
             effectKey: 'mirror-p1-sync',
           },
@@ -996,6 +1073,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
             title: '阶段 II · 秩序折射',
             speaker: '纯白倒影',
             speakerCard: '150',
+            bustId: 'bust-archon',
             quote: '出乎意料的联动……那就由我复刻你的锋芒，加倍奉还！',
             effectKey: 'mirror-p2-refract',
           },
@@ -1005,6 +1083,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
             title: '阶段 III · 纯白终局裁定',
             speaker: '纯白倒影',
             speakerCard: '150',
+            bustId: 'bust-archon',
             quote: '三势力混杂竟胜过纯白公式？让我见证你最后的抉择！',
             effectKey: 'mirror-p3-convergence',
           },
@@ -1027,8 +1106,9 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
     enemyName: '建筑师回响',
     enemyTitle: '熔炉世界创世法则投影',
     enemyPortraitCard: '153',
+    enemyBustId: 'bust-archon',
     enemyHouses: ['sanctum', 'dis', 'mars'],
-    enemyCards: [...SANCTUM_HORSEMEN_BOSS, ...DIS_PITLORD_BOSS, ...MARS_ZORG_BOSS],
+    enemyCards: [...SANCTUM_HORSEMEN_BOSS, ...DIS_PITLORD_BOSS, ...MARS_ZORG_BOSS, ...BOSS_REINFORCE_8_3],
     firstRewardAmber: 200,
     repeatRewardAmber: 50,
     unlockSystem: 'master-crown',
@@ -1036,9 +1116,20 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
       stageId: '8-3',
       stageName: '8-3 中央核心 · 建筑师回响：万象王冠核',
       minigameId: 'conveyor-blitz',
+      baseHandLimit: { player: 6, ai: 8 },
       ignoreHouseRestriction: true,
       skipMulligan: true,
       disableFirstTurnRule: true,
+      bossTraits: {
+        stunImmune: true,
+        wipeDamageCap: 4,
+        maxStealPerTurn: 2,
+        passiveAmberPerTurn: 1,
+      },
+      playerBoons: {
+        extraHandSize: 1,
+        startAmber: 2,
+      },
       minigameParams: {
         shardName: '中央核心',
         sevenHouseConveyor: true,
@@ -1058,7 +1149,8 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
         name: '建筑师回响 · 万象王冠核',
         title: '熔炉世界原初创世投影',
         portraitCard: '153',
-        passiveDesc: '终极七族传送带开启！跨越势力边界调度七大势力传奇牌，打破建筑师三阶宇宙法则，加冕宗师圣冠！',
+        bustId: 'bust-archon',
+        passiveDesc: '终极七族传送带开启！建筑师回响执掌 48 张创世巨库、8 牌上限与霸体结界；跨越势力边界打破三阶宇宙法则，加冕宗师圣冠！',
         phases: [
           {
             phase: 1,
@@ -1066,6 +1158,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
             title: '阶段 I · 创世初律：七源共鸣',
             speaker: '建筑师回响',
             speakerCard: '153',
+            bustId: 'bust-archon',
             quote: '欢迎抵达熔炉之巅，年轻的统御者。七大星域的回响已为你开启传送带——请展示你的创造力！',
             effectKey: 'architect-p1-genesis',
           },
@@ -1075,6 +1168,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
             title: '阶段 II · 熵律重构：法则风暴',
             speaker: '建筑师回响',
             speakerCard: '153',
+            bustId: 'bust-archon',
             quote: '精彩！但这方世界从不为安逸者加冕——承受熔炉星环的法则风暴吧！',
             effectKey: 'architect-p2-entropy',
           },
@@ -1084,6 +1178,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
             title: '阶段 III · 终极加冕：真王冠试炼',
             speaker: '建筑师回响',
             speakerCard: '153',
+            bustId: 'bust-archon',
             quote: '只差最后一片中央核心……以七族之名，锻出属于你的万象王冠！',
             effectKey: 'architect-p3-coronation',
           },

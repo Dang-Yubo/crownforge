@@ -30,6 +30,15 @@ const ENEMY_POD_CH1_BOSS_GROVE: readonly string[] = [
   '322', '323', '329', '338', '341', '346', '350', '356', '359', '362', '365', '367',
 ];
 
+// Asymmetric Boss reinforcement packs (expand Boss decks to 40..44 cards while matching enemyHouses)
+const BOSS_REINFORCE_CH1: readonly string[] = [
+  '362', '346', '359', '345', '350', '351', '338', '323', '356', '367',
+  '139', '124', '144', '145', '110', '129',
+];
+const BOSS_REINFORCE_CH2: readonly string[] = ['037', '038', '009', '012', '032', '046'];
+const BOSS_REINFORCE_CH3: readonly string[] = ['307', '303', '267', '275', '281', '314'];
+const BOSS_REINFORCE_CH4: readonly string[] = ['145', '146', '114', '117', '124', '139', '144', '154'];
+
 /**
  * Chapters 1–4 Campaign Stages (28 stages: 1-1..1-7, 2-1..2-7, 3-1..3-7, 4-1..4-7).
  *
@@ -56,6 +65,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
     enemyName: '翡翠林萤群',
     enemyTitle: '密林浅滩 · 迷途小妖',
     enemyPortraitCard: '351',
+    enemyBustId: 'bust-witch',
     enemyHouses: ['untamed'],
     enemyCards: ENEMY_POD_CH1_BUGS,
     firstRewardAmber: 40,
@@ -65,22 +75,26 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
       stageName: '1-1 初醒 · 熔炉先遣',
       crownsToWin: { player: 1, ai: 2 },
       baseForgeCost: { player: 4, ai: 6 },
+      baseHandLimit: { player: 3, ai: 2 },
+      drawPerTurnCap: { player: 1, ai: 1 },
       skipMulligan: true,
       disableFirstTurnRule: true,
       autoChooseSingleHouse: true,
-      preserveDeckOrder: { player: true },
+      preserveDeckOrder: { player: true, ai: true },
       tutorialId: 'tut-1-1',
       initialSetup: {
         player: {
           crowns: 0,
-          amber: 0,
-          hand: ['124', '139', '144', '110', '129', '139'],
-          deckOrder: ['136', '145', '124', '110', '144', '129'],
+          amber: 1,
+          hand: ['124'],
+          deckOrder: ['110', '144', '129'],
         },
         ai: {
           crowns: 0,
           amber: 0,
           battleline: [{ cardNumber: '351', exhausted: true }],
+          hand: ['351'],
+          deckOrder: ['351', '350'],
         },
         startPhase: 'choose-house',
       },
@@ -92,7 +106,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
         ignoreCheckDenial: true,
       },
     },
-    summary: '你携带着 12 张逻机先遣勘探舱降临翡翠林海。零术语体验打牌、生物收获与 4 琥珀熔铸首枚王冠碎片！',
+    summary: '你携带着 12 张逻机先遣勘探舱降临翡翠林海。分批上手零负担，体验打牌、生物收获与 4 琥珀熔铸首枚王冠碎片！',
     ruleFocusTag: '基础出牌 · 收获 · 熔铸',
     prereqStageId: null,
   },
@@ -109,6 +123,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
     enemyName: '苔沼嗅鼻鳄群',
     enemyTitle: '林海河谷 · 伏击兽群',
     enemyPortraitCard: '358',
+    enemyBustId: 'bust-bear',
     enemyHouses: ['untamed'],
     enemyCards: ENEMY_POD_CH1_SWAMP,
     firstRewardAmber: 50,
@@ -119,6 +134,8 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
       stageName: '1-2 复苏 · 巨熊长笛',
       crownsToWin: { player: 2, ai: 2 },
       baseForgeCost: { player: 5, ai: 6 },
+      baseHandLimit: { player: 4, ai: 4 },
+      drawPerTurnCap: { player: 2, ai: 2 },
       skipMulligan: true,
       disableFirstTurnRule: true,
       preserveDeckOrder: { player: true },
@@ -126,15 +143,18 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
       initialSetup: {
         player: {
           crowns: 0,
-          amber: 0,
+          amber: 1,
           battleline: [{ cardNumber: '345', damage: 3, exhausted: false }],
-          hand: ['338', '360', '351', '340', '139', '124'],
-          deckOrder: ['345', '350', '351', '338', '332', '350', '370', '110', '110', '124', '129', '129', '136', '139', '144', '144', '145'],
+          hand: ['338', '139'],
+          deckOrder: ['350', '124', '345', '144'],
         },
         ai: {
           crowns: 0,
           amber: 0,
-          battleline: [{ cardNumber: '358', exhausted: true }],
+          battleline: [
+            { cardNumber: '136', exhausted: true },
+            { cardNumber: '138', exhausted: true },
+          ],
         },
         startPhase: 'choose-house',
       },
@@ -146,7 +166,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
         ignoreCheckDenial: true,
       },
     },
-    summary: '受伤的「远古巨熊」正待救援！选择狂兽势力，用「活力恢复」治愈 3 伤触发额外琥珀，并配合「猛力虎」与巨熊突袭击溃苔沼鳄群！',
+    summary: '受伤的「远古巨熊」正待救援！选择狂兽势力，用「活力恢复」治愈 3 伤触发额外琥珀，并配合「猛力虎」与巨熊突袭击溃伏兵！',
     ruleFocusTag: '双势力切换 · 治疗 · 战斗',
     prereqStageId: '1-1',
   },
@@ -155,7 +175,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
     chapter: 1,
     indexInChapter: 3,
     name: '林海遗碑 · 熔炉秘典',
-    subtitle: '标准 6 费锻冠 · 遁行与游击实战',
+    subtitle: '标准 6 费锻冠 · 侧翼部署与弃牌过牌',
     kind: 'unlock',
     difficulty: 2,
     playerDeckMode: 'fixed-2-house',
@@ -163,6 +183,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
     enemyName: '金德里丝 · 远射',
     enemyTitle: '翡翠遗碑 · 守林游侠',
     enemyPortraitCard: '357',
+    enemyBustId: 'bust-claudius',
     enemyHouses: ['untamed', 'logos'],
     enemyCards: combinePods(ENEMY_POD_CH1_SWAMP, podCards('pod-logos-scout')),
     firstRewardAmber: 60,
@@ -173,8 +194,27 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
       stageName: '1-3 林海遗碑 · 熔炉秘典',
       crownsToWin: { player: 2, ai: 2 },
       baseForgeCost: { player: 6, ai: 6 },
+      baseHandLimit: { player: 5, ai: 5 },
+      drawPerTurnCap: { player: 2, ai: 2 },
       skipMulligan: true,
+      disableFirstTurnRule: true,
       tutorialId: 'tut-1-3',
+      initialSetup: {
+        player: {
+          crowns: 0,
+          amber: 1,
+          battleline: [{ cardNumber: '345', exhausted: false }],
+          hand: ['350', '338', '139'],
+          deckOrder: ['351', '360', '124', '144', '345', '110'],
+        },
+        ai: {
+          crowns: 0,
+          amber: 0,
+          battleline: [{ cardNumber: '358', exhausted: true }],
+        },
+        startPhase: 'main',
+        activeHouse: 'untamed',
+      },
       aiProfile: {
         tier: 'novice',
         archetype: 'balanced',
@@ -328,8 +368,9 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
     enemyName: '蘑菇人 & 粗枝',
     enemyTitle: '翡翠林海 · 双生古灵',
     enemyPortraitCard: '362',
+    enemyBustId: 'bust-bear',
     enemyHouses: ['untamed', 'logos'],
-    enemyCards: combinePods(ENEMY_POD_CH1_BOSS_GROVE, podCards('pod-logos-scout')),
+    enemyCards: combinePods(ENEMY_POD_CH1_BOSS_GROVE, podCards('pod-logos-scout'), BOSS_REINFORCE_CH1),
     firstRewardAmber: 110,
     repeatRewardAmber: 40,
     unlockPodId: 'pod-untamed-witch',
@@ -338,6 +379,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
       stageName: '1-7 古林双霸 · 蘑菇人与粗枝',
       crownsToWin: { player: 3, ai: 3 },
       baseForgeCost: { player: 6, ai: 6 },
+      baseHandLimit: { player: 6, ai: 6 },
       skipMulligan: true,
       minigameId: 'conveyor-blitz',
       minigameParams: {
@@ -345,12 +387,18 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
         bonusCardsPerTurn: 2,
         pool: ['345', '350', '351', '360', '338', '124', '139', '144'],
       },
+      bossTraits: {
+        stunImmune: true,
+        wipeDamageCap: 4,
+        maxStealPerTurn: 3,
+      },
       boss: {
         id: 'boss-ch1-grove',
         name: '蘑菇人 & 粗枝',
         title: '翡翠林海 · 双生古灵',
         portraitCard: '362',
-        passiveDesc: '林海传送带每回合为你输送强力援军；但每当你熔铸王冠，蘑菇人与粗枝将依次苏醒并引发孢子与缠绕冲击！',
+        bustId: 'bust-bear',
+        passiveDesc: '林海传送带每回合为你输送强力援军；双生古灵坐拥 40 张巨型首领牌库与首领霸体，每当你熔铸王冠将依次引发孢子与缠绕冲击！',
         phases: [
           {
             phase: 1,
@@ -359,6 +407,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
             quote: '“外来者，你踏碎了千年菌毯……林海会将你的琥珀悉数吞没！”',
             speaker: '蘑菇人',
             speakerCard: '362',
+            bustId: 'bust-bear',
             effectKey: 'ch1-boss-p1',
           },
           {
@@ -368,6 +417,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
             quote: '“粗枝已苏醒！凡被藤蔓击晕者，皆将成为林海的养料！”',
             speaker: '粗枝',
             speakerCard: '346',
+            bustId: 'bust-bear',
             effectKey: 'ch1-boss-p2',
           },
           {
@@ -377,6 +427,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
             quote: '“双灵合一！看你能否在最后一道圣冠熔铸前撑过古林的怒涛！”',
             speaker: '蘑菇人',
             speakerCard: '362',
+            bustId: 'bust-bear',
             effectKey: 'ch1-boss-p3',
           },
         ],
@@ -409,6 +460,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
     enemyName: '蛮族先锋阿砸',
     enemyTitle: '碎岩隘口 · 战吼哨兵',
     enemyPortraitCard: '030',
+    enemyBustId: 'bust-chief',
     enemyHouses: ['brobnar', 'untamed', 'logos'],
     enemyCards: combinePods(podCards('pod-brobnar-warsong'), podCards('pod-untamed-bear'), podCards('pod-logos-scout')),
     firstRewardAmber: 80,
@@ -419,6 +471,9 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
       stageName: '2-1 三势合流 · 战歌初鸣',
       crownsToWin: { player: 3, ai: 3 },
       baseForgeCost: { player: 6, ai: 6 },
+      playerBoons: {
+        bonusFightPower: 1,
+      },
       aiProfile: {
         tier: 'adept',
         archetype: 'aggro',
@@ -473,6 +528,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
     enemyName: '大个西比',
     enemyTitle: '熔炉集市 · 工坊护卫长',
     enemyPortraitCard: '036',
+    enemyBustId: 'bust-gluk',
     enemyHouses: ['brobnar', 'sanctum', 'logos'],
     enemyCards: combinePods(podCards('pod-brobnar-warsong'), podCards('pod-sanctum-shield'), podCards('pod-logos-archive')),
     firstRewardAmber: 120,
@@ -639,8 +695,9 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
     enemyName: '峭壁之王 & 凯里菲巨龙',
     enemyTitle: '碎岩熔谷 · 火山霸主',
     enemyPortraitCard: '037',
+    enemyBustId: 'bust-dragon',
     enemyHouses: ['brobnar', 'untamed', 'sanctum'],
-    enemyCards: combinePods(podCards('pod-brobnar-dragon'), podCards('pod-untamed-swarm'), podCards('pod-sanctum-shield')),
+    enemyCards: combinePods(podCards('pod-brobnar-dragon'), podCards('pod-untamed-swarm'), podCards('pod-sanctum-shield'), BOSS_REINFORCE_CH2),
     firstRewardAmber: 150,
     repeatRewardAmber: 55,
     matchConfig: {
@@ -648,13 +705,20 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
       stageName: '2-7 峭壁双王 · 峭壁之王与凯里菲巨龙',
       crownsToWin: { player: 3, ai: 3 },
       baseForgeCost: { player: 6, ai: 6 },
+      baseHandLimit: { player: 6, ai: 7 },
       environmentId: 'volcanic-rockfall',
+      bossTraits: {
+        stunImmune: true,
+        wipeDamageCap: 4,
+        maxStealPerTurn: 3,
+      },
       boss: {
         id: 'boss-ch2-crag',
         name: '峭壁之王 & 凯里菲巨龙',
         title: '碎岩熔谷 · 火山霸主',
         portraitCard: '037',
-        passiveDesc: '火山落石持续轰鸣；每当你熔铸王冠，峭壁之王将震裂地壳并最终唤出 12 力量的凯里菲巨龙！',
+        bustId: 'bust-dragon',
+        passiveDesc: '火山落石持续轰鸣；火山双王执掌 42 张首领牌库与 7 牌手牌上限，且核心巨兽免疫击晕与瞬间清屏！',
         phases: [
           {
             phase: 1,
@@ -663,6 +727,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
             quote: '“敢来碎岩熔谷夺冠？先接住峭壁之王的铁拳吧！”',
             speaker: '峭壁之王',
             speakerCard: '038',
+            bustId: 'bust-chief',
             effectKey: 'ch2-boss-p1',
           },
           {
@@ -672,6 +737,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
             quote: '“熔谷在沸腾！方尖铁塔与火山灰将让你的王冠昂贵无比！”',
             speaker: '峭壁之王',
             speakerCard: '038',
+            bustId: 'bust-chief',
             effectKey: 'ch2-boss-p2',
           },
           {
@@ -681,6 +747,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
             quote: '“炙焰蔽天！凯里菲巨龙已从龙巢苏醒，焚尽所有觊觎王冠的凡人！”',
             speaker: '凯里菲巨龙',
             speakerCard: '037',
+            bustId: 'bust-dragon',
             effectKey: 'ch2-boss-p3',
           },
         ],
@@ -712,6 +779,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
     enemyName: '窃贼诺迪帮',
     enemyTitle: '雾港码头 · 暗巷扒手',
     enemyPortraitCard: '306',
+    enemyBustId: 'bust-bruno',
     enemyHouses: ['shadows', 'logos', 'untamed'],
     enemyCards: combinePods(podCards('pod-shadows-heist'), podCards('pod-logos-archive'), podCards('pod-untamed-witch')),
     firstRewardAmber: 100,
@@ -722,6 +790,9 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
       stageName: '3-1 暗巷初遇 · 窃珀无声',
       crownsToWin: { player: 3, ai: 3 },
       baseForgeCost: { player: 6, ai: 6 },
+      playerBoons: {
+        startAmber: 1,
+      },
       aiProfile: {
         tier: 'adept',
         archetype: 'steal',
@@ -930,8 +1001,9 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
     enemyName: '老布鲁诺',
     enemyTitle: '雾港黑市 · 地下教父',
     enemyPortraitCard: '307',
+    enemyBustId: 'bust-bruno',
     enemyHouses: ['shadows', 'logos', 'dis'],
-    enemyCards: combinePods(podCards('pod-shadows-bruno'), podCards('pod-logos-archive'), podCards('pod-dis-chains')),
+    enemyCards: combinePods(podCards('pod-shadows-bruno'), podCards('pod-logos-archive'), podCards('pod-dis-chains'), BOSS_REINFORCE_CH3),
     firstRewardAmber: 180,
     repeatRewardAmber: 65,
     matchConfig: {
@@ -939,18 +1011,25 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
       stageName: '3-7 矿车拔河 · 黑市教父老布鲁诺',
       crownsToWin: { player: 3, ai: 3 },
       baseForgeCost: { player: 6, ai: 6 },
+      baseHandLimit: { player: 6, ai: 7 },
       minigameId: 'minecart-tug',
       minigameParams: {
         cartStartPos: 0,
         trackHalfLength: 4,
         jackpotAmber: 3,
       },
+      bossTraits: {
+        stunImmune: true,
+        wipeDamageCap: 4,
+        maxStealPerTurn: 2,
+      },
       boss: {
         id: 'boss-ch3-bruno',
         name: '老布鲁诺',
         title: '雾港黑市 · 地下教父',
         portraitCard: '307',
-        passiveDesc: '地下琥珀矿车在轨道上与教父展开拉锯！每当你窃取、收获或逼退教父，矿车便向己方滑动，触底即可独吞整车晶珀！',
+        bustId: 'bust-bruno',
+        passiveDesc: '地下琥珀矿车在轨道上与教父展开拉锯！老布鲁诺坐拥 42 张牌库、7 牌上限且每回合最多仅能从其宝库窃取 2 琥珀！',
         phases: [
           {
             phase: 1,
@@ -959,6 +1038,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
             quote: '“在雾港谈生意，先看这辆满载晶珀的矿车往哪边滑！”',
             speaker: '老布鲁诺',
             speakerCard: '307',
+            bustId: 'bust-bruno',
             effectKey: 'ch3-boss-p1',
           },
           {
@@ -968,6 +1048,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
             quote: '“想白拿我的琥珀？毒刺号与暗巷税官会替你好好记账！”',
             speaker: '老布鲁诺',
             speakerCard: '307',
+            bustId: 'bust-bruno',
             effectKey: 'ch3-boss-p2',
           },
           {
@@ -977,6 +1058,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
             quote: '“最后一程！全员出动，把矿车连同王冠一起拖回黑市金库！”',
             speaker: '老布鲁诺',
             speakerCard: '307',
+            bustId: 'bust-bruno',
             effectKey: 'ch3-boss-p3',
           },
         ],
@@ -1008,6 +1090,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
     enemyName: '甘尼米档案长',
     enemyTitle: '量子学院 · 归档司长',
     enemyPortraitCard: '142',
+    enemyBustId: 'bust-bookton',
     enemyHouses: ['logos', 'untamed', 'shadows'],
     enemyCards: combinePods(podCards('pod-logos-archive'), podCards('pod-untamed-witch'), podCards('pod-shadows-heist')),
     firstRewardAmber: 120,
@@ -1018,6 +1101,9 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
       stageName: '4-1 档案高塔 · 演算启程',
       crownsToWin: { player: 3, ai: 3 },
       baseForgeCost: { player: 6, ai: 6 },
+      playerBoons: {
+        extraHandSize: 1,
+      },
       aiProfile: {
         tier: 'adept',
         archetype: 'archive-combo',
@@ -1231,8 +1317,9 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
     enemyName: '母机 & 中子鲨鱼',
     enemyTitle: '量子学院 · 终极演算核心',
     enemyPortraitCard: '145',
+    enemyBustId: 'bust-mother',
     enemyHouses: ['logos', 'mars', 'shadows'],
-    enemyCards: combinePods(podCards('pod-logos-madlab'), podCards('pod-mars-ray'), podCards('pod-shadows-heist')),
+    enemyCards: combinePods(podCards('pod-logos-madlab'), podCards('pod-mars-ray'), podCards('pod-shadows-heist'), BOSS_REINFORCE_CH4),
     firstRewardAmber: 220,
     repeatRewardAmber: 75,
     matchConfig: {
@@ -1240,18 +1327,25 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
       stageName: '4-7 双势超载 · 母机与中子鲨鱼',
       crownsToWin: { player: 3, ai: 3 },
       baseForgeCost: { player: 6, ai: 6 },
+      baseHandLimit: { player: 6, ai: 7 },
       dualHousePerTurn: true,
       minigameId: 'twin-gravity',
       minigameParams: {
         dualHouseActive: true,
         gravityFlipInterval: 2,
       },
+      bossTraits: {
+        stunImmune: true,
+        wipeDamageCap: 4,
+        maxStealPerTurn: 3,
+      },
       boss: {
         id: 'boss-ch4-mother',
         name: '母机 & 中子鲨鱼',
         title: '量子学院 · 终极演算核心',
         portraitCard: '145',
-        passiveDesc: '双势超载引力异常生效：你每回合可同时驱动两大势力！但母机过载协议与中子鲨鱼湮灭将在每枚王冠后倾泻而下！',
+        bustId: 'bust-mother',
+        passiveDesc: '双势超载引力异常生效：你每回合可同时驱动两大势力！母机核心执掌 44 张超频牌库、7 牌上限及首领霸体结界！',
         phases: [
           {
             phase: 1,
@@ -1260,6 +1354,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
             quote: '“算力上限已解除。双势力通道开启——展示你的极限构筑吧！”',
             speaker: '母机',
             speakerCard: '145',
+            bustId: 'bust-mother',
             effectKey: 'ch4-boss-p1',
           },
           {
@@ -1269,6 +1364,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
             quote: '“警告：实验体突破第一防线，释放中子鲨鱼执行全场物质湮灭！”',
             speaker: '中子鲨鱼',
             speakerCard: '146',
+            bustId: 'bust-mother',
             effectKey: 'ch4-boss-p2',
           },
           {
@@ -1278,6 +1374,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
             quote: '“全部档案馆超频启动！在时间奇点吞噬战场前，完成你的终极演算！”',
             speaker: '母机',
             speakerCard: '145',
+            bustId: 'bust-mother',
             effectKey: 'ch4-boss-p3',
           },
         ],

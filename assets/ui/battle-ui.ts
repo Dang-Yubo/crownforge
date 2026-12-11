@@ -1,5 +1,11 @@
 import type { UiInstance } from '@forgeax/engine/ui';
-import type { BattleMatchConfig, EnvironmentId, StageConfig } from '../shared/campaign-contracts.ts';
+import {
+  resolveCharacterBustPath,
+  type BattleMatchConfig,
+  type ComicEmotion,
+  type EnvironmentId,
+  type StageConfig,
+} from '../shared/campaign-contracts.ts';
 import {
   KEYFORGE_CARDS,
   KEYFORGE_HOUSES,
@@ -58,6 +64,7 @@ import {
   getActiveTutorialStep,
   getPuzzleHint,
   getTutorialSteps,
+  isTutorialActionAllowed,
   loadCampaignSave,
   resolveDevilBargain,
   setBattleSpeed,
@@ -66,6 +73,7 @@ import {
   type BoulderThrowKind,
   type DevilBargainOffer,
   type ImpOffer,
+  type TutorialActionQuery,
   type VaultCrateSlot,
 } from '../game/campaign/index.ts';
 import { getAllDecks, saveOrUpdateDeck } from '../game/deck-storage.ts';
@@ -93,6 +101,15 @@ const BOWLING_LABELS: Readonly<Record<BoulderThrowKind, string>> = {
   boulder: '🪨 苍穹滚石 (6伤贯穿)',
   barrel: '🛢 烈焰酒桶 (3伤溅射)',
   horn: '📯 震荡号角 (互换敌阵)',
+};
+
+const COMIC_EMOTION_BADGE: Readonly<Record<ComicEmotion, string>> = {
+  normal: '',
+  exclaim: '!',
+  idea: '💡',
+  laugh: '♪',
+  angry: '💢',
+  shock: '?!',
 };
 
 export interface CampaignBattleResult {
@@ -184,6 +201,7 @@ export function installBattleUi(
   const aiDeckNameEl = part<HTMLElement>('ai-deck-name');
   const aiHousesEl = part<HTMLElement>('ai-houses');
   const aiPilesEl = part<HTMLElement>('ai-piles');
+  const bossTraitsRowEl = part<HTMLElement>('boss-traits-row');
   const aiDeckWidget = part<HTMLElement>('ai-deck-widget');
   const aiDiscardWidget = part<HTMLElement>('ai-discard-widget');
   const aiDeckCountEl = part<HTMLElement>('ai-deck-count');
@@ -205,6 +223,9 @@ export function installBattleUi(
   syncSfxLabel();
 
   const tutorialBannerEl = part<HTMLElement>('tutorial-banner');
+  const tutorialBustImgEl = part<HTMLImageElement>('tutorial-bust-img');
+  const tutorialEmotionEl = part<HTMLElement>('tutorial-emotion');
+  const tutorialSpeakerNameEl = part<HTMLElement>('tutorial-speaker-name');
   const tutorialStepPillEl = part<HTMLElement>('tutorial-step-pill');
   const tutorialTitleEl = part<HTMLElement>('tutorial-banner-title');
   const tutorialTextEl = part<HTMLElement>('tutorial-banner-text');
@@ -223,6 +244,7 @@ export function installBattleUi(
   const turnActionsEl = part<HTMLElement>('turn-actions');
 
   const centerDecisionEl = part<HTMLElement>('center-decision');
+  const decisionPeekBtn = centerDecisionEl.querySelector<HTMLButtonElement>('[data-ui-action="decision-hide"]');
   const decisionTitleEl = part<HTMLElement>('decision-title');
   const decisionSubEl = part<HTMLElement>('decision-sub');
   const decisionBodyEl = part<HTMLElement>('decision-body');
@@ -265,6 +287,7 @@ export function installBattleUi(
   const attackArrowEl = part<HTMLElement>('attack-arrow-line');
   const attackReticleEl = part<HTMLElement>('attack-reticle');
   const fxLayerEl = part<HTMLElement>('fx-layer');
+  const tutorialCursorLayerEl = part<HTMLElement>('tutorial-cursor-layer');
 
   const cardFlyStage = part<HTMLElement>('card-fly-stage');
   const cardFlyActor = part<HTMLElement>('card-fly-actor');
@@ -334,6 +357,9 @@ export function installBattleUi(
   let cutsceneTimer: ReturnType<typeof setTimeout> | null = null;
   let cardFlyTimer: ReturnType<typeof setTimeout> | null = null;
   let bossBannerTimer: ReturnType<typeof setTimeout> | null = null;
+  let wiggleTimer: ReturnType<typeof setTimeout> | null = null;
+  let tutorialCursorTimer: ReturnType<typeof setInterval> | null = null;
+  let lastTutorialCursorKey = '';
   let lastRenderedVisualId = 0;
 
   const syncSpeedBtn = () => {
@@ -408,6 +434,12 @@ export function installBattleUi(
     if (cutsceneTimer !== null) { clearTimeout(cutsceneTimer); cutsceneTimer = null; }
     if (cardFlyTimer !== null) { clearTimeout(cardFlyTimer); cardFlyTimer = null; }
     if (bossBannerTimer !== null) { clearTimeout(bossBannerTimer); bossBannerTimer = null; }
+    if (wiggleTimer !== null) { clearTimeout(wiggleTimer); wiggleTimer = null; }
+    if (tutorialCursorTimer !== null) { clearInterval(tutorialCursorTimer); tutorialCursorTimer = null; }
+    lastTutorialCursorKey = '';
+    tutorialCursorLayerEl.hidden = true;
+    tutorialCursorLayerEl.replaceChildren();
+    tutorialBannerEl.classList.remove('is-wiggling');
   };
 
   const setModalOpen = (modal: HTMLElement, open: boolean) => {
@@ -426,6 +458,28 @@ export function installBattleUi(
       dragToastEl.hidden = true;
       toastTimer = null;
     }, 2400);
+  };
+
+  const wiggleTutorialGuide = (reason?: string) => {
+    if (wiggleTimer !== null) clearTimeout(wiggleTimer);
+    tutorialBannerEl.classList.remove('is-wiggling');
+    void tutorialBannerEl.offsetWidth;
+    tutorialBannerEl.classList.add('is-wiggling');
+    wiggleTimer = setTimeout(() => {
+      tutorialBannerEl.classList.remove('is-wiggling');
+      wiggleTimer = null;
+    }, 450);
+    if (reason) showToast(reason, true);
+  };
+
+  const checkTutorialLock = (action: TutorialActionQuery): boolean => {
+    if (!state) return true;
+    const verdict = isTutorialActionAllowed(state, action);
+    if (!verdict.allowed) {
+      wiggleTutorialGuide(verdict.reason);
+      return false;
+    }
+    return true;
   };
 
   const hideHoverPreview = () => {
@@ -1714,9 +1768,18 @@ export function installBattleUi(
           tutStep.highlightAction === 'action' &&
           (!tutStep.highlightCardNumber || tutStep.highlightCardNumber === art.card.number),
         );
+      const artLocked = Boolean(
+        tutStep?.strictLock &&
+          (state.pending
+            ? !isTarget
+            : side === 'player'
+            ? !isTutorialActionAllowed(state, { kind: 'action', cardNumber: art.card.number }).allowed
+            : true),
+      );
       btn.classList.toggle('usable', usable);
       btn.classList.toggle('targetable', isTarget);
       btn.classList.toggle('tutorial-spotlight', spotlightArt);
+      btn.classList.toggle('tutorial-locked', artLocked);
       btn.classList.toggle('just-summoned', recentlySummonedUids.has(art.uid));
       btn.classList.toggle('selected', selectedItem?.kind === 'artifact' && selectedItem.uid === art.uid);
 
@@ -1818,6 +1881,38 @@ export function installBattleUi(
           (!tutStep.highlightCardNumber || tutStep.highlightCardNumber === cr.card.number) &&
           (tutStep.highlightAction !== 'fight' || canCreatureFight(state, 'player', cr)),
         );
+      let crLocked = false;
+      let spotlightTarget = false;
+      if (tutStep?.strictLock) {
+        if (state.pending && (state.pending.kind === 'creature-target' || state.pending.kind === 'fight-target')) {
+          if (isTarget) {
+            const targetOk = isTutorialActionAllowed(state, { kind: 'target-creature', cardNumber: cr.card.number }).allowed;
+            crLocked = !targetOk;
+            spotlightTarget = targetOk && (!tutStep.targetCardNumber || tutStep.targetCardNumber === cr.card.number);
+          } else {
+            crLocked = true;
+          }
+        } else if (attackDrag?.active) {
+          if (isTarget) {
+            crLocked = !isTutorialActionAllowed(state, { kind: 'target-creature', cardNumber: cr.card.number }).allowed;
+          }
+        } else if (side === 'player') {
+          const allowReap = isTutorialActionAllowed(state, { kind: 'reap', cardNumber: cr.card.number }).allowed;
+          const allowFight = isTutorialActionAllowed(state, { kind: 'fight', cardNumber: cr.card.number }).allowed;
+          const allowAct = isTutorialActionAllowed(state, { kind: 'action', cardNumber: cr.card.number }).allowed;
+          const isGuidedFriendlyTarget =
+            tutStep.cursorMode === 'drag-card-to-friendly' && tutStep.targetCardNumber === cr.card.number;
+          crLocked = !(allowReap || allowFight || allowAct || isGuidedFriendlyTarget);
+        } else {
+          const isFightGuided =
+            tutStep.highlightAction === 'fight' &&
+            (!tutStep.targetCardNumber || tutStep.targetCardNumber === cr.card.number);
+          const isEnemyCardTarget =
+            tutStep.cursorMode === 'drag-card-to-enemy' &&
+            (!tutStep.targetCardNumber || tutStep.targetCardNumber === cr.card.number);
+          crLocked = !(isFightGuided || isEnemyCardTarget);
+        }
+      }
 
       btn.classList.toggle('exhausted', cr.exhausted);
       btn.classList.toggle('usable', usable);
@@ -1828,7 +1923,8 @@ export function installBattleUi(
       btn.classList.toggle('fog-hidden', fogHidden);
       btn.classList.toggle('tractor-locked', tractorBeams.includes(crIdx));
       btn.classList.toggle('bowling-target', bowlingAiming);
-      btn.classList.toggle('tutorial-spotlight', spotlightCr);
+      btn.classList.toggle('tutorial-spotlight', spotlightCr || spotlightTarget);
+      btn.classList.toggle('tutorial-locked', crLocked);
       btn.classList.toggle('just-summoned', recentlySummonedUids.has(cr.uid));
       btn.classList.toggle('selected', selectedItem?.kind === 'creature' && selectedItem.uid === cr.uid);
 
@@ -1916,10 +2012,21 @@ export function installBattleUi(
             discardable &&
             (!tutStep.highlightCardNumber || tutStep.highlightCardNumber === inst.card.number))),
       );
+      let handLocked = false;
+      if (tutStep?.strictLock) {
+        if (state.pending?.kind === 'hand-archive') {
+          handLocked = !archivePick;
+        } else {
+          const allowPlay = isTutorialActionAllowed(state, { kind: 'play', cardNumber: inst.card.number }).allowed;
+          const allowDiscard = isTutorialActionAllowed(state, { kind: 'discard', cardNumber: inst.card.number }).allowed;
+          handLocked = !(allowPlay || allowDiscard);
+        }
+      }
 
       btn.classList.toggle('playable', playable);
       btn.classList.toggle('archive-pick', archivePick);
       btn.classList.toggle('tutorial-spotlight', spotlightHand);
+      btn.classList.toggle('tutorial-locked', handLocked);
       btn.classList.toggle('dragging-source', dragState?.active === true && dragState.uid === inst.uid);
       btn.classList.toggle('selected', selectedItem?.kind === 'hand' && selectedItem.uid === inst.uid);
 
@@ -2043,6 +2150,13 @@ export function installBattleUi(
 
     decisionRestorePill.hidden = true;
     const p = state.players.player;
+    const activeTutStep = getActiveTutorialStep(state);
+    const lockPeekDuringChooseHouse = Boolean(
+      state.phase === 'choose-house' &&
+      activeTutStep?.strictLock &&
+      (activeTutStep.highlightAction === 'choose-house' || Boolean(activeTutStep.requiredHouse)),
+    );
+    decisionPeekBtn?.classList.toggle('tutorial-locked', lockPeekDuringChooseHouse);
 
     if (needsSecondaryHouse) {
       const displayHouses = [...new Set<HouseId>([...p.houses, ...eligibleSecondary])];
@@ -2148,6 +2262,7 @@ export function installBattleUi(
         ? '受场上/卡牌效果限制，仅高亮势力为本回合合法选项'
         : '点击任意势力徽章，本回合可打出、弃置并使用该势力的全部卡牌';
       const tutStep = getActiveTutorialStep(state);
+      const reqHouse = tutStep?.requiredHouse ?? tutStep?.targetCardNumber;
       const orbs = doc.createElement('div');
       orbs.className = 'house-orbs-row';
       for (const h of displayHouses) {
@@ -2161,9 +2276,15 @@ export function installBattleUi(
           allowed &&
           tutStep &&
           tutStep.highlightAction === 'choose-house' &&
-          (!tutStep.targetCardNumber || tutStep.targetCardNumber === h),
+          (!reqHouse || reqHouse === h),
         );
-        orb.className = 'house-orb-btn house-pick-btn' + (spotlightHouse ? ' tutorial-spotlight' : '');
+        const lockedHouse = Boolean(
+          tutStep?.strictLock && !isTutorialActionAllowed(state, { kind: 'choose-house', house: h }).allowed,
+        );
+        orb.className =
+          'house-orb-btn house-pick-btn' +
+          (spotlightHouse ? ' tutorial-spotlight' : '') +
+          (lockedHouse ? ' tutorial-locked' : '');
         orb.disabled = !allowed;
         orb.setAttribute('data-battle-cmd', 'choose-house');
         orb.setAttribute('data-battle-val', h);
@@ -2238,13 +2359,15 @@ export function installBattleUi(
       anchor = playerHandEl.querySelector<HTMLElement>(`[data-hand-uid="${selectedItem.uid}"]`);
       placeAbove = true;
       if (inst) {
-        if (canPlayHandCard(state, 'player', inst)) {
+        const allowPlay = !tutStep?.strictLock || isTutorialActionAllowed(state, { kind: 'play', cardNumber: inst.card.number }).allowed;
+        const allowDiscard = !tutStep?.strictLock || isTutorialActionAllowed(state, { kind: 'discard', cardNumber: inst.card.number }).allowed;
+        if (allowPlay && canPlayHandCard(state, 'player', inst)) {
           const playBtn = makeActionBtn(`打出${inst.card.amber > 0 ? ` (+${inst.card.amber})` : ''}`, 'play-hand', inst.uid, 'dock-act-btn primary');
           if (tutStep?.highlightAction === 'play' && (!tutStep.highlightCardNumber || tutStep.highlightCardNumber === inst.card.number)) {
             playBtn.classList.add('tutorial-spotlight');
           }
           btns.push(playBtn);
-        } else if (inst.card.type === '生物' && isHouseActive(state, inst.card.houseId) && isBattlelineFull(state, 'player')) {
+        } else if (allowPlay && inst.card.type === '生物' && isHouseActive(state, inst.card.houseId) && isBattlelineFull(state, 'player')) {
           const fullBtn = doc.createElement('button');
           fullBtn.type = 'button';
           fullBtn.className = 'dock-act-btn';
@@ -2253,9 +2376,11 @@ export function installBattleUi(
           fullBtn.textContent = `战线已满（${lim}/${lim}）`;
           btns.push(fullBtn);
         }
-        if (canDiscardHandCard(state, 'player', inst)) {
+        if (allowDiscard && canDiscardHandCard(state, 'player', inst)) {
           const discBtn = makeActionBtn('弃置', 'discard-hand', inst.uid, 'dock-act-btn');
-          if (tutStep?.highlightAction === 'discard') discBtn.classList.add('tutorial-spotlight');
+          if (tutStep?.highlightAction === 'discard' && (!tutStep.highlightCardNumber || tutStep.highlightCardNumber === inst.card.number)) {
+            discBtn.classList.add('tutorial-spotlight');
+          }
           btns.push(discBtn);
         }
       }
@@ -2263,24 +2388,33 @@ export function installBattleUi(
       const cr = p.battleline.find((c) => c.uid === selectedItem?.uid);
       anchor = playerBattlelineEl.querySelector<HTMLElement>(`[data-creature-uid="${selectedItem.uid}"]`);
       if (cr && canUseCreature(state, 'player', cr)) {
+        const allowReap = !tutStep?.strictLock || isTutorialActionAllowed(state, { kind: 'reap', cardNumber: cr.card.number }).allowed;
+        const allowFight = !tutStep?.strictLock || isTutorialActionAllowed(state, { kind: 'fight', cardNumber: cr.card.number }).allowed;
+        const allowAct = !tutStep?.strictLock || isTutorialActionAllowed(state, { kind: 'action', cardNumber: cr.card.number }).allowed;
         if (cr.stunned) {
-          btns.push(makeActionBtn('解除击晕', 'reap', cr.uid, 'dock-act-btn primary'));
+          if (allowReap || allowFight || allowAct) {
+            btns.push(makeActionBtn('解除击晕', 'reap', cr.uid, 'dock-act-btn primary'));
+          }
         } else {
-          if (canCreatureReapOrAction(state, 'player', cr)) {
+          if (allowReap && canCreatureReapOrAction(state, 'player', cr)) {
             const reapBtn = makeActionBtn('收获', 'reap', cr.uid, 'dock-act-btn primary');
             if (tutStep?.highlightAction === 'reap' && (!tutStep.highlightCardNumber || tutStep.highlightCardNumber === cr.card.number)) {
               reapBtn.classList.add('tutorial-spotlight');
             }
             btns.push(reapBtn);
           }
-          if (canCreatureFight(state, 'player', cr)) {
+          if (allowFight && canCreatureFight(state, 'player', cr)) {
             const fightBtn = makeActionBtn('战斗', 'fight', cr.uid, 'dock-act-btn danger');
-            if (tutStep?.highlightAction === 'fight') fightBtn.classList.add('tutorial-spotlight');
+            if (tutStep?.highlightAction === 'fight' && (!tutStep.highlightCardNumber || tutStep.highlightCardNumber === cr.card.number)) {
+              fightBtn.classList.add('tutorial-spotlight');
+            }
             btns.push(fightBtn);
           }
-          if (canCreatureReapOrAction(state, 'player', cr) && creatureHasActionAbility(cr)) {
+          if (allowAct && canCreatureReapOrAction(state, 'player', cr) && creatureHasActionAbility(cr)) {
             const actBtn = makeActionBtn('行动', 'creature-action', cr.uid, 'dock-act-btn');
-            if (tutStep?.highlightAction === 'action') actBtn.classList.add('tutorial-spotlight');
+            if (tutStep?.highlightAction === 'action' && (!tutStep.highlightCardNumber || tutStep.highlightCardNumber === cr.card.number)) {
+              actBtn.classList.add('tutorial-spotlight');
+            }
             btns.push(actBtn);
           }
         }
@@ -2288,9 +2422,12 @@ export function installBattleUi(
     } else if (selectedItem.kind === 'artifact') {
       const art = p.artifacts.find((a) => a.uid === selectedItem?.uid);
       anchor = playerArtifactsEl.querySelector<HTMLElement>(`[data-art-uid="${selectedItem.uid}"]`);
-      if (art && canUseArtifact(state, 'player', art)) {
+      const allowArt = !tutStep?.strictLock || (art !== undefined && isTutorialActionAllowed(state, { kind: 'action', cardNumber: art.card.number }).allowed);
+      if (art && allowArt && canUseArtifact(state, 'player', art)) {
         const artActBtn = makeActionBtn('发动行动', 'artifact-action', art.uid, 'dock-act-btn primary');
-        if (tutStep?.highlightAction === 'action') artActBtn.classList.add('tutorial-spotlight');
+        if (tutStep?.highlightAction === 'action' && (!tutStep.highlightCardNumber || tutStep.highlightCardNumber === art.card.number)) {
+          artActBtn.classList.add('tutorial-spotlight');
+        }
         btns.push(artActBtn);
       }
     }
@@ -2475,28 +2612,455 @@ export function installBattleUi(
     logRailEl.replaceChildren(...entries);
   };
 
+  const hideTutorialCursor = () => {
+    lastTutorialCursorKey = '';
+    tutorialCursorLayerEl.hidden = true;
+    tutorialCursorLayerEl.replaceChildren();
+  };
+
+  const GOLDEN_GAUNTLET_DATA_URI =
+    'data:image/svg+xml;utf8,' +
+    encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="54" height="54">` +
+        `<defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">` +
+        `<stop offset="0%" stop-color="#fff6bd"/><stop offset="48%" stop-color="#f4b531"/><stop offset="100%" stop-color="#8c4c08"/>` +
+        `</linearGradient></defs>` +
+        `<path d="M30 48 L48 39 L55 50 L38 60 Z" fill="#7a1f16" stroke="#ffe284" stroke-width="2.4" stroke-linejoin="round"/>` +
+        `<path d="M8 8 L22 14 L26 24 L34 22 L38 28 L45 27 L50 35 L46 49 L32 56 L18 45 L15 31 L6 13 Z" fill="url(#g)" stroke="#3b1804" stroke-width="2.8" stroke-linejoin="round"/>` +
+        `<circle cx="32" cy="37" r="4.4" fill="#ffec8b" stroke="#6e2806" stroke-width="1.8"/>` +
+        `<path d="M12 13 L21 18 L24 27" fill="none" stroke="#fffce0" stroke-width="2.2" stroke-linecap="round"/>` +
+        `</svg>`,
+    );
+
+  const createGoldenGauntletNode = (extraClass = '', labelText = ''): HTMLElement => {
+    const wrap = doc.createElement('div');
+    wrap.className = extraClass ? `tut-cursor-gauntlet ${extraClass}` : 'tut-cursor-gauntlet';
+    const img = doc.createElement('img');
+    img.src = GOLDEN_GAUNTLET_DATA_URI;
+    img.alt = '';
+    img.draggable = false;
+    img.style.cssText = 'width:52px;height:52px;display:block;pointer-events:none;';
+    wrap.append(img);
+    if (labelText) {
+      const lbl = doc.createElement('span');
+      lbl.className = 'tut-cursor-label';
+      lbl.textContent = labelText;
+      wrap.append(lbl);
+    }
+    return wrap;
+  };
+
+  const renderTutorialTapCursor = (x: number, y: number, labelText = '点击') => {
+    const qx = Math.round(x / 4) * 4;
+    const qy = Math.round(y / 4) * 4;
+    const key = `tap:${qx}:${qy}:${labelText}`;
+    if (key === lastTutorialCursorKey && !tutorialCursorLayerEl.hidden) return;
+    lastTutorialCursorKey = key;
+
+    const rx = `${Math.round(x)}px`;
+    const ry = `${Math.round(y)}px`;
+    tutorialCursorLayerEl.style.setProperty('--fx-crownforge-cur-x0', rx);
+    tutorialCursorLayerEl.style.setProperty('--fx-crownforge-cur-y0', ry);
+    tutorialCursorLayerEl.style.setProperty('--fx-crownforge-cur-x1', rx);
+    tutorialCursorLayerEl.style.setProperty('--fx-crownforge-cur-y1', ry);
+
+    const ring1 = doc.createElement('span');
+    ring1.className = 'tut-cursor-ripple';
+    const ring2 = doc.createElement('span');
+    ring2.className = 'tut-cursor-ripple';
+    ring2.style.animationDelay = '0.45s';
+
+    const gauntlet = createGoldenGauntletNode('is-tap', labelText);
+    gauntlet.style.left = '-6px';
+    gauntlet.style.top = '-6px';
+
+    tutorialCursorLayerEl.replaceChildren(ring1, ring2, gauntlet);
+    tutorialCursorLayerEl.hidden = false;
+  };
+
+  const renderTutorialGlideCursor = (x1: number, y1: number, x2: number, y2: number, labelText = '拖拽') => {
+    const q = (v: number) => Math.round(v / 4) * 4;
+    const key = `glide:${q(x1)}:${q(y1)}:${q(x2)}:${q(y2)}:${labelText}`;
+    if (key === lastTutorialCursorKey && !tutorialCursorLayerEl.hidden) return;
+    lastTutorialCursorKey = key;
+
+    tutorialCursorLayerEl.style.setProperty('--fx-crownforge-cur-x0', `${Math.round(x1)}px`);
+    tutorialCursorLayerEl.style.setProperty('--fx-crownforge-cur-y0', `${Math.round(y1)}px`);
+    tutorialCursorLayerEl.style.setProperty('--fx-crownforge-cur-x1', `${Math.round(x2)}px`);
+    tutorialCursorLayerEl.style.setProperty('--fx-crownforge-cur-y1', `${Math.round(y2)}px`);
+
+    const NS = 'http://www.w3.org/2000/svg';
+    const mx = (x1 + x2) / 2;
+    const my = (y1 + y2) / 2;
+    const dist = Math.hypot(x2 - x1, y2 - y1);
+    const lift = Math.min(92, Math.max(34, dist * 0.24));
+    const cx = mx + (x2 >= x1 ? -lift * 0.22 : lift * 0.22);
+    const cy = Math.max(24, my - lift * 0.52);
+    const dAttr = `M ${Math.round(x1)} ${Math.round(y1)} Q ${Math.round(cx)} ${Math.round(cy)} ${Math.round(x2)} ${Math.round(y2)}`;
+
+    const svg = doc.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'tut-cursor-svg');
+
+    const defs = doc.createElementNS(NS, 'defs');
+    const marker = doc.createElementNS(NS, 'marker');
+    marker.setAttribute('id', 'kf-tut-arrowhead');
+    marker.setAttribute('markerWidth', '12');
+    marker.setAttribute('markerHeight', '12');
+    marker.setAttribute('refX', '9');
+    marker.setAttribute('refY', '6');
+    marker.setAttribute('orient', 'auto');
+    const arrowTip = doc.createElementNS(NS, 'path');
+    arrowTip.setAttribute('d', 'M 1 1 L 11 6 L 1 11 L 3.8 6 Z');
+    arrowTip.style.cssText = 'fill:#fff0a8;stroke:#8b4a06;stroke-width:1.2;stroke-dasharray:none;animation:none;';
+    marker.append(arrowTip);
+    defs.append(marker);
+    svg.append(defs);
+
+    const glowPath = doc.createElementNS(NS, 'path');
+    glowPath.setAttribute('d', dAttr);
+    glowPath.style.cssText =
+      'fill:none;stroke:rgba(255,208,72,0.34);stroke-width:12;stroke-linecap:round;stroke-dasharray:none;animation:none;filter:none;';
+
+    const dashPath = doc.createElementNS(NS, 'path');
+    dashPath.setAttribute('class', 'tut-cursor-path');
+    dashPath.setAttribute('d', dAttr);
+    dashPath.setAttribute('marker-end', 'url(#kf-tut-arrowhead)');
+
+    const startDot = doc.createElementNS(NS, 'circle');
+    startDot.setAttribute('cx', String(Math.round(x1)));
+    startDot.setAttribute('cy', String(Math.round(y1)));
+    startDot.setAttribute('r', '7');
+    startDot.setAttribute('fill', '#ffe888');
+    startDot.setAttribute('stroke', '#6e3204');
+    startDot.setAttribute('stroke-width', '2');
+
+    svg.append(glowPath, dashPath, startDot);
+
+    const targetRing = doc.createElement('span');
+    targetRing.className = 'tut-cursor-ripple';
+
+    const gauntlet = createGoldenGauntletNode('', labelText);
+    gauntlet.style.left = `${Math.round(x1 - 6)}px`;
+    gauntlet.style.top = `${Math.round(y1 - 6)}px`;
+
+    // Sample quadratic Bezier waypoints so the golden gauntlet glides smoothly along the glowing curve
+    if (typeof gauntlet.animate === 'function') {
+      const frames: Keyframe[] = [];
+      const steps = 8;
+      for (let i = 0; i <= steps; i += 1) {
+        const t = i / steps;
+        const omt = 1 - t;
+        const px = omt * omt * x1 + 2 * omt * t * cx + t * t * x2;
+        const py = omt * omt * y1 + 2 * omt * t * cy + t * t * y2;
+        const dx = Math.round(px - x1);
+        const dy = Math.round(py - y1);
+        const scale = i === 0 ? 0.9 : i === steps ? 1.06 : 1.02;
+        const opacity = i === 0 ? 0.25 : i === steps ? 0.15 : 1;
+        frames.push({
+          transform: `translate(${dx}px, ${dy}px) scale(${scale})`,
+          opacity,
+          offset: 0.08 + t * 0.78,
+        });
+      }
+      frames.unshift({ transform: 'translate(0px, 6px) scale(1.06)', opacity: 0.95, offset: 0 });
+      frames.push({ transform: `translate(${Math.round(x2 - x1)}px, ${Math.round(y2 - y1)}px) scale(0.92)`, opacity: 0, offset: 1 });
+      gauntlet.animate(frames, { duration: 1750, iterations: Infinity, easing: 'ease-in-out' });
+    } else {
+      gauntlet.classList.add('is-drag');
+      gauntlet.style.left = '-6px';
+      gauntlet.style.top = '-6px';
+    }
+
+    tutorialCursorLayerEl.replaceChildren(svg, targetRing, gauntlet);
+    tutorialCursorLayerEl.hidden = false;
+  };
+
+  const updateTutorialCursor = () => {
+    if (!state || dragState?.active || attackDrag?.active) {
+      hideTutorialCursor();
+      return;
+    }
+    const step = getActiveTutorialStep(state);
+    if (
+      !step ||
+      state.activeSide !== 'player' ||
+      state.phase === 'game-over' ||
+      !discardModal.hidden ||
+      !rulesModal.hidden ||
+      !gameoverModal.hidden
+    ) {
+      hideTutorialCursor();
+      return;
+    }
+
+    const hostRect = battleViewport.getBoundingClientRect();
+    if (hostRect.width === 0 || hostRect.height === 0) {
+      hideTutorialCursor();
+      return;
+    }
+
+    const centerOf = (el: Element | null): { x: number; y: number } | null => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) return null;
+      return {
+        x: r.left + r.width / 2 - hostRect.left,
+        y: r.top + r.height / 2 - hostRect.top,
+      };
+    };
+
+    // Priority 1 — Pending target / flank / choice prompt
+    if (state.pending) {
+      let pendingEl: HTMLElement | null = null;
+      if (state.pending.kind === 'creature-target' || state.pending.kind === 'fight-target') {
+        if (step.targetCardNumber) {
+          const valid = state.pending.validCreatureUids ?? [];
+          const matchCr =
+            state.players.player.battleline.find((c) => c.card.number === step.targetCardNumber && valid.includes(c.uid)) ??
+            state.players.ai.battleline.find((c) => c.card.number === step.targetCardNumber && valid.includes(c.uid));
+          if (matchCr) {
+            pendingEl = battleViewport.querySelector<HTMLElement>(`.b-creature.targetable[data-creature-uid="${matchCr.uid}"]`);
+          }
+        }
+        pendingEl ??=
+          battleViewport.querySelector<HTMLElement>('.b-creature.targetable:not(.tutorial-locked)') ??
+          battleViewport.querySelector<HTMLElement>('.b-creature.targetable');
+      } else if (state.pending.kind === 'artifact-target') {
+        pendingEl = battleViewport.querySelector<HTMLElement>('.b-artifact.targetable');
+      } else if (state.pending.kind === 'hand-archive') {
+        pendingEl = battleViewport.querySelector<HTMLElement>('.b-hand-card.archive-pick');
+      } else {
+        pendingEl =
+          battleViewport.querySelector<HTMLElement>('.flank-drop-btn') ??
+          battleViewport.querySelector<HTMLElement>('[data-battle-cmd="pending"]');
+      }
+      const p = centerOf(pendingEl);
+      if (p) {
+        renderTutorialTapCursor(p.x, p.y);
+        return;
+      }
+    }
+
+    // Priority 2 — Open card-action-dock showing the guided button
+    if (!cardActionDockEl.hidden) {
+      const dockSelectors: Record<NonNullable<typeof step.highlightAction>, string> = {
+        play: '[data-battle-cmd="play-hand"], [data-battle-cmd="play"]',
+        discard: '[data-battle-cmd="discard-hand"], [data-battle-cmd="discard"]',
+        reap: '[data-battle-cmd="reap"]',
+        fight: '[data-battle-cmd="fight"]',
+        action: '[data-battle-cmd="creature-action"], [data-battle-cmd="artifact-action"], [data-battle-cmd="action"]',
+        'end-turn': '.tutorial-spotlight',
+        'choose-house': '.tutorial-spotlight',
+      };
+      const dockSel = step.highlightAction ? dockSelectors[step.highlightAction] : '.tutorial-spotlight';
+      const dockBtn =
+        cardActionDockEl.querySelector<HTMLElement>(dockSel) ??
+        cardActionDockEl.querySelector<HTMLElement>('.tutorial-spotlight');
+      const p = centerOf(dockBtn);
+      if (p) {
+        renderTutorialTapCursor(p.x, p.y);
+        return;
+      }
+    }
+
+    // Priority 3 — Follow step.cursorMode
+    const findSpotlightHand = (): HTMLElement | null => {
+      const spotted = playerHandEl.querySelector<HTMLElement>('.b-hand-card.tutorial-spotlight');
+      if (spotted) return spotted;
+      if (step.highlightCardNumber) {
+        const inst = state!.players.player.hand.find((c) => c.card.number === step.highlightCardNumber);
+        if (inst) return playerHandEl.querySelector<HTMLElement>(`[data-hand-uid="${inst.uid}"]`);
+      }
+      return null;
+    };
+
+    const findSpotlightCreature = (): HTMLElement | null => {
+      const spotted = playerBattlelineEl.querySelector<HTMLElement>('.b-creature.tutorial-spotlight');
+      if (spotted) return spotted;
+      if (step.highlightCardNumber) {
+        const cr = state!.players.player.battleline.find((c) => c.card.number === step.highlightCardNumber);
+        if (cr) return playerBattlelineEl.querySelector<HTMLElement>(`[data-creature-uid="${cr.uid}"]`);
+      }
+      return null;
+    };
+
+    const findCreatureOnSide = (side: PlayerSide): HTMLElement | null => {
+      const container = side === 'player' ? playerBattlelineEl : aiBattlelineEl;
+      if (step.targetCardNumber) {
+        const cr = state!.players[side].battleline.find((c) => c.card.number === step.targetCardNumber);
+        if (cr) {
+          const matched = container.querySelector<HTMLElement>(`[data-creature-uid="${cr.uid}"]`);
+          if (matched) return matched;
+        }
+      }
+      return container.querySelector<HTMLElement>('.b-creature');
+    };
+
+    const mode = step.cursorMode;
+    if (mode === 'drag-card-to-board') {
+      const from = centerOf(findSpotlightHand());
+      const to = centerOf(playerBattlelineEl) ?? centerOf(battlefieldEl);
+      if (from && to) {
+        renderTutorialGlideCursor(from.x, from.y, to.x, to.y);
+        return;
+      }
+    } else if (mode === 'drag-card-to-friendly') {
+      const from = centerOf(findSpotlightHand());
+      const to = centerOf(findCreatureOnSide('player')) ?? centerOf(playerBattlelineEl) ?? centerOf(battlefieldEl);
+      if (from && to) {
+        renderTutorialGlideCursor(from.x, from.y, to.x, to.y);
+        return;
+      }
+    } else if (mode === 'drag-card-to-enemy') {
+      const from = centerOf(findSpotlightHand());
+      const to = centerOf(findCreatureOnSide('ai')) ?? centerOf(aiBattlelineEl) ?? centerOf(battlefieldEl);
+      if (from && to) {
+        renderTutorialGlideCursor(from.x, from.y, to.x, to.y);
+        return;
+      }
+    } else if (mode === 'drag-creature-fight') {
+      const from = centerOf(findSpotlightCreature());
+      const to = centerOf(findCreatureOnSide('ai'));
+      if (from && to) {
+        renderTutorialGlideCursor(from.x, from.y, to.x, to.y);
+        return;
+      }
+    } else if (mode === 'click-creature-reap') {
+      const p = centerOf(findSpotlightCreature());
+      if (p) {
+        renderTutorialTapCursor(p.x, p.y);
+        return;
+      }
+    } else if (mode === 'click-artifact-action') {
+      let artEl = playerArtifactsEl.querySelector<HTMLElement>('.b-artifact.tutorial-spotlight');
+      if (!artEl && step.highlightCardNumber) {
+        const art = state.players.player.artifacts.find((a) => a.card.number === step.highlightCardNumber);
+        if (art) artEl = playerArtifactsEl.querySelector<HTMLElement>(`[data-art-uid="${art.uid}"]`);
+      }
+      const p = centerOf(artEl);
+      if (p) {
+        renderTutorialTapCursor(p.x, p.y);
+        return;
+      }
+    } else if (mode === 'click-card-discard') {
+      const p = centerOf(findSpotlightHand());
+      if (p) {
+        renderTutorialTapCursor(p.x, p.y);
+        return;
+      }
+    } else if (mode === 'click-house-orb') {
+      const orbEl = !centerDecisionEl.hidden
+        ? centerDecisionEl.querySelector<HTMLElement>('.house-orb-btn.tutorial-spotlight') ??
+          centerDecisionEl.querySelector<HTMLElement>('.house-orb-btn:not(.tutorial-locked):not(:disabled)')
+        : !decisionRestorePill.hidden
+        ? decisionRestorePill
+        : null;
+      const p = centerOf(orbEl);
+      if (p) {
+        renderTutorialTapCursor(p.x, p.y);
+        return;
+      }
+    } else if (mode === 'click-end-turn') {
+      const p = !endTurnBtn.disabled ? centerOf(endTurnBtn) : null;
+      if (p) {
+        renderTutorialTapCursor(p.x, p.y);
+        return;
+      }
+    }
+
+    hideTutorialCursor();
+  };
+
+  const syncTutorialCursorPolling = (active: boolean) => {
+    if (active) {
+      if (tutorialCursorTimer === null) {
+        tutorialCursorTimer = setInterval(() => updateTutorialCursor(), 180);
+      }
+      if (win && typeof win.requestAnimationFrame === 'function') {
+        win.requestAnimationFrame(() => updateTutorialCursor());
+      } else {
+        updateTutorialCursor();
+      }
+    } else {
+      if (tutorialCursorTimer !== null) {
+        clearInterval(tutorialCursorTimer);
+        tutorialCursorTimer = null;
+      }
+      hideTutorialCursor();
+    }
+  };
+
+  const renderBossTraits = () => {
+    const traits = state?.matchConfig?.bossTraits;
+    if (!traits) {
+      bossTraitsRowEl.hidden = true;
+      bossTraitsRowEl.replaceChildren();
+      return;
+    }
+    const labels: string[] = [];
+    if (traits.stunImmune) labels.push('🛡️ 首领霸体：免疫击晕');
+    if (typeof traits.wipeDamageCap === 'number') labels.push(`🔰 首领结界：群灭限伤 ${traits.wipeDamageCap}`);
+    if (typeof traits.maxStealPerTurn === 'number') labels.push(`🔒 防盗锁：每回合限窃 ${traits.maxStealPerTurn}`);
+    if (typeof traits.passiveAmberPerTurn === 'number' && traits.passiveAmberPerTurn > 0) {
+      labels.push(`👑 王座共鸣：每回合 +${traits.passiveAmberPerTurn} 珀`);
+    }
+    if (labels.length === 0) {
+      bossTraitsRowEl.hidden = true;
+      bossTraitsRowEl.replaceChildren();
+      return;
+    }
+    const pills = labels.map((txt) => {
+      const pill = doc.createElement('span');
+      pill.className = 'boss-trait-pill';
+      pill.textContent = txt;
+      return pill;
+    });
+    bossTraitsRowEl.replaceChildren(...pills);
+    bossTraitsRowEl.hidden = false;
+  };
+
   const renderTutorialCoach = () => {
     if (!state) {
       tutorialBannerEl.hidden = true;
-      endTurnBtn.classList.remove('tutorial-spotlight');
+      endTurnBtn.classList.remove('tutorial-spotlight', 'tutorial-locked');
+      syncTutorialCursorPolling(false);
       return;
     }
     const step = getActiveTutorialStep(state);
     if (!step) {
       tutorialBannerEl.hidden = true;
-      endTurnBtn.classList.remove('tutorial-spotlight');
+      endTurnBtn.classList.remove('tutorial-spotlight', 'tutorial-locked');
+      syncTutorialCursorPolling(false);
       return;
     }
     const tutId = state.matchConfig?.tutorialId ?? '';
     const steps = getTutorialSteps(tutId);
     const stepIdx = Number(state.customState?.tutorialStepIndex ?? 0);
+    const speakerName = step.speakerName ?? '锻炉向导';
+    tutorialBustImgEl.src = resolveAsset(resolveCharacterBustPath(step.speakerBust, undefined, 'logos', step.speakerName));
+    tutorialBustImgEl.alt = speakerName;
+    tutorialSpeakerNameEl.textContent = speakerName;
+
+    const emotionGlyph = step.emotion ? COMIC_EMOTION_BADGE[step.emotion] : '';
+    if (emotionGlyph) {
+      tutorialEmotionEl.textContent = emotionGlyph;
+      tutorialEmotionEl.setAttribute('data-emotion', step.emotion ?? 'normal');
+      tutorialEmotionEl.hidden = false;
+    } else {
+      tutorialEmotionEl.hidden = true;
+    }
+
     tutorialStepPillEl.textContent = `引导 ${Math.min(stepIdx + 1, steps.length)} / ${Math.max(1, steps.length)}`;
     tutorialTitleEl.textContent = step.bannerTitle;
     tutorialTextEl.textContent = step.bannerText;
     tutorialBannerEl.hidden = false;
 
     const spotlightEnd = step.highlightAction === 'end-turn' && !endTurnBtn.disabled;
+    const lockEndTurn = Boolean(step.strictLock && !isTutorialActionAllowed(state, { kind: 'end-turn' }).allowed);
     endTurnBtn.classList.toggle('tutorial-spotlight', spotlightEnd);
+    endTurnBtn.classList.toggle('tutorial-locked', lockEndTurn);
+
+    syncTutorialCursorPolling(state.activeSide === 'player' && state.phase !== 'game-over');
   };
 
   const renderBossCutsceneIfNew = () => {
@@ -2507,7 +3071,14 @@ export function installBattleUi(
     if (key === activeCampaign.lastShownBossKey) return;
     activeCampaign.lastShownBossKey = key;
 
-    bossPhasePortraitEl.src = cardArtSrc(payload.speakerCard ?? activeCampaign.stage.enemyPortraitCard);
+    bossPhasePortraitEl.src = resolveAsset(
+      resolveCharacterBustPath(
+        payload.bustId ?? activeCampaign.stage.enemyBustId,
+        payload.speakerCard ?? activeCampaign.stage.enemyPortraitCard,
+        undefined,
+        payload.speaker,
+      ),
+    );
     bossPhasePortraitEl.alt = payload.speaker;
     bossPhaseTagEl.textContent = `首领阶段 ${payload.phase}`;
     bossPhaseTitleEl.textContent = payload.title;
@@ -2806,6 +3377,7 @@ export function installBattleUi(
       : `敌方 · ${ai.deckName}`;
     renderHouseBadges(aiHousesEl, ai.houses, state.activeHouse, state.activeSide === 'ai', state.secondaryActiveHouse ?? null);
     aiPilesEl.textContent = `手牌 ${ai.hand.length}`;
+    renderBossTraits();
     aiDeckCountEl.textContent = String(ai.deck.length);
     aiDiscardCountEl.textContent = String(ai.discard.length);
 
@@ -2946,8 +3518,8 @@ export function installBattleUi(
     else if (cmd === 'artifact-action') { okResult = useArtifactAction(state, 'player', val); selectedItem = null; }
     else if (cmd === 'end-turn') { endTurn(state); selectedItem = null; }
 
-    // Safety bridge: advance tutorial coach if hooks did not already advance this step
-    if (okResult && state.matchConfig?.tutorialId && state.customState?.tutorialStepIndex === prevTutIdx) {
+    // Safety bridge: advance tutorial coach if hooks did not already advance this step (only when no pending choice remains)
+    if (okResult && state.pending === null && state.matchConfig?.tutorialId && state.customState?.tutorialStepIndex === prevTutIdx) {
       if (cmd === 'play-hand') advanceTutorialOnAction(state, 'play-card', actionCardNum);
       else if (cmd === 'discard-hand') advanceTutorialOnAction(state, 'discard', actionCardNum);
       else if (cmd === 'reap') advanceTutorialOnAction(state, 'reap', actionCardNum);
@@ -3190,6 +3762,18 @@ export function installBattleUi(
       const uid = handBtn.getAttribute('data-hand-uid')!;
       const inst = state.players.player.hand.find((c) => c.uid === uid);
       if (!inst) return;
+      const tutStep = getActiveTutorialStep(state);
+      if (tutStep?.strictLock) {
+        const playCheck = isTutorialActionAllowed(state, { kind: 'play', cardNumber: inst.card.number });
+        const discCheck = isTutorialActionAllowed(state, { kind: 'discard', cardNumber: inst.card.number });
+        if (!playCheck.allowed) {
+          // If card is only allowed to be discarded (e.g. tut-1-3-2), skip drag silently so click opens dock
+          if (!discCheck.allowed && state.pending?.kind !== 'hand-archive') {
+            wiggleTutorialGuide(playCheck.reason);
+          }
+          return;
+        }
+      }
       if (!canPlayHandCard(state, 'player', inst)) {
         if (
           state.phase === 'main' &&
@@ -3221,7 +3805,21 @@ export function installBattleUi(
     if (crBtn && crBtn.getAttribute('data-side') === 'player') {
       const uid = crBtn.getAttribute('data-creature-uid')!;
       const cr = state.players.player.battleline.find((c) => c.uid === uid);
-      if (!cr || !canCreatureFight(state, 'player', cr)) return;
+      if (!cr) return;
+      const tutStep = getActiveTutorialStep(state);
+      if (tutStep?.strictLock) {
+        const fightCheck = isTutorialActionAllowed(state, { kind: 'fight', cardNumber: cr.card.number });
+        if (!fightCheck.allowed) {
+          // If reap/action is allowed on this creature, skip attack drag silently so click opens dock
+          const reapOk = isTutorialActionAllowed(state, { kind: 'reap', cardNumber: cr.card.number }).allowed;
+          const actOk = isTutorialActionAllowed(state, { kind: 'action', cardNumber: cr.card.number }).allowed;
+          if (!reapOk && !actOk && !state.pending) {
+            wiggleTutorialGuide(fightCheck.reason);
+          }
+          return;
+        }
+      }
+      if (!canCreatureFight(state, 'player', cr)) return;
       const eligibleTargets = getEligibleFightTargets(state, 'player', cr);
       if (eligibleTargets.length === 0) return;
       event.preventDefault();
@@ -3286,6 +3884,7 @@ export function installBattleUi(
       if (!dragState.active && Math.hypot(dx, dy) > 8) {
         dragState.active = true;
         hideHoverPreview();
+        hideTutorialCursor();
         dragGhostImg.src = cardArtSrc(dragState.card.number);
         dragGhostLabel.textContent = dragState.card.name;
         dragGhostEl.hidden = false;
@@ -3322,6 +3921,7 @@ export function installBattleUi(
       if (!attackDrag.active && Math.hypot(dx, dy) > 10) {
         attackDrag.active = true;
         hideHoverPreview();
+        hideTutorialCursor();
         renderBattleline(aiBattlelineEl, 'ai', state.players.ai.battleline);
       }
       if (attackDrag.active) {
@@ -3348,6 +3948,10 @@ export function installBattleUi(
       }
 
       if (finished.dropZone === 'left' || finished.dropZone === 'right' || finished.dropZone === 'play') {
+        if (!checkTutorialLock({ kind: 'play', cardNumber: finished.card.number })) {
+          renderAll();
+          return;
+        }
         const flank = finished.dropZone === 'left' ? 'left' : 'right';
         dispatchAction('play-hand', finished.uid, finished.card.type === '生物' ? flank : undefined);
         return;
@@ -3369,6 +3973,15 @@ export function installBattleUi(
       setTimeout(() => { suppressNextClick = false; }, 80);
 
       if (finished.hoveredTargetUid) {
+        const atkCr = state.players.player.battleline.find((c) => c.uid === finished.attackerUid);
+        const defCr = state.players.ai.battleline.find((c) => c.uid === finished.hoveredTargetUid);
+        if (
+          !checkTutorialLock({ kind: 'fight', cardNumber: atkCr?.card.number }) ||
+          !checkTutorialLock({ kind: 'target-creature', cardNumber: defCr?.card.number })
+        ) {
+          renderAll();
+          return;
+        }
         dispatchAction('fight', finished.attackerUid, finished.hoveredTargetUid);
       } else {
         renderAll();
@@ -3380,6 +3993,7 @@ export function installBattleUi(
     win.addEventListener('pointermove', onDragMove, { signal: ui.signal });
     win.addEventListener('pointerup', finishDrag, { signal: ui.signal });
     win.addEventListener('pointercancel', finishDrag, { signal: ui.signal });
+    win.addEventListener('resize', () => updateTutorialCursor(), { signal: ui.signal });
   } else {
     battleScreen.addEventListener('pointermove', onDragMove, { signal: ui.signal });
     battleScreen.addEventListener('pointerup', finishDrag, { signal: ui.signal });
@@ -3650,13 +4264,24 @@ export function installBattleUi(
       return;
     }
     if (uiAction === 'decision-hide') {
+      const tutStep = getActiveTutorialStep(state);
+      if (
+        state.phase === 'choose-house' &&
+        tutStep?.strictLock &&
+        (tutStep.highlightAction === 'choose-house' || Boolean(tutStep.requiredHouse))
+      ) {
+        wiggleTutorialGuide(`请先按教学指引选择势力（${tutStep.bannerTitle}）！`);
+        return;
+      }
       decisionHidden = true;
       renderCenterDecision();
+      updateTutorialCursor();
       return;
     }
     if (uiAction === 'decision-show') {
       decisionHidden = false;
       renderCenterDecision();
+      updateTutorialCursor();
       return;
     }
     if (uiAction === 'open-rulebook') {
@@ -3737,6 +4362,7 @@ export function installBattleUi(
     }
     if (uiAction === 'battle-end-turn') {
       if (state.activeSide === 'player' && state.phase === 'main' && !state.pending) {
+        if (!checkTutorialLock({ kind: 'end-turn' })) return;
         selectedItem = null;
         hideHoverPreview();
         dispatchAction('end-turn');
@@ -3748,6 +4374,27 @@ export function installBattleUi(
     if (cmdBtn) {
       const cmd = cmdBtn.getAttribute('data-battle-cmd') ?? '';
       const val = cmdBtn.getAttribute('data-battle-val') ?? '';
+      if (cmd === 'choose-house') {
+        if (!checkTutorialLock({ kind: 'choose-house', house: val as HouseId })) return;
+      } else if (cmd === 'play-hand') {
+        const cardNum = state.players.player.hand.find((c) => c.uid === val)?.card.number;
+        if (!checkTutorialLock({ kind: 'play', cardNumber: cardNum })) return;
+      } else if (cmd === 'discard-hand') {
+        const cardNum = state.players.player.hand.find((c) => c.uid === val)?.card.number;
+        if (!checkTutorialLock({ kind: 'discard', cardNumber: cardNum })) return;
+      } else if (cmd === 'reap') {
+        const cardNum = state.players.player.battleline.find((c) => c.uid === val)?.card.number;
+        if (!checkTutorialLock({ kind: 'reap', cardNumber: cardNum })) return;
+      } else if (cmd === 'fight') {
+        const cardNum = state.players.player.battleline.find((c) => c.uid === val)?.card.number;
+        if (!checkTutorialLock({ kind: 'fight', cardNumber: cardNum })) return;
+      } else if (cmd === 'creature-action') {
+        const cardNum = state.players.player.battleline.find((c) => c.uid === val)?.card.number;
+        if (!checkTutorialLock({ kind: 'action', cardNumber: cardNum })) return;
+      } else if (cmd === 'artifact-action') {
+        const cardNum = state.players.player.artifacts.find((a) => a.uid === val)?.card.number;
+        if (!checkTutorialLock({ kind: 'action', cardNumber: cardNum })) return;
+      }
       hideHoverPreview();
       dispatchAction(cmd, val);
       return;
@@ -3760,6 +4407,16 @@ export function installBattleUi(
         hideHoverPreview();
         dispatchAction('pending', uid);
         return;
+      }
+      const inst = state.players.player.hand.find((c) => c.uid === uid);
+      const tutStep = getActiveTutorialStep(state);
+      if (tutStep?.strictLock && inst) {
+        const playCheck = isTutorialActionAllowed(state, { kind: 'play', cardNumber: inst.card.number });
+        const discCheck = isTutorialActionAllowed(state, { kind: 'discard', cardNumber: inst.card.number });
+        if (!playCheck.allowed && !discCheck.allowed) {
+          wiggleTutorialGuide(playCheck.reason ?? discCheck.reason);
+          return;
+        }
       }
       selectedItem = selectedItem?.kind === 'hand' && selectedItem.uid === uid ? null : { kind: 'hand', uid };
       renderAll();
@@ -3785,14 +4442,29 @@ export function installBattleUi(
       }
       if (state.pending && (state.pending.kind === 'fight-target' || state.pending.kind === 'creature-target')) {
         if (state.pending.validCreatureUids?.includes(uid)) {
+          const targetCr = state.players[side].battleline.find((c) => c.uid === uid);
+          if (!checkTutorialLock({ kind: 'target-creature', cardNumber: targetCr?.card.number })) return;
           hideHoverPreview();
           dispatchAction('pending', uid);
           return;
         }
       }
       if (side === 'player') {
+        const cr = state.players.player.battleline.find((c) => c.uid === uid);
+        const tutStep = getActiveTutorialStep(state);
+        if (tutStep?.strictLock && cr) {
+          const reapCheck = isTutorialActionAllowed(state, { kind: 'reap', cardNumber: cr.card.number });
+          const fightCheck = isTutorialActionAllowed(state, { kind: 'fight', cardNumber: cr.card.number });
+          const actCheck = isTutorialActionAllowed(state, { kind: 'action', cardNumber: cr.card.number });
+          if (!reapCheck.allowed && !fightCheck.allowed && !actCheck.allowed) {
+            wiggleTutorialGuide(reapCheck.reason ?? fightCheck.reason ?? actCheck.reason);
+            return;
+          }
+        }
         selectedItem = selectedItem?.kind === 'creature' && selectedItem.uid === uid ? null : { kind: 'creature', uid };
         renderAll();
+      } else if (getActiveTutorialStep(state)?.strictLock) {
+        wiggleTutorialGuide(`请先按教学指引操作（${getActiveTutorialStep(state)!.bannerTitle}）！`);
       }
       return;
     }
@@ -3807,6 +4479,8 @@ export function installBattleUi(
         return;
       }
       if (side === 'player') {
+        const art = state.players.player.artifacts.find((a) => a.uid === uid);
+        if (!checkTutorialLock({ kind: 'action', cardNumber: art?.card.number })) return;
         selectedItem = selectedItem?.kind === 'artifact' && selectedItem.uid === uid ? null : { kind: 'artifact', uid };
         renderAll();
       }

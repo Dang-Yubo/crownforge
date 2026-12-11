@@ -1,5 +1,10 @@
 import type { HouseId } from '../../shared/keyforge-cards.ts';
-import type { BossPhaseSpec, EnvironmentId, MinigameId } from '../../shared/campaign-contracts.ts';
+import type {
+  BossPhaseSpec,
+  CharacterBustId,
+  EnvironmentId,
+  MinigameId,
+} from '../../shared/campaign-contracts.ts';
 import {
   addLog,
   chainDrawPenalty,
@@ -23,7 +28,11 @@ import type {
 } from '../battle-types.ts';
 import { getCardByNumber } from '../decks.ts';
 import type { CardEngineApi } from '../cards/card-api.ts';
-import { advanceTutorialOnAction } from './tutorial-coach.ts';
+import {
+  advanceTutorialOnAction,
+  applyTutorialStepGrants,
+  isTutorialActionAllowed,
+} from './tutorial-coach.ts';
 
 /* ============================================================================
  * Serializable State Contracts (stored under `state.customState`)
@@ -71,6 +80,7 @@ export interface BossCutscenePayload {
   readonly quote: string;
   readonly speaker: string;
   readonly speakerCard?: string;
+  readonly bustId?: CharacterBustId;
   readonly effectKey: string;
   readonly turn: number;
 }
@@ -568,9 +578,10 @@ function buildRelicsHook(state: BattleState): ScenarioHook | null {
             st.players.ai.artifacts.filter((a) => a.card.number === '135').length;
           const succubusPenalty = opp.battleline.filter((c) => c.card.number === '099').length;
           const configuredBaseHand = st.matchConfig?.baseHandLimit?.player ?? 6;
+          const boonExtraHand = st.matchConfig?.playerBoons?.extraHandSize ?? 0;
           const targetLimit = Math.max(
             0,
-            configuredBaseHand + motherBonus + pitBonus - succubusPenalty + 1 - chainDrawPenalty(p.chains),
+            configuredBaseHand + boonExtraHand + motherBonus + pitBonus - succubusPenalty + 1 - chainDrawPenalty(p.chains),
           );
           if (p.hand.length < targetLimit) {
             const drawn = api.drawCards(st, 'player', 1);
@@ -805,6 +816,7 @@ function recordBossCutscene(state: BattleState, bossId: string, spec: BossPhaseS
     quote: spec.quote,
     speaker: spec.speaker,
     speakerCard: spec.speakerCard,
+    bustId: spec.bustId,
     effectKey: spec.effectKey,
     turn: state.turn,
   };
@@ -2053,17 +2065,39 @@ function buildMinigameHook(state: BattleState): ScenarioHook | null {
  * Tutorial Auto-Advancement Bridge (syncs real engine events into tutorial-coach)
  * ============================================================================ */
 
+function lookupPlayerCardNumber(state: BattleState, uid: string): string | undefined {
+  const p = state.players.player;
+  const cr = p.battleline.find((c) => c.uid === uid);
+  if (cr) return cr.card.number;
+  const disc = p.discard.find((c) => c.uid === uid);
+  if (disc) return disc.card.number;
+  const hand = p.hand.find((c) => c.uid === uid);
+  if (hand) return hand.card.number;
+  const art = p.artifacts.find((a) => a.uid === uid);
+  if (art) return art.card.number;
+  return undefined;
+}
+
 function syncTutorialFx(state: BattleState): void {
   if (!state.matchConfig?.tutorialId) return;
+  const bag = ensureCustomState(state);
+
+  if (typeof bag.pendingTutorialPlayCard === 'string' && state.pending === null) {
+    const deferredCardNumber = bag.pendingTutorialPlayCard;
+    delete bag.pendingTutorialPlayCard;
+    advanceTutorialOnAction(state, 'play-card', deferredCardNumber);
+  }
+
   for (const evt of state.fxQueue) {
     if (tutorialFxSeen.has(evt)) continue;
     tutorialFxSeen.add(evt);
 
     if (evt.kind === 'reap-burst' && evt.side === 'player') {
-      const cr = state.players.player.battleline.find((c) => c.uid === evt.sourceUid);
-      advanceTutorialOnAction(state, 'reap', cr?.card.number);
+      const cardNumber = lookupPlayerCardNumber(state, evt.sourceUid);
+      advanceTutorialOnAction(state, 'reap', cardNumber);
     } else if (evt.kind === 'fight-clash' && evt.attackerSide === 'player') {
-      advanceTutorialOnAction(state, 'fight');
+      const cardNumber = lookupPlayerCardNumber(state, evt.attackerUid);
+      advanceTutorialOnAction(state, 'fight', cardNumber);
     } else if (
       evt.kind === 'zone-fly' &&
       evt.fromSide === 'player' &&
@@ -2088,6 +2122,55 @@ function buildTutorialHook(state: BattleState): ScenarioHook | null {
       if (typeof bag.tutorialStepIndex !== 'number') {
         bag.tutorialStepIndex = 0;
       }
+      applyTutorialStepGrants(st);
+    },
+
+    onActionAttempt(st, side, cmd, val) {
+      if (side !== 'player') return;
+      let check: { allowed: boolean; reason?: string };
+      switch (cmd) {
+        case 'choose-house':
+          check = isTutorialActionAllowed(st, { kind: 'choose-house', house: val as HouseId });
+          break;
+        case 'play-hand': {
+          const inst = st.players.player.hand.find((c) => c.uid === val);
+          check = isTutorialActionAllowed(st, { kind: 'play', cardNumber: inst?.card.number });
+          break;
+        }
+        case 'discard-hand': {
+          const inst = st.players.player.hand.find((c) => c.uid === val);
+          check = isTutorialActionAllowed(st, { kind: 'discard', cardNumber: inst?.card.number });
+          break;
+        }
+        case 'reap': {
+          const cr = st.players.player.battleline.find((c) => c.uid === val);
+          check = isTutorialActionAllowed(st, { kind: 'reap', cardNumber: cr?.card.number });
+          break;
+        }
+        case 'fight': {
+          const cr = st.players.player.battleline.find((c) => c.uid === val);
+          check = isTutorialActionAllowed(st, { kind: 'fight', cardNumber: cr?.card.number });
+          break;
+        }
+        case 'creature-action': {
+          const cr = st.players.player.battleline.find((c) => c.uid === val);
+          check = isTutorialActionAllowed(st, { kind: 'action', cardNumber: cr?.card.number });
+          break;
+        }
+        case 'artifact-action': {
+          const art = st.players.player.artifacts.find((a) => a.uid === val);
+          check = isTutorialActionAllowed(st, { kind: 'action', cardNumber: art?.card.number });
+          break;
+        }
+        case 'end-turn':
+          check = isTutorialActionAllowed(st, { kind: 'end-turn' });
+          break;
+        default:
+          return;
+      }
+      if (!check.allowed) {
+        return { blocked: true, reason: check.reason };
+      }
     },
 
     onHouseChosen(_api, st, side, house) {
@@ -2098,7 +2181,12 @@ function buildTutorialHook(state: BattleState): ScenarioHook | null {
 
     onCardPlayed(_api, st, side, inst) {
       if (side === 'player') {
-        advanceTutorialOnAction(st, 'play-card', inst.card.number);
+        if (st.pending !== null) {
+          const bag = ensureCustomState(st);
+          bag.pendingTutorialPlayCard = inst.card.number;
+        } else {
+          advanceTutorialOnAction(st, 'play-card', inst.card.number);
+        }
       }
     },
 

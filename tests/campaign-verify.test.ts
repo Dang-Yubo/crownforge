@@ -4,6 +4,7 @@ import type { StageConfig } from '../assets/shared/campaign-contracts.ts';
 import {
   chooseHouse,
   createBattleState,
+  discardHandCard,
   endTurn,
   evaluateCustomOutcome,
   fightWithCreature,
@@ -11,10 +12,12 @@ import {
   getCreaturePower,
   getEngineApi,
   getForgeCost,
+  grantTutorialCardsToHand,
   playHandCard,
   reapWithCreature,
   resolveArchiveChoice,
   resolvePendingChoice,
+  stunCreature,
   useArtifactAction,
   useCreatureAction,
 } from '../assets/game/battle-engine.ts';
@@ -43,6 +46,7 @@ import {
   getStagesByChapter,
   getTutorialSteps,
   isStageUnlocked,
+  isTutorialActionAllowed,
   loadCampaignSave,
   pushMinecart,
   recordStageClear,
@@ -130,17 +134,42 @@ describe('Gate B · Campaign Pods & 52-Stage Structural Integrity', () => {
       expect(dlg!.preBattle.length, `Empty preBattle dialogue for ${stage.id}`).toBeGreaterThanOrEqual(2);
       expect(dlg!.postVictory?.length ?? 0, `Empty postVictory dialogue for ${stage.id}`).toBeGreaterThanOrEqual(1);
 
-      // Every stage's enemyCards compose legal 12-card House pods matching enemyHouses
-      expect(stage.enemyCards.length).toBe(stage.enemyHouses.length * 12);
-      for (const h of stage.enemyHouses) {
-        const houseCards = stage.enemyCards.filter((num) => getCardByNumber(num).houseId === h);
-        const check = validateHousePod(h, houseCards);
-        expect(
-          check.ok,
-          `Stage ${stage.id} enemy pod for ${h} invalid: ${check.errors.join('; ')}`,
-        ).toBe(true);
+      // Normal stages strictly compose legal 12-card House pods; Boss stages use expanded asymmetric Boss decks (40..48 cards)
+      if (stage.kind === 'boss') {
+        expect(stage.enemyCards.length, `Boss stage ${stage.id} should have expanded asymmetric deck`).toBeGreaterThanOrEqual(40);
+        expect(stage.enemyCards.length, `Boss stage ${stage.id} deck cap`).toBeLessThanOrEqual(48);
+        expect(stage.matchConfig.bossTraits, `Boss stage ${stage.id} missing bossTraits`).toBeDefined();
+        expect(stage.matchConfig.bossTraits?.stunImmune).toBe(true);
+        for (const num of stage.enemyCards) {
+          const card = getCardByNumber(num);
+          expect(
+            stage.enemyHouses.includes(card.houseId),
+            `Boss stage ${stage.id} card #${num} (${card.houseId}) outside enemyHouses`,
+          ).toBe(true);
+        }
+      } else {
+        expect(stage.enemyCards.length).toBe(stage.enemyHouses.length * 12);
+        for (const h of stage.enemyHouses) {
+          const houseCards = stage.enemyCards.filter((num) => getCardByNumber(num).houseId === h);
+          const check = validateHousePod(h, houseCards);
+          expect(
+            check.ok,
+            `Stage ${stage.id} enemy pod for ${h} invalid: ${check.errors.join('; ')}`,
+          ).toBe(true);
+        }
       }
     }
+
+    // Verify story cutscenes & painted bust annotations on key campaign milestones
+    expect(STAGE_DIALOGUES['1-1']?.openingCutscene?.map((s) => s.image)).toEqual([
+      'images/story/cutscene-starfall.webp',
+      'images/story/cutscene-logos-rescue.webp',
+    ]);
+    expect(STAGE_DIALOGUES['1-2']?.openingCutscene?.[0]?.image).toBe('images/story/cutscene-bear-rescue.webp');
+    expect(STAGE_DIALOGUES['7-1']?.openingCutscene?.[0]?.image).toBe('images/story/cutscene-horsemen-ascent.webp');
+    expect(STAGE_DIALOGUES['7-7']?.openingCutscene?.[0]?.image).toBe('images/story/cutscene-horsemen-ascent.webp');
+    expect(STAGE_DIALOGUES['8-3']?.openingCutscene?.[0]?.image).toBe('images/story/cutscene-starfall.webp');
+    expect(STAGE_DIALOGUES['1-1']?.preBattle.some((l) => Boolean(l.bustId && l.emotion))).toBe(true);
   });
 
   it('maintains macro difficulty progression and undulating relief valleys at X-4 minigames', () => {
@@ -291,61 +320,150 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
 
 /* ============================================================================
  * 3. Tutorial Coach Progression (`tut-1-1` through `tut-1-5`)
+ *    Batch-Dealt Hands, drawPerTurnCap & Hard-Locked strictLock Enforcement
  * ============================================================================ */
 
 describe('Gate B · Tutorial Coach Micro-Step Pedagogy', () => {
-  it('completes all 5 steps of tut-1-1 in order and respects dismissTutorialBanner', () => {
-    expect(getTutorialSteps('tut-1-1')).toHaveLength(5);
+  it('runs 1-1 end-to-end with 1-card opening hand, strictLock, grantCardsToHand batching & drawPerTurnCap: 1', () => {
+    expect(getTutorialSteps('tut-1-1')).toHaveLength(6);
     const state = createStageBattle('1-1');
 
+    // Starts with ONLY 1 card (#124 Dual Bolt), 1 Æmber, auto-chosen Logos, and 1 AI Dust Pixie (#351) on board
+    expect(state.phase).toBe('main');
+    expect(state.activeHouse).toBe('logos');
+    expect(state.players.player.amber).toBe(1);
+    expect(state.players.player.hand.map((c) => c.card.number)).toEqual(['124']);
+    expect(state.players.ai.battleline.map((c) => c.card.number)).toEqual(['351']);
+
+    // Step 1 strictLock blocks end-turn, discard, and wrong card play
     expect(getActiveTutorialStep(state)?.highlightCardNumber).toBe('124');
-    // Wrong card does not advance Step 1
-    expect(advanceTutorialOnAction(state, 'play-card', '139')).toBe(false);
-    expect(state.customState?.tutorialStepIndex).toBe(0);
+    expect(getActiveTutorialStep(state)?.strictLock).toBe(true);
+    expect(isTutorialActionAllowed(state, { kind: 'end-turn' }).allowed).toBe(false);
+    expect(isTutorialActionAllowed(state, { kind: 'discard', cardNumber: '124' }).allowed).toBe(false);
+    expect(isTutorialActionAllowed(state, { kind: 'play', cardNumber: '139' }).allowed).toBe(false);
+    expect(isTutorialActionAllowed(state, { kind: 'play', cardNumber: '124' }).allowed).toBe(true);
 
-    // Step 1 -> 2 -> 3 -> 4 -> 5 -> done
-    expect(advanceTutorialOnAction(state, 'play-card', '124')).toBe(true);
+    // Engine also enforces strictLock via checkActionAttempt
+    endTurn(state);
+    expect(state.turn).toBe(1);
+
+    // Play #124 Dual Bolt -> target AI's #351 -> resolves pending -> advances to Step 2 & grants #139!
+    const dualBoltUid = state.players.player.hand[0]!.uid;
+    expect(playHandCard(state, 'player', dualBoltUid)).toBe(true);
+    expect(state.pending?.kind).toBe('creature-target');
+    resolvePendingChoice(state, state.players.ai.battleline[0]!.uid);
+
+    expect(state.players.player.amber).toBe(2);
+    expect(state.players.ai.battleline).toHaveLength(0);
     expect(getActiveTutorialStep(state)?.highlightCardNumber).toBe('139');
+    expect(state.players.player.hand.map((c) => c.card.number)).toEqual(['139']);
+    expect(state.customState?.grantedTutorialSteps).toEqual(['tut-1-1-2']);
 
-    expect(advanceTutorialOnAction(state, 'play-card', '139')).toBe(true);
-    expect(getActiveTutorialStep(state)?.completeOn).toBe('end-turn');
+    // Step 2: Play #139 Doc Bookton -> advances to Step 3 (end-turn)
+    expect(playHandCard(state, 'player', state.players.player.hand[0]!.uid)).toBe(true);
+    expect(state.players.player.battleline.map((c) => c.card.number)).toEqual(['139']);
+    expect(getActiveTutorialStep(state)?.highlightAction).toBe('end-turn');
+    expect(isTutorialActionAllowed(state, { kind: 'reap', cardNumber: '139' }).allowed).toBe(false);
+    expect(isTutorialActionAllowed(state, { kind: 'end-turn' }).allowed).toBe(true);
 
-    expect(advanceTutorialOnAction(state, 'end-turn')).toBe(true);
-    expect(getActiveTutorialStep(state)?.completeOn).toBe('reap');
-    expect(getActiveTutorialStep(state)?.highlightCardNumber).toBe('139');
+    // Step 3: End Turn 1 -> drawPerTurnCap: 1 draws ONLY 1 card (#110) despite baseHandLimit: 3!
+    endTurn(state);
+    expect(state.players.player.hand.map((c) => c.card.number)).toEqual(['110']);
+    expect(state.players.player.battleline[0]!.exhausted).toBe(false);
+    expect(getActiveTutorialStep(state)?.highlightAction).toBe('reap');
 
-    expect(advanceTutorialOnAction(state, 'reap', '139')).toBe(true);
-    expect(getActiveTutorialStep(state)?.completeOn).toBe('forge');
+    // AI Turn 2 (gentle skip -> back to Player Turn 3)
+    if (state.phase === 'choose-house') chooseHouse(state, 'untamed');
+    endTurn(state);
+    expect(state.activeSide).toBe('player');
+    expect(state.phase).toBe('main');
 
-    expect(advanceTutorialOnAction(state, 'forge')).toBe(true);
+    // Step 4: strictLock requires reaping #139 (blocks playing #110 early)
+    expect(isTutorialActionAllowed(state, { kind: 'play', cardNumber: '110' }).allowed).toBe(false);
+    expect(isTutorialActionAllowed(state, { kind: 'reap', cardNumber: '139' }).allowed).toBe(true);
+    expect(reapWithCreature(state, 'player', state.players.player.battleline[0]!.uid)).toBe(true);
+    expect(state.players.player.amber).toBe(3);
+    expect(state.players.player.hand.map((c) => c.card.number)).toContain('110');
+    expect(getActiveTutorialStep(state)?.highlightCardNumber).toBe('110');
+
+    // Step 5: Play #110 Foggify -> 4 Æmber (Check!) -> advances to Step 6 (end-turn)
+    const foggifyUid = state.players.player.hand.find((c) => c.card.number === '110')!.uid;
+    expect(playHandCard(state, 'player', foggifyUid)).toBe(true);
+    expect(state.players.player.amber).toBe(4);
+    expect(getActiveTutorialStep(state)?.highlightAction).toBe('end-turn');
+
+    // Step 6: End Turn 3 -> Tutorial done, AI Turn 4 passes, Player Turn 5 Step 1 auto-forges Crown #1 -> WIN!
+    endTurn(state);
     expect(getActiveTutorialStep(state)).toBeNull();
+    if (state.phase === 'choose-house') chooseHouse(state, 'untamed');
+    endTurn(state);
+    expect(state.winner).toBe('player');
+    expect(state.players.player.crowns).toBe(1);
   });
 
-  it('progresses through tut-1-2, tut-1-3, and tut-1-5 cleanly', () => {
-    // tut-1-2
+  it('runs 1-2 with 2-card hand, strict house/target lock, batch grant [#360, #351], plus 1-3 discard lock & 1-5 dismiss', () => {
+    // tut-1-2 end-to-end
     const s12 = createStageBattle('1-2');
-    expect(getActiveTutorialStep(s12)?.completeOn).toBe('choose-house');
-    expect(advanceTutorialOnAction(s12, 'choose-house', 'untamed')).toBe(true);
-    expect(getActiveTutorialStep(s12)?.highlightCardNumber).toBe('338');
-    expect(advanceTutorialOnAction(s12, 'play-card', '338')).toBe(true);
-    expect(getActiveTutorialStep(s12)?.highlightCardNumber).toBe('360');
-    expect(advanceTutorialOnAction(s12, 'play-card', '360')).toBe(true);
-    expect(getActiveTutorialStep(s12)?.completeOn).toBe('end-turn');
-    expect(advanceTutorialOnAction(s12, 'end-turn')).toBe(true);
-    expect(getActiveTutorialStep(s12)).toBeNull();
+    expect(s12.phase).toBe('choose-house');
+    expect(s12.players.player.hand.map((c) => c.card.number)).toEqual(['338', '139']);
+    expect(s12.players.ai.battleline.map((c) => c.card.number)).toEqual(['136', '138']);
 
-    // tut-1-3
+    // Step 1: strictLock allows ONLY 'untamed', blocks 'logos'
+    expect(isTutorialActionAllowed(s12, { kind: 'choose-house', house: 'logos' }).allowed).toBe(false);
+    expect(isTutorialActionAllowed(s12, { kind: 'choose-house', house: 'untamed' }).allowed).toBe(true);
+    chooseHouse(s12, 'logos');
+    expect(s12.phase).toBe('choose-house');
+    chooseHouse(s12, 'untamed');
+    expect(s12.phase).toBe('main');
+
+    // Step 2: Play #338 Vigor targeting injured #345 Ancient Bear -> grants ['360', '351']!
+    expect(getActiveTutorialStep(s12)?.highlightCardNumber).toBe('338');
+    expect(isTutorialActionAllowed(s12, { kind: 'target-creature', cardNumber: '136' }).allowed).toBe(false);
+    expect(isTutorialActionAllowed(s12, { kind: 'target-creature', cardNumber: '345' }).allowed).toBe(true);
+    const vigorUid = s12.players.player.hand.find((c) => c.card.number === '338')!.uid;
+    expect(playHandCard(s12, 'player', vigorUid)).toBe(true);
+    const bear = s12.players.player.battleline.find((c) => c.card.number === '345')!;
+    resolvePendingChoice(s12, bear.uid);
+    expect(bear.damage).toBe(0);
+    expect(s12.players.player.amber).toBe(3); // 1 start + 1 printed + 1 full-3-heal bonus!
+
+    // Step 3: Batch grant delivered #360 & #351; play #360 Mighty Tiger -> blast #136
+    expect(s12.players.player.hand.map((c) => c.card.number)).toEqual(['139', '360', '351']);
+    expect(getActiveTutorialStep(s12)?.highlightCardNumber).toBe('360');
+    const tigerUid = s12.players.player.hand.find((c) => c.card.number === '360')!.uid;
+    expect(playHandCard(s12, 'player', tigerUid, 'right')).toBe(true);
+    const enemy136 = s12.players.ai.battleline.find((c) => c.card.number === '136')!;
+    resolvePendingChoice(s12, enemy136.uid);
+
+    // Step 4: Fight remaining enemy #138 with Ancient Bear #345 -> unlocks free play!
+    expect(getActiveTutorialStep(s12)?.highlightAction).toBe('fight');
+    expect(isTutorialActionAllowed(s12, { kind: 'fight', cardNumber: '345' }).allowed).toBe(true);
+    expect(isTutorialActionAllowed(s12, { kind: 'end-turn' }).allowed).toBe(false);
+    const enemy138 = s12.players.ai.battleline.find((c) => c.card.number === '138')!;
+    expect(fightWithCreature(s12, 'player', bear.uid, enemy138.uid)).toBe(true);
+    expect(getActiveTutorialStep(s12)).toBeNull();
+    expect(isTutorialActionAllowed(s12, { kind: 'end-turn' }).allowed).toBe(true);
+
+    // tut-1-3: 3-card opening hand -> Step 1 flank play #350 -> Step 2 grants #332 & locks discard #332
     const s13 = createStageBattle('1-3');
-    expect(getActiveTutorialStep(s13)?.completeOn).toBe('fight');
-    expect(advanceTutorialOnAction(s13, 'fight')).toBe(true);
-    expect(getActiveTutorialStep(s13)?.completeOn).toBe('any-play');
-    expect(advanceTutorialOnAction(s13, 'play-card', '345')).toBe(true);
-    expect(getActiveTutorialStep(s13)?.completeOn).toBe('discard');
-    expect(advanceTutorialOnAction(s13, 'discard')).toBe(true);
+    expect(s13.players.player.hand).toHaveLength(3);
+    expect(getActiveTutorialStep(s13)?.highlightCardNumber).toBe('350');
+    const dewUid = s13.players.player.hand.find((c) => c.card.number === '350')!.uid;
+    expect(playHandCard(s13, 'player', dewUid, 'left')).toBe(true);
+    expect(getActiveTutorialStep(s13)?.highlightAction).toBe('discard');
+    expect(getActiveTutorialStep(s13)?.highlightCardNumber).toBe('332');
+    const regrowth = s13.players.player.hand.find((c) => c.card.number === '332')!;
+    expect(regrowth).toBeDefined();
+    expect(isTutorialActionAllowed(s13, { kind: 'discard', cardNumber: '332' }).allowed).toBe(true);
+    expect(isTutorialActionAllowed(s13, { kind: 'end-turn' }).allowed).toBe(false);
+    expect(discardHandCard(s13, 'player', regrowth.uid)).toBe(true);
     expect(getActiveTutorialStep(s13)).toBeNull();
 
-    // tut-1-5 + dismissTutorialBanner
+    // Direct helper grantTutorialCardsToHand + tut-1-5 dismissTutorialBanner
     const s15 = createStageBattle('1-5');
+    const handBeforeGrant = s15.players.player.hand.length;
+    grantTutorialCardsToHand(s15, ['370']);
+    expect(s15.players.player.hand.length).toBe(handBeforeGrant + 1);
     expect(getActiveTutorialStep(s15)?.highlightCardNumber).toBe('370');
     expect(advanceTutorialOnAction(s15, 'play-card', '370')).toBe(true);
     expect(getActiveTutorialStep(s15)?.completeOn).toBe('fight');
@@ -789,6 +907,111 @@ describe('Gate B · Minigames, Relics, Environments & Boss Phases', () => {
     api.forgeKeyNow(ch6, 'player', 6, 'c1');
     expect(ch6.players.ai.hand.some((c) => c.card.number === '066')).toBe(true);
     expect(ch6.players.player.extraForgeCostNextTurn).toBeGreaterThanOrEqual(3);
+  });
+
+  it('enforces asymmetric bossTraits (stunImmune, wipeDamageCap, maxStealPerTurn, passiveAmberPerTurn) & playerBoons', () => {
+    const api = getEngineApi();
+
+    // 1. Boss traits on 7-7 (stunImmune, wipeDamageCap: 4, maxStealPerTurn: 2, passiveAmberPerTurn: 1, ai hand limit 8)
+    const bossState = createStageBattle('7-7', {
+      skipMulligan: true,
+      disableFirstTurnRule: true,
+      initialSetup: {
+        startPhase: 'main',
+        activeHouse: 'dis',
+        player: {
+          amber: 0,
+          hand: ['059', '356'],
+          battleline: [{ cardNumber: '239', exhausted: false }],
+        },
+        ai: {
+          amber: 4,
+          battleline: [
+            { cardNumber: '247', exhausted: true }, // Horseman of Famine (5 power, Boss centerpiece)
+            { cardNumber: '083', exhausted: true }, // Dust Imp (2 power, regular minion)
+          ],
+        },
+      },
+    });
+
+    const famine = bossState.players.ai.battleline.find((c) => c.card.number === '247')!;
+    const dustImp = bossState.players.ai.battleline.find((c) => c.card.number === '083')!;
+
+    // stunImmune: centerpiece ignores Stun (both direct stunCreature and card stun!), small minion can still be stunned!
+    expect(stunCreature(bossState, 'ai', famine)).toBe(false);
+    expect(famine.stunned).toBe(false);
+    expect(bossState.log.some((l) => l.text.includes('首领霸体：免疫击晕！'))).toBe(true);
+    expect(stunCreature(bossState, 'ai', dustImp)).toBe(true);
+    expect(dustImp.stunned).toBe(true);
+
+    // maxStealPerTurn: capped at 2 on 7-7 even when attempting to steal 5!
+    const stolen1 = api.stealAmber(bossState, 'player', 3);
+    expect(stolen1).toBe(2);
+    const stolen2 = api.stealAmber(bossState, 'player', 2);
+    expect(stolen2).toBe(0);
+    expect(bossState.customState?.stolenFromBossThisTurn).toBe(2);
+    expect(bossState.players.ai.amber).toBe(2);
+
+    // wipeDamageCap: Gateway to Dis (#059) deals 4 damage to Famine (5 power -> survives at 4 dmg) while wiping Dust Imp!
+    const gatewayUid = bossState.players.player.hand.find((c) => c.card.number === '059')!.uid;
+    expect(playHandCard(bossState, 'player', gatewayUid)).toBe(true);
+    expect(bossState.players.ai.battleline.some((c) => c.uid === famine.uid)).toBe(true);
+    expect(famine.damage).toBe(4);
+    expect(bossState.players.ai.battleline.some((c) => c.uid === dustImp.uid)).toBe(false);
+    expect(bossState.log.some((l) => l.text.includes('首领结界抵御了毁灭冲击！'))).toBe(true);
+
+    // Card-based stun (#356 Inka the Spider) also respects bossTraits.stunImmune!
+    bossState.activeHouse = 'untamed';
+    const inkaUid = bossState.players.player.hand.find((c) => c.card.number === '356')!.uid;
+    expect(playHandCard(bossState, 'player', inkaUid, 'right')).toBe(true);
+    expect(bossState.pending?.kind).toBe('creature-target');
+    resolvePendingChoice(bossState, famine.uid);
+    expect(famine.stunned).toBe(false);
+
+    // passiveAmberPerTurn: ending player turn starts AI turn -> AI gains +1 passive Æmber ("王座共鸣") and resets steal counter!
+    const aiAmberBeforeTurn = bossState.players.ai.amber;
+    endTurn(bossState);
+    expect(bossState.customState?.stolenFromBossThisTurn).toBe(0);
+    expect(bossState.players.ai.amber).toBe(aiAmberBeforeTurn + 1);
+    expect(bossState.log.some((l) => l.text.includes('王座共鸣'))).toBe(true);
+
+    // 2. Player boons: startAmber, extraHandSize, bonusFightPower, knightsEnterArmored
+    const boonState = createBattleState(PRESET_DECKS[0]!, PRESET_DECKS[1]!, 'player', 'pve', {
+      skipMulligan: true,
+      disableFirstTurnRule: true,
+      playerBoons: {
+        startAmber: 2,
+        extraHandSize: 1,
+        bonusFightPower: 2,
+        knightsEnterArmored: 1,
+      },
+      initialSetup: {
+        startPhase: 'main',
+        activeHouse: 'sanctum',
+        player: {
+          amber: 0,
+          hand: [],
+          battleline: [{ cardNumber: '241', exhausted: false }], // Remiel (3 power, 0 base armor, Knight)
+        },
+        ai: {
+          amber: 0,
+          battleline: [{ cardNumber: '035', exhausted: true }], // Headhunter (5 power)
+        },
+      },
+    });
+
+    // startAmber applied (+2)
+    expect(boonState.players.player.amber).toBe(2);
+    // knightsEnterArmored applied (0 -> 1)
+    const remiel = boonState.players.player.battleline[0]!;
+    expect(getCreatureArmor(boonState, 'player', remiel)).toBe(1);
+    // bonusFightPower (+2) lets 3-power Remiel deal 5 damage to destroy 5-power Headhunter!
+    const headhunter = boonState.players.ai.battleline[0]!;
+    expect(fightWithCreature(boonState, 'player', remiel.uid, headhunter.uid)).toBe(true);
+    expect(boonState.players.ai.battleline).toHaveLength(0);
+    // extraHandSize (+1) draws up to 7 cards in Step 5
+    endTurn(boonState);
+    expect(boonState.players.player.hand.length).toBe(7);
   });
 });
 

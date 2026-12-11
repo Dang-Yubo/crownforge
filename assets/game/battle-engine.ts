@@ -65,6 +65,21 @@ let registeredScenarioHooks: ScenarioHook[] = [];
 let campaignHookRunner: CampaignHookRunner | null = null;
 let aiPromptResolver: AiPromptResolver | null = null;
 let isCheckingCustomOutcome = false;
+let activeWipeEffectCard: string | null = null;
+
+/** Signature Boss centerpiece card numbers immune to Stun / protected by wipeDamageCap when configured. */
+const BOSS_CENTERPIECE_CARDS = new Set<string>([
+  '246', '247', '248', '249', // Four Horsemen
+  '362', // Mushroom Man
+  '037', // Kelifi Dragon
+  '206', // Zorg
+  '093', // Pitlord
+  '145', // Mother
+  '307', // Old Bruno
+]);
+
+/** Board-wide mass-destroy card numbers subject to `bossTraits.wipeDamageCap`. */
+const MASS_WIPE_CARD_NUMBERS = new Set<string>(['059', '007', '229', '074']);
 
 /** Register one or more ScenarioHooks active for the current match/session. */
 export function registerScenarioHooks(hooks: ScenarioHook | ScenarioRuntimeHooks): void {
@@ -442,6 +457,11 @@ export function getCreatureArmor(state: BattleState, side: PlayerSide, cr: Creat
     }
   }
 
+  const knightArmorBoon = side === 'player' ? (state.matchConfig?.playerBoons?.knightsEnterArmored ?? 0) : 0;
+  if (knightArmorBoon > 0 && (cr.card.houseId === 'sanctum' || cr.card.traits.includes('骑士'))) {
+    armor += knightArmorBoon;
+  }
+
   for (const hook of getActiveHooks(state)) {
     if (hook.modifyCreatureArmor) {
       armor = hook.modifyCreatureArmor(state, side, cr, armor);
@@ -449,6 +469,40 @@ export function getCreatureArmor(state: BattleState, side: PlayerSide, cr: Creat
   }
 
   return Math.max(0, armor);
+}
+
+/** Whether `cr` qualifies as an AI Boss centerpiece creature (power >= 5 or iconic Boss identity). */
+export function isBossCenterpieceCreature(state: BattleState, side: PlayerSide, cr: CreatureInPlay): boolean {
+  if (side !== 'ai') return false;
+  if (BOSS_CENTERPIECE_CARDS.has(cr.card.number)) return true;
+  return getCreaturePower(state, side, cr) >= 5;
+}
+
+/** Apply Stun to a creature, honoring `bossTraits.stunImmune` for AI Boss centerpiece creatures. */
+export function stunCreature(state: BattleState, targetSide: PlayerSide, cr: CreatureInPlay): boolean {
+  if (
+    targetSide === 'ai' &&
+    state.matchConfig?.bossTraits?.stunImmune &&
+    isBossCenterpieceCreature(state, targetSide, cr)
+  ) {
+    addLog(state, targetSide, `首领霸体：免疫击晕！（「${cr.card.name}」）`, 'combat');
+    return false;
+  }
+  if (!cr.stunned) {
+    cr.stunned = true;
+    state.fxQueue.push({ kind: 'stun-fx', side: targetSide, targetUid: cr.uid, mode: 'apply' });
+  }
+  return true;
+}
+
+function enforceBossStunImmunity(state: BattleState, stunBefore: Set<string>): void {
+  if (!state.matchConfig?.bossTraits?.stunImmune) return;
+  for (const cr of state.players.ai.battleline) {
+    if (!stunBefore.has(cr.uid) && cr.stunned && isBossCenterpieceCreature(state, 'ai', cr)) {
+      cr.stunned = false;
+      addLog(state, 'ai', `首领霸体：免疫击晕！（「${cr.card.name}」）`, 'combat');
+    }
+  }
 }
 
 export function getRemainingArmor(state: BattleState, side: PlayerSide, cr: CreatureInPlay): number {
@@ -620,6 +674,24 @@ export function drawCards(state: BattleState, side: PlayerSide, count: number): 
   return drawn;
 }
 
+/** Deal a scripted batch of tutorial cards directly into the player's hand with friendly story log & draw FX. */
+export function grantTutorialCardsToHand(state: BattleState, cardNumbers: readonly string[]): void {
+  if (cardNumbers.length === 0) return;
+  const p = state.players.player;
+  const names: string[] = [];
+  for (const num of cardNumbers) {
+    const inst: CardInstance = {
+      uid: nextUid(state, 'tut'),
+      card: getCardByNumber(num),
+      owner: 'player',
+    };
+    p.hand.push(inst);
+    names.push(`「${inst.card.name}」`);
+  }
+  state.fxQueue.push({ kind: 'draw-cards', side: 'player', count: cardNumbers.length });
+  addLog(state, 'player', `✨ 剧情援军送达手牌：${names.join('、')}！`, 'info');
+}
+
 function gainAmber(
   state: BattleState,
   side: PlayerSide,
@@ -672,8 +744,24 @@ function stealAmber(state: BattleState, thiefSide: PlayerSide, amount: number): 
     addLog(state, victimSide, `「秘库护使」守护了${sideLabel(victimSide)}琥珀，阻止了窃取！`, 'info');
     return 0;
   }
-  const actual = Math.min(state.players[victimSide].amber, Math.max(0, amount));
+  let cappedAmount = Math.max(0, amount);
+  const bossStealCap = victimSide === 'ai' ? state.matchConfig?.bossTraits?.maxStealPerTurn : undefined;
+  if (bossStealCap !== undefined && bossStealCap >= 0) {
+    if (!state.customState) state.customState = {};
+    const stolenSoFar = Number(state.customState.stolenFromBossThisTurn ?? 0);
+    const remaining = Math.max(0, bossStealCap - stolenSoFar);
+    if (remaining <= 0) {
+      addLog(state, victimSide, `首领宝库护印生效：本回合最多窃取 ${bossStealCap} 琥珀！`, 'amber');
+      return 0;
+    }
+    cappedAmount = Math.min(cappedAmount, remaining);
+  }
+  const actual = Math.min(state.players[victimSide].amber, cappedAmount);
   if (actual > 0) {
+    if (bossStealCap !== undefined && bossStealCap >= 0) {
+      if (!state.customState) state.customState = {};
+      state.customState.stolenFromBossThisTurn = Number(state.customState.stolenFromBossThisTurn ?? 0) + actual;
+    }
     state.players[victimSide].amber -= actual;
     state.fxQueue.push({ kind: 'amber-lose', side: victimSide, amount: actual, reason: 'steal' });
     // Respect 192 以太蜘蛛 on victim's board if any
@@ -784,6 +872,32 @@ function removeCreatureFromPlay(
   const p = state.players[targetSide];
   const idx = p.battleline.indexOf(cr);
   if (idx < 0) return;
+
+  // Boss rule-breaker: wipeDamageCap protects AI Boss centerpiece creatures from instant board wipes (#059/#007/#229/#074)
+  const wipeCap = state.matchConfig?.bossTraits?.wipeDamageCap;
+  if (
+    activeWipeEffectCard !== null &&
+    destination === 'discard' &&
+    wipeCap !== undefined &&
+    wipeCap > 0 &&
+    targetSide === 'ai' &&
+    isBossCenterpieceCreature(state, targetSide, cr)
+  ) {
+    addLog(
+      state,
+      targetSide,
+      `首领结界抵御了毁灭冲击！「${cr.card.name}」改为承受 ${wipeCap} 点伤害！`,
+      'combat',
+    );
+    const savedWipe = activeWipeEffectCard;
+    activeWipeEffectCard = null;
+    try {
+      dealDamageToCreature(state, targetSide, cr, wipeCap, { killerSide: options?.killerSide });
+    } finally {
+      activeWipeEffectCard = savedWipe;
+    }
+    return;
+  }
 
   // Trigger Destroyed: abilities BEFORE removal when heading to discard or purge-by-damage!
   if (destination === 'discard') {
@@ -1391,6 +1505,16 @@ export function createBattleState(
     hydrateSideDeckAndZones(state, side, preset, firstPlayer, matchConfig);
   }
 
+  if (matchConfig?.bossTraits?.maxStealPerTurn !== undefined) {
+    if (!state.customState) state.customState = {};
+    state.customState.stolenFromBossThisTurn = 0;
+  }
+
+  const startAmberBoon = matchConfig?.playerBoons?.startAmber ?? 0;
+  if (startAmberBoon > 0) {
+    gainAmber(state, 'player', startAmberBoon, '故事赐福 · 启程琥珀');
+  }
+
   if (matchConfig?.boss) {
     const initialPhase = matchConfig.boss.phases
       .filter((ph) => ph.triggerPlayerCrowns <= state.players.player.crowns)
@@ -1676,6 +1800,16 @@ export function beginTurnStep1(state: BattleState): void {
     }
   }
 
+  if (state.customState) {
+    state.customState.stolenFromBossThisTurn = 0;
+  }
+  if (side === 'ai') {
+    const passiveAmber = state.matchConfig?.bossTraits?.passiveAmberPerTurn ?? 0;
+    if (passiveAmber > 0) {
+      gainAmber(state, 'ai', passiveAmber, '王座共鸣');
+    }
+  }
+
   for (const hook of getActiveHooks(state)) {
     if (hook.onTurnStart) hook.onTurnStart(engineApi, state, side);
   }
@@ -1837,6 +1971,14 @@ export function discardHandCard(state: BattleState, side: PlayerSide, uid: strin
   p.discard.push(inst);
   if (state.turn === 1 && side === state.firstPlayer) state.turn1CardsPlayedOrDiscarded += 1;
   if (inst.card.houseId === 'untamed') p.discardedUntamedThisTurn = true; // 354 巨型树懒
+  state.fxQueue.push({
+    kind: 'zone-fly',
+    fromSide: side,
+    toSide: side,
+    fromUid: inst.uid,
+    cardNumber: inst.card.number,
+    dest: 'discard',
+  });
   addLog(state, side, `${sideLabel(side)}弃置了手牌「${inst.card.name}」。`, 'info');
 
   // 044 抛石巨人: whenever you discard a Brobnar card during your turn, you may deal 4 damage to a creature!
@@ -2087,10 +2229,12 @@ function commitPlayHandCard(
       }
       const tf = findCreature(state, target.uid);
       if (tf) {
+        const stunBefore = snapshotStunned(state);
         tf.creature.upgrades.push({ uid: inst.uid, card, owner: inst.owner });
         addLog(state, side, `升级「${card.name}」已附着到「${tf.creature.card.name}」。`, 'info');
         const h = getCardHandler(card.number);
         if (h?.onPlay) h.onPlay(engineApi, state, side, { card, sourceUid: inst.uid, attachedTo: { side: tf.side, creature: tf.creature } });
+        enforceBossStunImmunity(state, stunBefore);
       }
       notifyCardPlayedHooks(state, side, inst);
       return true;
@@ -2113,7 +2257,15 @@ function commitPlayHandCard(
 
   // Action card: resolve Play: effect then send to discard (115 图书馆通行证 errata: Purge itself!)
   const h = getCardHandler(card.number);
-  if (h?.onPlay) h.onPlay(engineApi, state, side, { card, sourceUid: inst.uid });
+  if (h?.onPlay) {
+    const prevWipe = activeWipeEffectCard;
+    if (MASS_WIPE_CARD_NUMBERS.has(card.number)) activeWipeEffectCard = card.number;
+    try {
+      h.onPlay(engineApi, state, side, { card, sourceUid: inst.uid });
+    } finally {
+      activeWipeEffectCard = prevWipe;
+    }
+  }
   if (card.number === '115') {
     p.purged.push(inst);
     state.fxQueue.push({ kind: 'purge-vortex', side, targetUid: inst.uid, cardNumber: card.number, rarity: card.rarity });
@@ -2148,7 +2300,8 @@ function finalizeActionFx(
   stunBefore: Set<string>,
   fxStart: number,
 ): void {
-  // 1. Stun diff -> emit stun-fx apply / remove
+  // 1. Enforce Boss stun immunity first, then emit Stun diff -> stun-fx apply / remove
+  enforceBossStunImmunity(state, stunBefore);
   for (const s of ['player', 'ai'] as const) {
     for (const cr of state.players[s].battleline) {
       const was = stunBefore.has(cr.uid);
@@ -2399,9 +2552,11 @@ function resolveFight(state: BattleState, attackerSide: PlayerSide, attacker: Cr
   // Before Fight handler
   let attackerDealsNormalDmg = true;
   const atkHandler = getCardHandler(attacker.card.number);
+  const fightStunBefore = snapshotStunned(state);
   if (atkHandler?.onBeforeFight) {
     const res = atkHandler.onBeforeFight(engineApi, state, attackerSide, attacker, defender);
     if (res === false) attackerDealsNormalDmg = false;
+    enforceBossStunImmunity(state, fightStunBefore);
   }
 
   if (atkKw.assault > 0 && state.players[defSide].battleline.includes(defender)) {
@@ -2436,10 +2591,11 @@ function resolveFight(state: BattleState, attackerSide: PlayerSide, attacker: Cr
       addLog(state, defSide, `「${defender.card.name}」触发遁行，闪避了本次力量伤害！`, 'combat');
     } else {
       // 192 以太蜘蛛 & 310 自我之影 deal NO damage when fighting!
+      const fightPowerBoon = attackerSide === 'player' ? (state.matchConfig?.playerBoons?.bonusFightPower ?? 0) : 0;
       let atkPwr =
         !attackerDealsNormalDmg || attacker.card.number === '192' || attacker.card.number === '310'
           ? 0
-          : getCreaturePower(state, attackerSide, attacker);
+          : getCreaturePower(state, attackerSide, attacker) + fightPowerBoon;
       // 029 瓦尔达: +2 damage when attacking an enemy flank creature!
       if (attacker.card.number === '029' && atkPwr > 0) {
         const dIdx = state.players[defSide].battleline.indexOf(defender);
@@ -2484,11 +2640,13 @@ function resolveFight(state: BattleState, attackerSide: PlayerSide, attacker: Cr
 
   // Trigger Fight: abilities ONLY if attacker survived!
   if (state.players[attackerSide].battleline.includes(attacker)) {
+    const postFightStunBefore = snapshotStunned(state);
     if (atkHandler?.onFight) atkHandler.onFight(engineApi, state, attackerSide, attacker, defender);
     for (const up of attacker.upgrades) {
       const uh = getCardHandler(up.card.number);
       if (uh?.onFight) uh.onFight(engineApi, state, attackerSide, attacker, defender);
     }
+    enforceBossStunImmunity(state, postFightStunBefore);
     // 158 火箭长靴: ready on first use this turn
     if (isFirstUse && attacker.upgrades.some((u) => u.card.number === '158') && state.players[attackerSide].battleline.includes(attacker)) {
       attacker.exhausted = false;
@@ -2586,7 +2744,15 @@ export function useArtifactAction(state: BattleState, side: PlayerSide, uid: str
   });
   const stunBefore = snapshotStunned(state);
   const fxStart = state.fxQueue.length;
-  if (h?.onArtifactAction) h.onArtifactAction(engineApi, state, side, art);
+  if (h?.onArtifactAction) {
+    const prevWipe = activeWipeEffectCard;
+    if (MASS_WIPE_CARD_NUMBERS.has(art.card.number)) activeWipeEffectCard = art.card.number;
+    try {
+      h.onArtifactAction(engineApi, state, side, art);
+    } finally {
+      activeWipeEffectCard = prevWipe;
+    }
+  }
   checkBoardStateEffects(state);
   finalizeActionFx(state, side, art.card.houseId, art.uid, stunBefore, fxStart);
   evaluateCustomOutcome(state);
@@ -2691,12 +2857,15 @@ export function resolvePendingChoice(state: BattleState, choiceValue: string): v
     const upNum = pending.effectKey.slice('attach-upgrade:'.length);
     const tf = findCreature(state, choiceValue);
     if (tf) {
+      const stunBefore = snapshotStunned(state);
       const card = getCardByNumber(upNum);
       tf.creature.upgrades.push({ uid: pending.sourceUid, card, owner: side });
       addLog(state, side, `升级「${card.name}」已附着到「${tf.creature.card.name}」。`, 'info');
       const h = getCardHandler(upNum);
       if (h?.onPlay) h.onPlay(engineApi, state, side, { card, sourceUid: pending.sourceUid, attachedTo: { side: tf.side, creature: tf.creature } });
+      enforceBossStunImmunity(state, stunBefore);
     }
+    evaluateCustomOutcome(state);
     return;
   }
 
@@ -2768,18 +2937,21 @@ export function endTurn(state: BattleState): void {
   for (const cr of p.battleline) cr.exhausted = false;
   for (const art of p.artifacts) art.exhausted = false;
 
-  // Step 5: Draw cards up to hand limit (default 6 + 145 母机 + 135 嚎叫的坑洞 - 099 魅魔 - chain penalty)
+  // Step 5: Draw cards up to hand limit (default 6 + boon extraHandSize + 145 母机 + 135 嚎叫的坑洞 - 099 魅魔 - chain penalty)
   const motherBonus = p.battleline.filter((c) => c.card.number === '145').length;
   const pitBonus =
     state.players.player.artifacts.filter((a) => a.card.number === '135').length +
     state.players.ai.artifacts.filter((a) => a.card.number === '135').length;
   const succubusPenalty = opp.battleline.filter((c) => c.card.number === '099').length;
   const configuredBaseHand = state.matchConfig?.baseHandLimit?.[side] ?? 6;
-  const baseLimit = Math.max(0, configuredBaseHand + motherBonus + pitBonus - succubusPenalty);
+  const boonExtraHand = side === 'player' ? (state.matchConfig?.playerBoons?.extraHandSize ?? 0) : 0;
+  const baseLimit = Math.max(0, configuredBaseHand + boonExtraHand + motherBonus + pitBonus - succubusPenalty);
   const penalty = chainDrawPenalty(p.chains);
   const effectiveLimit = Math.max(0, baseLimit - penalty);
   const wouldDrawWithoutChains = Math.max(0, baseLimit - p.hand.length);
-  const actualToDraw = Math.max(0, effectiveLimit - p.hand.length);
+  const rawToDraw = Math.max(0, effectiveLimit - p.hand.length);
+  const turnDrawCap = state.matchConfig?.drawPerTurnCap?.[side];
+  const actualToDraw = turnDrawCap !== undefined ? Math.min(rawToDraw, Math.max(0, turnDrawCap)) : rawToDraw;
 
   if (actualToDraw > 0) {
     const drawn = drawCards(state, side, actualToDraw);
@@ -2788,7 +2960,7 @@ export function endTurn(state: BattleState): void {
     addLog(state, side, `${sideLabel(side)}重整了所有卡牌。`, 'info');
   }
 
-  if (p.chains > 0 && wouldDrawWithoutChains > actualToDraw) {
+  if (p.chains > 0 && wouldDrawWithoutChains > rawToDraw) {
     p.chains -= 1;
     state.fxQueue.push({ kind: 'chain-fx', side, delta: -1 });
     addLog(state, side, `${sideLabel(side)}因枷锁少抽牌，卸除了 1 层枷锁（剩余 ${p.chains} 层）。`, 'info');
@@ -3030,7 +3202,13 @@ const engineApi: CardEngineApi = {
     const h = getCardHandler(art.card.number);
     if (h?.onArtifactAction) {
       addLog(state, actorSide, `${sideLabel(actorSide)}借用了神器「${art.card.name}」的效果！`, 'info');
-      h.onArtifactAction(engineApi, state, actorSide, art);
+      const prevWipe = activeWipeEffectCard;
+      if (MASS_WIPE_CARD_NUMBERS.has(art.card.number)) activeWipeEffectCard = art.card.number;
+      try {
+        h.onArtifactAction(engineApi, state, actorSide, art);
+      } finally {
+        activeWipeEffectCard = prevWipe;
+      }
     }
   },
   forgeKeyNow(state, side, cost, reason) {
@@ -3047,7 +3225,15 @@ const engineApi: CardEngineApi = {
   triggerReapEffect: triggerReapEffects,
   triggerPlayEffect(state, side, card, sourceUid) {
     const h = getCardHandler(card.number);
-    if (h?.onPlay) h.onPlay(engineApi, state, side, { card, sourceUid });
+    if (h?.onPlay) {
+      const prevWipe = activeWipeEffectCard;
+      if (MASS_WIPE_CARD_NUMBERS.has(card.number)) activeWipeEffectCard = card.number;
+      try {
+        h.onPlay(engineApi, state, side, { card, sourceUid });
+      } finally {
+        activeWipeEffectCard = prevWipe;
+      }
+    }
   },
   emitDeckTopFx(state, side, card, mode) {
     state.fxQueue.push({ kind: 'deck-top-fx', side, cardNumber: card.number, cardName: card.name, mode });

@@ -33,3 +33,5 @@
 | M4 | `assets/overworld/*`, `assets/game.pack.ts`, `assets/world/world.pack.ts` | DONE | M4 commit |
 | M5 | `assets/ui/overworld-hud.ts`, `main-menu.ts`, `battle-ui.ts`, `codex.ts`, `guide-controller.ts`, `guide.ui.html`, `guide.ui.css` | DONE | M5 commit |
 | M6 | `scripts/playthrough.mjs`, full E2E screenshots & final branch polish | DONE | M6 commit |
+| M7 | 21 custom-painted WebP art assets (`crucible-world-map`, 4 `cutscene-*`, 16 alpha-matted `bust-*`) + `guide.ui.html.meta.json` | DONE | M8 commit |
+| M8 | Living Illustrated World Map (`overworld-hud.ts`), Comic Bubble Theater + Cutscenes, Hard-Locked Batch Tutorials + Animated Gauntlet Cursor (`battle-ui.ts`, `tutorial-coach.ts`), Asymmetric Boss Traits & Boons (`battle-engine.ts`) | DONE | M8 commit |

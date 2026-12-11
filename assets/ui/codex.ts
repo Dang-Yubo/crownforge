@@ -1,5 +1,6 @@
 import type { UiInstance } from '@forgeax/engine/ui';
 import { loadCampaignSave } from '../game/campaign/campaign-storage.ts';
+import { resolveCharacterBustPath } from '../shared/campaign-contracts.ts';
 import {
   KEYFORGE_CARDS,
   KEYFORGE_HOUSES,
@@ -281,6 +282,16 @@ export function installCardCodex(
     return resolved.ok ? resolved.value : rel;
   };
 
+  const bustArtUrl = (
+    portraitCard?: string,
+    house?: HouseId | 'neutral',
+    speakerName?: string,
+  ): string => {
+    const rel = resolveCharacterBustPath(undefined, portraitCard, house, speakerName);
+    const resolved = ui.resourceUrl(rel);
+    return resolved.ok ? resolved.value : rel;
+  };
+
   let activeTab: CodexTab = 'cards';
   let houseFilter: HouseFilter = 'all';
   let typeFilter: TypeFilter = 'all';
@@ -345,12 +356,15 @@ export function installCardCodex(
       for (const leader of entry.leaders) {
         const chip = doc.createElement('span');
         chip.className = 'lore-leader-chip';
+        const ring = doc.createElement('span');
+        ring.className = 'lore-bust-ring';
         const img = doc.createElement('img');
-        img.src = cardArtUrl(leader.cardNumber);
+        img.src = bustArtUrl(leader.cardNumber, entry.houseId, leader.name);
         img.alt = leader.name;
+        ring.append(img);
         const lbl = doc.createElement('span');
         lbl.textContent = leader.name;
-        chip.append(img, lbl);
+        chip.append(ring, lbl);
         leaders.append(chip);
       }
 
@@ -368,6 +382,15 @@ export function installCardCodex(
 
       const head = doc.createElement('div');
       head.className = 'lore-card-head';
+      const idWrap = doc.createElement('div');
+      idWrap.className = 'lore-house-id';
+      const bustRing = doc.createElement('span');
+      bustRing.className = 'lore-bust-ring is-cameo';
+      const bustImg = doc.createElement('img');
+      bustImg.src = bustArtUrl(undefined, 'neutral', cameo.figure);
+      bustImg.alt = cameo.figure;
+      bustRing.append(bustImg);
+
       const titles = doc.createElement('div');
       const nameEl = doc.createElement('strong');
       nameEl.className = 'lore-house-name';
@@ -376,11 +399,12 @@ export function installCardCodex(
       subEl.className = 'lore-house-sub';
       subEl.textContent = cameo.figure;
       titles.append(nameEl, subEl);
+      idWrap.append(bustRing, titles);
 
       const stamp = doc.createElement('span');
       stamp.className = 'lore-stamp-badge' + (stamped ? ' unlocked' : '');
       stamp.textContent = stamped ? '✦ 奇遇金印' : `通关 ${cameo.cameoStageId} 启封`;
-      head.append(titles, stamp);
+      head.append(idWrap, stamp);
 
       const body = doc.createElement('p');
       body.className = 'lore-body-text';

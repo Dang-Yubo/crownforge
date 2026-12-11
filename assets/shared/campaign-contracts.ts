@@ -112,6 +112,119 @@ export interface ScenarioSetup {
   readonly puzzleHint?: string;
 }
 
+export type CharacterBustId =
+  | 'bust-archon'
+  | 'bust-bookton'
+  | 'bust-quixo'
+  | 'bust-witch'
+  | 'bust-bear'
+  | 'bust-chief'
+  | 'bust-dragon'
+  | 'bust-gluk'
+  | 'bust-bruno'
+  | 'bust-mother'
+  | 'bust-smyth'
+  | 'bust-zorg'
+  | 'bust-pitlord'
+  | 'bust-remiel'
+  | 'bust-horsemen'
+  | 'bust-claudius';
+
+export type ComicEmotion = 'normal' | 'exclaim' | 'laugh' | 'idea' | 'angry' | 'shock';
+
+export type TutorialCursorMode =
+  | 'drag-card-to-board'
+  | 'drag-card-to-friendly'
+  | 'drag-card-to-enemy'
+  | 'drag-creature-fight'
+  | 'click-creature-reap'
+  | 'click-artifact-action'
+  | 'click-card-discard'
+  | 'click-house-orb'
+  | 'click-end-turn';
+
+const CARD_TO_BUST_MAP: Readonly<Record<string, CharacterBustId>> = {
+  '139': 'bust-bookton',
+  '144': 'bust-quixo',
+  '145': 'bust-mother',
+  '153': 'bust-mother',
+  '347': 'bust-witch',
+  '367': 'bust-witch',
+  '368': 'bust-witch',
+  '345': 'bust-bear',
+  '362': 'bust-bear',
+  '364': 'bust-bear',
+  '033': 'bust-chief',
+  '038': 'bust-chief',
+  '042': 'bust-chief',
+  '037': 'bust-dragon',
+  '307': 'bust-bruno',
+  '300': 'bust-bruno',
+  '302': 'bust-bruno',
+  '195': 'bust-smyth',
+  '201': 'bust-smyth',
+  '192': 'bust-zorg',
+  '206': 'bust-zorg',
+  '093': 'bust-pitlord',
+  '087': 'bust-pitlord',
+  '094': 'bust-pitlord',
+  '241': 'bust-remiel',
+  '239': 'bust-remiel',
+  '244': 'bust-remiel',
+  '251': 'bust-remiel',
+  '252': 'bust-remiel',
+  '261': 'bust-remiel',
+  '246': 'bust-horsemen',
+  '247': 'bust-horsemen',
+  '248': 'bust-horsemen',
+  '249': 'bust-horsemen',
+};
+
+const HOUSE_TO_BUST_FALLBACK: Readonly<Record<HouseId, CharacterBustId>> = {
+  untamed: 'bust-witch',
+  brobnar: 'bust-chief',
+  shadows: 'bust-bruno',
+  logos: 'bust-bookton',
+  mars: 'bust-smyth',
+  dis: 'bust-pitlord',
+  sanctum: 'bust-remiel',
+};
+
+/** Resolves any speaker or boss to a custom hand-painted frameless character bust (`images/story/bust-*.webp`) — NEVER a raw card! */
+export function resolveCharacterBustPath(
+  bustId?: CharacterBustId,
+  portraitCard?: string,
+  house?: HouseId | 'neutral',
+  speakerName?: string,
+): string {
+  if (bustId) return `images/story/${bustId}.webp`;
+  if (speakerName) {
+    if (/格鲁克|蝰蜳|行商/.test(speakerName)) return 'images/story/bust-gluk.webp';
+    if (/克劳狄|蜥蜴|学者|元老/.test(speakerName)) return 'images/story/bust-claudius.webp';
+    if (/统御者|降临者|你|我|纯白|镜像|建筑师/.test(speakerName)) return 'images/story/bust-archon.webp';
+    if (/书顿/.test(speakerName)) return 'images/story/bust-bookton.webp';
+    if (/吉诃|霍克/.test(speakerName)) return 'images/story/bust-quixo.webp';
+    if (/森巫|妖精/.test(speakerName)) return 'images/story/bust-witch.webp';
+    if (/巨熊|蘑菇|粗枝/.test(speakerName)) return 'images/story/bust-bear.webp';
+    if (/巨龙|凯里菲/.test(speakerName)) return 'images/story/bust-dragon.webp';
+    if (/酋长|峭壁|蛮族/.test(speakerName)) return 'images/story/bust-chief.webp';
+    if (/布鲁诺|费金|麦克|暗影/.test(speakerName)) return 'images/story/bust-bruno.webp';
+    if (/母机|时间/.test(speakerName)) return 'images/story/bust-mother.webp';
+    if (/佐格/.test(speakerName)) return 'images/story/bust-zorg.webp';
+    if (/史密斯|乌兹|火星/.test(speakerName)) return 'images/story/bust-smyth.webp';
+    if (/深渊|格利金|恶魔|小鬼/.test(speakerName)) return 'images/story/bust-pitlord.webp';
+    if (/天启|审讯|主教/.test(speakerName)) return 'images/story/bust-horsemen.webp';
+    if (/雷米尔|阿纳菲尔|修道|圣堂/.test(speakerName)) return 'images/story/bust-remiel.webp';
+  }
+  if (portraitCard && CARD_TO_BUST_MAP[portraitCard]) {
+    return `images/story/${CARD_TO_BUST_MAP[portraitCard]}.webp`;
+  }
+  if (house && house !== 'neutral' && HOUSE_TO_BUST_FALLBACK[house]) {
+    return `images/story/${HOUSE_TO_BUST_FALLBACK[house]}.webp`;
+  }
+  return 'images/story/bust-archon.webp';
+}
+
 export interface TutorialStep {
   readonly id: string;
   readonly turn?: number;
@@ -121,6 +234,18 @@ export interface TutorialStep {
   /** Optional card number or command highlight selector. */
   readonly highlightCardNumber?: string;
   readonly highlightAction?: 'play' | 'reap' | 'fight' | 'action' | 'discard' | 'end-turn' | 'choose-house';
+  /** If true, locks ALL player interactions except the exact guided card/action/house! */
+  readonly strictLock?: boolean;
+  /** Required house when strictLock is active during choose-house. */
+  readonly requiredHouse?: HouseId;
+  /** Animated cursor gesture to show on screen. */
+  readonly cursorMode?: TutorialCursorMode;
+  /** Scripted batch of card numbers dealt directly into player's hand when this step activates! */
+  readonly grantCardsToHand?: readonly string[];
+  /** Mid-battle Crazy-Dave-style comic speaker bust & emotion! */
+  readonly speakerName?: string;
+  readonly speakerBust?: CharacterBustId;
+  readonly emotion?: ComicEmotion;
   /** Declarative trigger key evaluated by tutorial-coach.ts to advance step. */
   readonly completeOn:
     | 'any-play'
@@ -136,6 +261,28 @@ export interface TutorialStep {
   readonly targetCardNumber?: string;
 }
 
+export interface BossTraits {
+  /** Boss centerpiece creatures cannot be Stunned. */
+  readonly stunImmune?: boolean;
+  /** Board-wide destroy effects deal at most N damage to Boss centerpiece creatures instead of destroying them. */
+  readonly wipeDamageCap?: number;
+  /** Maximum Æmber player can steal from Boss per turn. */
+  readonly maxStealPerTurn?: number;
+  /** Passive Æmber generated by Boss at the start of each Boss turn. */
+  readonly passiveAmberPerTurn?: number;
+}
+
+export interface PlayerBoons {
+  /** Extra power during player-initiated fights (e.g. 2-1 Brobnar Arena). */
+  readonly bonusFightPower?: number;
+  /** Extra armor granted to friendly Sanctum/Knight creatures (e.g. 7-3 Remiel pact). */
+  readonly knightsEnterArmored?: number;
+  /** Bonus starting Æmber for player. */
+  readonly startAmber?: number;
+  /** Extra hand draw limit for player. */
+  readonly extraHandSize?: number;
+}
+
 export interface BossPhaseSpec {
   readonly phase: 1 | 2 | 3;
   readonly triggerPlayerCrowns: 0 | 1 | 2;
@@ -143,6 +290,7 @@ export interface BossPhaseSpec {
   readonly quote: string;
   readonly speaker: string;
   readonly speakerCard?: string;
+  readonly bustId?: CharacterBustId;
   readonly effectKey: string;
 }
 
@@ -151,6 +299,7 @@ export interface BossSpec {
   readonly name: string;
   readonly title: string;
   readonly portraitCard: string;
+  readonly bustId?: CharacterBustId;
   readonly passiveDesc: string;
   readonly phases: readonly BossPhaseSpec[];
 }
@@ -161,6 +310,8 @@ export interface BattleMatchConfig {
   readonly crownsToWin?: { readonly player: number; readonly ai: number };
   readonly baseForgeCost?: { readonly player: number; readonly ai: number };
   readonly baseHandLimit?: { readonly player: number; readonly ai: number };
+  /** Optional cap on how many cards can be drawn in Step 5 per turn (for bite-sized tutorial hands or Boss tuning). */
+  readonly drawPerTurnCap?: { readonly player?: number; readonly ai?: number };
   readonly battlelineLimit?: { readonly player: number; readonly ai: number };
   readonly openingHandSize?: { readonly player: number; readonly ai: number };
   readonly skipMulligan?: boolean;
@@ -178,6 +329,8 @@ export interface BattleMatchConfig {
   readonly playerRelics?: readonly string[];
   readonly awakenedRelicId?: string | null;
   readonly boss?: BossSpec;
+  readonly bossTraits?: BossTraits;
+  readonly playerBoons?: PlayerBoons;
   readonly aiProfile?: AiProfile;
   readonly tutorialId?: string;
 }
@@ -207,18 +360,32 @@ export interface RelicDef {
   readonly unlockChapter: CampaignChapterId;
 }
 
+export interface CutsceneSlide {
+  /** Path under ui resources, e.g. 'images/story/cutscene-starfall.webp' */
+  readonly image: string;
+  readonly caption: string;
+  readonly subcaption?: string;
+  readonly speaker?: string;
+  readonly bustId?: CharacterBustId;
+  readonly fx?: 'meteor-shake' | 'jungle-spores' | 'healing-glow' | 'divine-rays';
+}
+
 export interface DialogueLine {
   readonly speaker: string;
   readonly role?: string;
   readonly side: 'left' | 'right' | 'narrator';
   readonly portraitCard?: string;
+  readonly bustId?: CharacterBustId;
+  readonly emotion?: ComicEmotion;
   readonly house?: HouseId | 'neutral';
   readonly text: string;
 }
 
 export interface StageDialogue {
+  readonly openingCutscene?: readonly CutsceneSlide[];
   readonly preBattle: readonly DialogueLine[];
   readonly postVictory?: readonly DialogueLine[];
+  readonly victoryCutscene?: readonly CutsceneSlide[];
 }
 
 export interface StageConfig {
@@ -236,6 +403,7 @@ export interface StageConfig {
   readonly enemyName: string;
   readonly enemyTitle: string;
   readonly enemyPortraitCard: string;
+  readonly enemyBustId?: CharacterBustId;
   readonly enemyHouses: readonly HouseId[];
   readonly enemyCards: readonly string[];
   readonly firstRewardAmber: number;

@@ -303,7 +303,10 @@
           <strong class="archon-name" data-ui-part="ai-deck-name">敌方统御者</strong>
           <div class="archon-houses" data-ui-part="ai-houses"></div>
         </div>
-        <div class="pile-strip" data-ui-part="ai-piles">手牌 6</div>
+        <div class="archon-sub-row">
+          <div class="pile-strip" data-ui-part="ai-piles">手牌 6</div>
+          <div class="boss-traits-row" data-ui-part="boss-traits-row" hidden></div>
+        </div>
       </div>
 
       <!-- AI Dedicated Clickable Deck (opens 3-Col Decklist!), Discard, Chain & Archive Icons -->
@@ -346,14 +349,22 @@
     <!-- Middle Arena: Wide Battlefield + Dedicated Right Activity Feed -->
     <div class="battle-main">
       <div class="battlefield" data-ui-part="battlefield">
-        <!-- Ch1 Micro-Step Spotlight Tutorial Whisper Banner (auto-hidden outside tutorials) -->
+        <!-- Mid-Battle PvZ Crazy-Dave Mini Comic Guide (auto-hidden outside tutorials) -->
         <div class="tutorial-banner" data-ui-part="tutorial-banner" hidden>
-          <div class="tutorial-banner-main">
-            <span class="tutorial-step-pill" data-ui-part="tutorial-step-pill">引导 1/5</span>
+          <div class="tut-comic-bust-wrap">
+            <img class="tut-comic-bust" data-ui-part="tutorial-bust-img" src="images/story/bust-bookton.webp" alt="引导伙伴" />
+          </div>
+          <div class="tut-comic-bubble">
+            <span class="tut-comic-tail" aria-hidden="true"></span>
+            <span class="tut-comic-emotion" data-ui-part="tutorial-emotion" hidden>!</span>
+            <div class="tut-comic-head">
+              <span class="tut-comic-speaker" data-ui-part="tutorial-speaker-name">书顿博士</span>
+              <span class="tutorial-step-pill" data-ui-part="tutorial-step-pill">引导 1/5</span>
+              <button type="button" class="tutorial-dismiss-btn" data-ui-action="tutorial-dismiss">隐藏</button>
+            </div>
             <strong class="tutorial-banner-title" data-ui-part="tutorial-banner-title"></strong>
             <p class="tutorial-banner-text" data-ui-part="tutorial-banner-text"></p>
           </div>
-          <button type="button" class="tutorial-dismiss-btn" data-ui-action="tutorial-dismiss">隐藏引导</button>
         </div>
 
         <!-- Campaign Interactive Minigame & Regional Environment Strip (auto-hidden in PvE/PvP) -->
@@ -416,7 +427,9 @@
 
         <!-- Campaign Boss Phase Dramatic Cutscene Banner -->
         <div class="boss-phase-banner" data-ui-part="boss-phase-banner" data-ui-action="boss-banner-dismiss" hidden>
-          <img class="boss-phase-portrait" data-ui-part="boss-phase-portrait" src="images/cards/037.webp" alt="" />
+          <div class="boss-phase-medallion">
+            <img class="boss-phase-portrait" data-ui-part="boss-phase-portrait" src="images/story/bust-dragon.webp" alt="" />
+          </div>
           <div class="boss-phase-body">
             <span class="boss-phase-tag" data-ui-part="boss-phase-tag">首领阶段 2</span>
             <strong class="boss-phase-title" data-ui-part="boss-phase-title"></strong>
@@ -522,6 +535,9 @@
 
   <!-- Dynamic Battle FX Layer (Flying Aember Crystals, Jagged Damage Starbursts, Clash Sparks) -->
   <div class="fx-layer" data-ui-part="fx-layer" aria-hidden="true"></div>
+
+  <!-- Dynamic Animated Golden Gauntlet Guide Cursor Layer (Tutorial Mode Only) -->
+  <div class="tutorial-cursor-layer" data-ui-part="tutorial-cursor-layer" hidden aria-hidden="true"></div>
   </div><!-- /.battle-stage-viewport -->
 
   <!-- Discard Pile Viewer & Interactive Discard Creature Selector Modal -->
@@ -589,7 +605,7 @@
             <span class="utility-title">再战本关</span>
           </button>
           <button type="button" class="utility utility-back" data-ui-action="battle-campaign-return">
-            <span class="utility-title">返回3D沙盘</span>
+            <span class="utility-title">返回世界星图</span>
           </button>
         </div>
       </div>
@@ -839,8 +855,31 @@
   </div>
 </section>
 
-<!-- Transparent 3D Miniature Diorama Overworld HUD (剧情模式 · 3D 沙盘大地图) -->
-<section class="stage stage-overworld" data-screen="overworld" hidden inert aria-hidden="true">
+<!-- Living Illustrated Crucible World Map + Optional 3D Astrolabe Toggle (剧情模式 · 绘卷星陆) -->
+<section class="stage stage-overworld" data-screen="overworld" data-map-mode="illustrated" hidden inert aria-hidden="true">
+  <!-- Illustrated Planetary Continent World Map Stage (Default View) -->
+  <div class="ow-world-stage" data-ui-part="ow-world-stage">
+    <div class="ow-map-viewport" data-ui-part="ow-map-viewport">
+      <div class="ow-map-transform" data-ui-part="ow-map-transform">
+        <img class="ow-map-img" data-ui-part="ow-map-img" src="images/story/crucible-world-map.webp" alt="熔炉世界七大势力大陆绘卷" draggable="false" />
+        <div class="ow-map-fx-canvas" data-ui-part="ow-map-fx-canvas" aria-hidden="true"></div>
+        <div class="ow-map-trails-layer" data-ui-part="ow-map-trails-layer" aria-hidden="true"></div>
+        <div class="ow-map-nodes-layer" data-ui-part="ow-map-nodes-layer"></div>
+        <div class="ow-map-regions-layer" data-ui-part="ow-map-regions-layer"></div>
+      </div>
+    </div>
+
+    <!-- Floating Illustrated Map Navigation Controls (Zoom Out to World / +/-) -->
+    <div class="ow-map-controls" data-ui-part="ow-map-controls">
+      <button type="button" class="ow-btn ow-btn-gold ow-zoom-world-btn" data-ui-action="ow-zoom-world" data-ui-part="ow-zoom-world-btn">🌍 全境星图</button>
+      <div class="ow-zoom-stepper">
+        <button type="button" class="ow-zoom-step-btn" data-ui-action="ow-zoom-out" aria-label="缩小地图">−</button>
+        <span class="ow-zoom-readout" data-ui-part="ow-map-zoom-val">100%</span>
+        <button type="button" class="ow-zoom-step-btn" data-ui-action="ow-zoom-in" aria-label="放大地图">+</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Top Interactive Chrome Bar -->
   <header class="ow-topbar">
     <div class="ow-top-left">
@@ -858,6 +897,7 @@
     </div>
 
     <div class="ow-top-actions">
+      <button type="button" class="ow-btn ow-btn-map-toggle" data-ui-action="ow-toggle-map-mode" data-ui-part="ow-map-mode-btn" title="切换绘卷世界地图与 3D 星盘沙盘">🗺️ 绘卷星陆 / 3D星盘</button>
       <button type="button" class="ow-btn" data-ui-action="ow-reset-camera">视角复位</button>
       <button type="button" class="ow-btn ow-btn-accent" data-ui-action="ow-open-pods">势力舱库</button>
       <button type="button" class="ow-btn ow-btn-gold" data-ui-action="ow-open-workshop" data-ui-part="ow-workshop-btn">
@@ -872,7 +912,7 @@
     </div>
   </header>
 
-  <!-- Floating 3D Hover Tooltip anchored via node-hovered (screenX, screenY) -->
+  <!-- Floating Stage Hover Tooltip (used by both Illustrated Map & 3D Astrolabe) -->
   <div class="ow-hover-tooltip" data-ui-part="ow-hover-tooltip" hidden aria-hidden="true">
     <div class="ow-tip-head">
       <span class="ow-tip-id" data-ui-part="ow-tip-id">1-1</span>
@@ -885,7 +925,7 @@
     </div>
   </div>
 
-  <!-- Right Stage Briefing Drawer (opens on 3D node-selected OR stage ribbon click) -->
+  <!-- Right Stage Briefing Drawer (opens on Map Landmark OR stage ribbon click) -->
   <aside class="ow-stage-drawer" data-ui-part="ow-stage-drawer" hidden aria-label="关卡简报">
     <div class="ow-drawer-head">
       <div class="ow-drawer-badges">
@@ -901,7 +941,9 @@
       <p class="ow-drawer-sub" data-ui-part="ow-drawer-sub"></p>
 
       <div class="ow-enemy-card">
-        <img class="ow-enemy-portrait" data-ui-part="ow-enemy-portrait" src="images/cards/351.webp" alt="" />
+        <div class="ow-enemy-medallion">
+          <img class="ow-enemy-portrait" data-ui-part="ow-enemy-portrait" src="images/story/bust-witch.webp" alt="" />
+        </div>
         <div class="ow-enemy-meta">
           <span class="ow-enemy-label">敌方首领 / 守卫</span>
           <strong class="ow-enemy-name" data-ui-part="ow-enemy-name"></strong>
@@ -961,41 +1003,78 @@
   <!-- Overworld Floating Status Toast -->
   <div class="ow-toast" data-ui-part="ow-toast" hidden></div>
 
-  <!-- Visual Novel Dialogue Theater Overlay (Mahogany & Burnished Gold) -->
+  <!-- Illustrated Cinematic Storyboard Cutscene Player -->
+  <div class="battle-overlay ow-cutscene-overlay" data-ui-part="ow-cutscene-modal" hidden inert aria-hidden="true">
+    <div class="ow-cutscene-stage" data-ui-part="ow-cutscene-stage">
+      <img class="ow-cutscene-img" data-ui-part="ow-cutscene-img" src="images/story/cutscene-starfall.webp" alt="剧情过场绘卷" />
+      <div class="ow-cutscene-vignette" aria-hidden="true"></div>
+      <div class="ow-cutscene-fx" data-ui-part="ow-cutscene-fx" aria-hidden="true">
+        <span class="cs-mote m1"></span>
+        <span class="cs-mote m2"></span>
+        <span class="cs-mote m3"></span>
+        <span class="cs-mote m4"></span>
+        <span class="cs-mote m5"></span>
+        <span class="cs-mote m6"></span>
+        <span class="cs-mote m7"></span>
+        <span class="cs-mote m8"></span>
+      </div>
+
+      <div class="ow-cutscene-caption-box" data-ui-part="ow-cutscene-caption-box">
+        <div class="ow-cutscene-speaker-row" data-ui-part="ow-cutscene-speaker-row" hidden>
+          <div class="ow-cutscene-bust-ring">
+            <img class="ow-cutscene-bust" data-ui-part="ow-cutscene-bust" src="images/story/bust-archon.webp" alt="" />
+          </div>
+          <span class="ow-cutscene-speaker" data-ui-part="ow-cutscene-speaker"></span>
+        </div>
+        <p class="ow-cutscene-caption" data-ui-part="ow-cutscene-caption"></p>
+        <p class="ow-cutscene-subcaption" data-ui-part="ow-cutscene-subcaption" hidden></p>
+        <span class="ow-cutscene-progress" data-ui-part="ow-cutscene-progress">1 / 1</span>
+      </div>
+
+      <div class="ow-cutscene-actions">
+        <button type="button" class="ow-comic-btn" data-ui-action="ow-cutscene-skip">跳过过场</button>
+        <button type="button" class="ow-comic-btn is-primary" data-ui-action="ow-cutscene-next" data-ui-part="ow-cutscene-next-btn">下一页 ▸</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PvZ「疯狂戴夫」式 Frameless Painted Bust + Comic Speech Bubble Theater -->
   <div class="battle-overlay ow-dialogue-overlay" data-ui-part="ow-dialogue-modal" hidden inert aria-hidden="true">
     <div class="ow-dialogue-stage">
       <!-- Victory Rewards Celebration Strip (visible in postVictory mode) -->
       <div class="ow-dialogue-rewards" data-ui-part="ow-dialogue-rewards" hidden></div>
 
-      <div class="ow-portraits-row">
+      <div class="ow-comic-theater">
+        <!-- Left Frameless Waist-Up Character Bust -->
         <div class="ow-portrait-slot ow-portrait-left" data-ui-part="ow-dlg-left">
-          <img class="ow-portrait-img" data-ui-part="ow-dlg-left-img" src="images/cards/139.webp" alt="" />
+          <img class="ow-portrait-img" data-ui-part="ow-dlg-left-img" src="images/story/bust-bookton.webp" alt="" />
           <span class="ow-portrait-name" data-ui-part="ow-dlg-left-name"></span>
         </div>
-        <div class="ow-portrait-slot ow-portrait-right" data-ui-part="ow-dlg-right">
-          <img class="ow-portrait-img" data-ui-part="ow-dlg-right-img" src="images/cards/350.webp" alt="" />
-          <span class="ow-portrait-name" data-ui-part="ow-dlg-right-name"></span>
-        </div>
-      </div>
 
-      <div class="chest ow-dialogue-box" data-ui-part="ow-dlg-box">
-        <img class="corner tl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
-        <img class="corner tr" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
-        <img class="corner bl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
-        <img class="corner br" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
-        <div class="chest-well ow-dialogue-well">
-          <div class="ow-dlg-head">
-            <div class="ow-dlg-speaker-group">
-              <strong class="ow-dlg-speaker" data-ui-part="ow-dlg-speaker"></strong>
-              <span class="ow-dlg-role" data-ui-part="ow-dlg-role"></span>
+        <!-- Bold Comic Speech Bubble / Golden Narrator Scroll -->
+        <div class="ow-dialogue-box" data-ui-part="ow-dlg-box" data-side="left" data-house="neutral">
+          <div class="ow-dlg-tail" data-ui-part="ow-dlg-tail" aria-hidden="true"></div>
+          <span class="ow-dlg-emotion" data-ui-part="ow-dlg-emotion" hidden>!</span>
+          <div class="ow-dlg-ribbon">
+            <strong class="ow-dlg-speaker" data-ui-part="ow-dlg-speaker"></strong>
+            <span class="ow-dlg-role" data-ui-part="ow-dlg-role"></span>
+          </div>
+          <div class="ow-dialogue-well">
+            <p class="ow-dlg-text" data-ui-part="ow-dlg-text"></p>
+            <div class="ow-dlg-footer">
+              <span class="ow-dlg-progress" data-ui-part="ow-dlg-progress">1 / 3</span>
+              <div class="ow-dlg-actions">
+                <button type="button" class="ow-comic-btn" data-ui-action="ow-dlg-skip">跳过剧情</button>
+                <button type="button" class="ow-comic-btn is-primary" data-ui-action="ow-dlg-next" data-ui-part="ow-dlg-next-btn">继续 ▸</button>
+              </div>
             </div>
-            <span class="ow-dlg-progress" data-ui-part="ow-dlg-progress">1 / 3</span>
           </div>
-          <p class="ow-dlg-text" data-ui-part="ow-dlg-text"></p>
-          <div class="ow-dlg-actions">
-            <button type="button" class="ow-btn" data-ui-action="ow-dlg-skip">跳过剧情</button>
-            <button type="button" class="ow-btn ow-btn-gold" data-ui-action="ow-dlg-next" data-ui-part="ow-dlg-next-btn">继续 →</button>
-          </div>
+        </div>
+
+        <!-- Right Frameless Waist-Up Character Bust -->
+        <div class="ow-portrait-slot ow-portrait-right" data-ui-part="ow-dlg-right">
+          <img class="ow-portrait-img" data-ui-part="ow-dlg-right-img" src="images/story/bust-witch.webp" alt="" />
+          <span class="ow-portrait-name" data-ui-part="ow-dlg-right-name"></span>
         </div>
       </div>
     </div>
@@ -1071,7 +1150,9 @@
       <img class="corner br" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
       <div class="chest-well ow-meta-well">
         <header class="dl-header">
-          <img class="modal-crown-icon" src="images/icon-amber.svg" alt="" aria-hidden="true" />
+          <div class="ow-workshop-bust-ring">
+            <img class="ow-workshop-bust" data-ui-part="ow-workshop-bust" src="images/story/bust-gluk.webp" alt="商人格鲁克" />
+          </div>
           <div class="dl-head-titles">
             <h3 class="dl-title">蝰蜳琥珀工坊 · 商人格鲁克</h3>
             <span class="dl-meta" data-ui-part="ow-shop-subtitle">「等价交换，童叟无欺！」· 当前晶化琥珀 0</span>
