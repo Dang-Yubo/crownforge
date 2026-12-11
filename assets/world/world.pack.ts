@@ -50,7 +50,9 @@ export default definePack({
       module: { specifier: './world.pack.ts', export: 'scene' },
       config: {
         scene: { $asset: guidText(assetGuid(PACKAGE_IDS.scene, 'scene/showcase')) },
-        children: [],
+        children: [
+          { $asset: guidText(assetGuid(PACKAGE_IDS.overworld, 'plugin/overworld')) },
+        ],
       },
     },
   }),
