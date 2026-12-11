@@ -6,6 +6,8 @@ export * from './campaign-pods.ts';
 export * from './campaign-relics.ts';
 export * from './campaign-storage.ts';
 export * from './campaign-dialogues.ts';
+export * from './tutorial-coach.ts';
+export * from './minigame-modes.ts';
 export { STAGES_CH1_4 } from './stages-ch1-4.ts';
 export { STAGES_CH5_8 } from './stages-ch5-8.ts';
 
