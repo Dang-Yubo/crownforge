@@ -1,4 +1,5 @@
 import type { UiInstance } from '@forgeax/engine/ui';
+import type { BattleMatchConfig, EnvironmentId, StageConfig } from '../shared/campaign-contracts.ts';
 import {
   KEYFORGE_CARDS,
   KEYFORGE_HOUSES,
@@ -18,6 +19,7 @@ import {
   cancelPendingChoice,
   chainDrawPenalty,
   chooseHouse,
+  chooseSecondaryHouse,
   createBattleState,
   creatureHasActionAbility,
   creatureKeywords,
@@ -25,12 +27,15 @@ import {
   endTurn,
   fightWithCreature,
   getCreaturePower,
+  getCrownsToWin,
   getEligibleFightTargets,
   getEligibleHousesToChoose,
+  getEligibleSecondaryHouses,
   getForgeCost,
   getRemainingArmor,
   HOUSE_NAMES_ZH,
   isBattlelineFull,
+  isHouseActive,
   isInCheck,
   MAX_BATTLELINE_CREATURES,
   playHandCard,
@@ -43,6 +48,26 @@ import {
   useCreatureAction,
 } from '../game/battle-engine.ts';
 import type { ArtifactInPlay, BattleFxEvent, BattleState, CardInstance, CreatureInPlay, PlayerSide } from '../game/battle-types.ts';
+import {
+  advanceTutorialOnAction,
+  crackVaultCrate,
+  deployImpOffer,
+  dismissTutorialBanner,
+  ensureCampaignHooksRegistered,
+  finishLastStandPrep,
+  getActiveTutorialStep,
+  getPuzzleHint,
+  getTutorialSteps,
+  loadCampaignSave,
+  resolveDevilBargain,
+  setBattleSpeed,
+  useBoulderThrow,
+  type BossCutscenePayload,
+  type BoulderThrowKind,
+  type DevilBargainOffer,
+  type ImpOffer,
+  type VaultCrateSlot,
+} from '../game/campaign/index.ts';
 import { getAllDecks, saveOrUpdateDeck } from '../game/deck-storage.ts';
 import {
   generateRandomArchonDeck,
@@ -52,6 +77,30 @@ import {
 import { defaultPvpServerUrl, PvpClient } from '../game/pvp-client.ts';
 import type { DecklistModalController } from './decklist-modal.ts';
 import { sfx } from './sfx.ts';
+
+const ENVIRONMENT_LABELS: Readonly<Record<EnvironmentId, string>> = {
+  none: '',
+  'volcanic-rockfall': '🌋 熔岩落石：每第 3 回合开始，所有非侧翼生物受 1 点伤害',
+  'blackmarket-tax': '💰 黑市暗税：回合结束时持有 ≥8 琥珀将向对手渗漏 1 琥珀',
+  'quantum-surge': '⚡ 量子涌动：每回合双方打出的第 1 张行动牌额外抽 1 牌',
+  'orbital-scan': '🛰 轨道扫描：手牌含 ≥2 张同势力牌时，本回合首个登场生物重整入场',
+  'soul-tax': '💀 灵魂税：每回合首个被摧毁生物的操控者失 1 琥珀、对手 +1 琥珀',
+  'holy-blessing': '✨ 圣光赐福：每回合首次治疗受伤生物额外 +1 琥珀',
+  'spire-allies': '✦ 锻塔盟友：七族友军每回合轮替为你降下专属赐福',
+};
+
+const BOWLING_LABELS: Readonly<Record<BoulderThrowKind, string>> = {
+  boulder: '🪨 苍穹滚石 (6伤贯穿)',
+  barrel: '🛢 烈焰酒桶 (3伤溅射)',
+  horn: '📯 震荡号角 (互换敌阵)',
+};
+
+export interface CampaignBattleResult {
+  readonly won: boolean;
+  readonly turns: number;
+  readonly playerCrowns: number;
+  readonly aiCrowns: number;
+}
 
 const HOUSE_ICON: Record<HouseId, string> = Object.fromEntries(
   KEYFORGE_HOUSES.map((h) => [h.id, h.icon]),
@@ -70,6 +119,11 @@ function rarityFrameFile(r: RarityZh): string {
 export interface BattleUiController {
   openSetup(preselectPlayerDeckId?: string): void;
   openPvpLobby(): void;
+  startCampaignStage(
+    stage: StageConfig,
+    playerDeck: ArchonDeck,
+    onExit: (result: CampaignBattleResult) => void,
+  ): void;
   dispose(): void;
 }
 
@@ -85,6 +139,7 @@ export function installBattleUi(
     openRulebook(): void;
   },
 ): BattleUiController {
+  ensureCampaignHooksRegistered();
   const doc = root.ownerDocument;
   const win = doc.defaultView;
   const setupScreen = root.querySelector<HTMLElement>('[data-screen="pve-setup"]');
@@ -121,6 +176,7 @@ export function installBattleUi(
   const battlefieldEl = part<HTMLElement>('battlefield');
   const aiCrownImg = part<HTMLImageElement>('ai-crown-img');
   const aiCrownBox = aiCrownImg.closest<HTMLElement>('.archon-crown-box');
+  const aiCrownGoalEl = part<HTMLElement>('ai-crown-goal');
   const aiAmberBox = part<HTMLElement>('ai-amber-box');
   const aiAmberEl = part<HTMLElement>('ai-amber');
   const aiForgeCostEl = part<HTMLElement>('ai-forge-cost');
@@ -140,12 +196,24 @@ export function installBattleUi(
   const aiArchiveTextEl = part<HTMLElement>('ai-archive-text');
   const aiArtifactsEl = part<HTMLElement>('ai-artifacts');
   const aiBattlelineEl = part<HTMLElement>('ai-battleline');
+  const speedToggleBtn = part<HTMLButtonElement>('battle-speed-btn');
   const sfxToggleBtn = part<HTMLButtonElement>('battle-sfx-btn');
   const syncSfxLabel = () => {
     sfxToggleBtn.textContent = sfx.isMuted() ? '音效:关' : '音效:开';
     sfxToggleBtn.classList.toggle('is-muted', sfx.isMuted());
   };
   syncSfxLabel();
+
+  const tutorialBannerEl = part<HTMLElement>('tutorial-banner');
+  const tutorialStepPillEl = part<HTMLElement>('tutorial-step-pill');
+  const tutorialTitleEl = part<HTMLElement>('tutorial-banner-title');
+  const tutorialTextEl = part<HTMLElement>('tutorial-banner-text');
+  const minigameStripEl = part<HTMLElement>('minigame-strip');
+  const bossPhaseBannerEl = part<HTMLElement>('boss-phase-banner');
+  const bossPhasePortraitEl = part<HTMLImageElement>('boss-phase-portrait');
+  const bossPhaseTagEl = part<HTMLElement>('boss-phase-tag');
+  const bossPhaseTitleEl = part<HTMLElement>('boss-phase-title');
+  const bossPhaseQuoteEl = part<HTMLElement>('boss-phase-quote');
 
   const turnNumEl = part<HTMLElement>('turn-number');
   const turnSideEl = part<HTMLElement>('turn-side');
@@ -164,6 +232,7 @@ export function installBattleUi(
   const playerArtifactsEl = part<HTMLElement>('player-artifacts');
   const playerCrownImg = part<HTMLImageElement>('player-crown-img');
   const playerCrownBox = playerCrownImg.closest<HTMLElement>('.archon-crown-box');
+  const playerCrownGoalEl = part<HTMLElement>('player-crown-goal');
   const playerAmberBox = part<HTMLElement>('player-amber-box');
   const playerAmberEl = part<HTMLElement>('player-amber');
   const playerForgeCostEl = part<HTMLElement>('player-forge-cost');
@@ -218,6 +287,9 @@ export function installBattleUi(
   const gameoverModal = part<HTMLElement>('battle-gameover-modal');
   const gameoverTitleEl = part<HTMLElement>('gameover-title');
   const gameoverSummaryEl = part<HTMLElement>('gameover-summary');
+  const gameoverPveActionsEl = part<HTMLElement>('gameover-pve-actions');
+  const gameoverCampaignActionsEl = part<HTMLElement>('gameover-campaign-actions');
+  const gameoverClaimBtnEl = part<HTMLButtonElement>('gameover-claim-btn');
 
   const handTpl = root.querySelector<HTMLTemplateElement>('template[data-ui-template="battle-hand-card"]');
   const creatureTpl = root.querySelector<HTMLTemplateElement>('template[data-ui-template="battle-creature"]');
@@ -247,12 +319,39 @@ export function installBattleUi(
   let forgeFinaleInProgress = false;
 
   let state: BattleState | null = null;
+  let activeCampaign: {
+    stage: StageConfig;
+    playerDeck: ArchonDeck;
+    onExit: (result: CampaignBattleResult) => void;
+    lastShownBossKey: string;
+    puzzleHintVisible: boolean;
+    selectedBowlingThrow: BoulderThrowKind | null;
+  } | null = null;
+  let currentBattleSpeed: 1 | 2 = loadCampaignSave().battleSpeed;
   let selectedItem: { kind: 'hand' | 'creature' | 'artifact'; uid: string } | null = null;
   let aiTimer: ReturnType<typeof setTimeout> | null = null;
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
   let cutsceneTimer: ReturnType<typeof setTimeout> | null = null;
   let cardFlyTimer: ReturnType<typeof setTimeout> | null = null;
+  let bossBannerTimer: ReturnType<typeof setTimeout> | null = null;
   let lastRenderedVisualId = 0;
+
+  const syncSpeedBtn = () => {
+    const save = loadCampaignSave();
+    const speedUnlocked = Boolean(activeCampaign) && save.unlockedSystems.includes('relic-slot-2');
+    currentBattleSpeed = save.battleSpeed;
+    speedToggleBtn.hidden = !speedUnlocked;
+    speedToggleBtn.textContent = currentBattleSpeed === 2 ? '2x 加速' : '1x 常规';
+    speedToggleBtn.classList.toggle('is-fast', currentBattleSpeed === 2);
+  };
+
+  const isCreatureFogHidden = (st: BattleState, side: PlayerSide, cr: CreatureInPlay): boolean => {
+    if (side !== 'ai' || st.matchConfig?.minigameId !== 'fog-of-shadows') return false;
+    const bag = st.customState ?? {};
+    if (bag.lightningActive === true) return false;
+    const revealed = Array.isArray(bag.fogRevealedUids) ? (bag.fogRevealedUids as string[]) : [];
+    return !revealed.includes(cr.uid);
+  };
 
   // Track newly summoned permanent UIDs so they play the heavy Hearthstone slam entrance
   const recentlySummonedUids = new Set<string>();
@@ -308,6 +407,7 @@ export function installBattleUi(
     if (toastTimer !== null) { clearTimeout(toastTimer); toastTimer = null; }
     if (cutsceneTimer !== null) { clearTimeout(cutsceneTimer); cutsceneTimer = null; }
     if (cardFlyTimer !== null) { clearTimeout(cardFlyTimer); cardFlyTimer = null; }
+    if (bossBannerTimer !== null) { clearTimeout(bossBannerTimer); bossBannerTimer = null; }
   };
 
   const setModalOpen = (modal: HTMLElement, open: boolean) => {
@@ -1555,11 +1655,18 @@ export function installBattleUi(
     saveRandomBtn.hidden = !isTempSelected || alreadySaved;
   };
 
-  const renderHouseBadges = (container: HTMLElement, houses: readonly HouseId[], activeHouse: HouseId | null, isActiveSide: boolean) => {
+  const renderHouseBadges = (
+    container: HTMLElement,
+    houses: readonly HouseId[],
+    activeHouse: HouseId | null,
+    isActiveSide: boolean,
+    secondaryHouse: HouseId | null = null,
+  ) => {
     const nodes: HTMLElement[] = [];
     for (const h of houses) {
+      const active = isActiveSide && (activeHouse === h || secondaryHouse === h);
       const chip = doc.createElement('span');
-      chip.className = 'archon-house-chip' + (isActiveSide && activeHouse === h ? ' active' : '');
+      chip.className = 'archon-house-chip' + (active ? ' active' : '');
       const img = doc.createElement('img');
       img.src = houseSrc(h);
       img.alt = HOUSE_NAMES_ZH[h];
@@ -1572,8 +1679,9 @@ export function installBattleUi(
     container.replaceChildren(...nodes);
   };
 
-  const renderCrownProgress = (imgEl: HTMLImageElement, crowns: number, justForged: boolean) => {
-    imgEl.src = crownSrc(crowns);
+  const renderCrownProgress = (imgEl: HTMLImageElement, crowns: number, justForged: boolean, targetCrowns = 3) => {
+    const displayCrowns = crowns >= targetCrowns ? 3 : Math.max(0, Math.min(2, crowns));
+    imgEl.src = crownSrc(displayCrowns);
     imgEl.classList.toggle('just-forged', justForged);
   };
 
@@ -1588,6 +1696,7 @@ export function installBattleUi(
       return;
     }
     const nodes: HTMLElement[] = [];
+    const tutStep = getActiveTutorialStep(state);
     for (const art of artifacts) {
       const frag = artifactTpl.content.cloneNode(true) as DocumentFragment;
       const btn = frag.querySelector<HTMLButtonElement>('.b-artifact')!;
@@ -1597,8 +1706,17 @@ export function installBattleUi(
       btn.classList.toggle('exhausted', art.exhausted);
       const usable = side === 'player' && canUseArtifact(state, 'player', art);
       const isTarget = state.pending?.kind === 'artifact-target' && Boolean(state.pending.validArtifactUids?.includes(art.uid));
+      const spotlightArt =
+        side === 'player' &&
+        usable &&
+        Boolean(
+          tutStep &&
+          tutStep.highlightAction === 'action' &&
+          (!tutStep.highlightCardNumber || tutStep.highlightCardNumber === art.card.number),
+        );
       btn.classList.toggle('usable', usable);
       btn.classList.toggle('targetable', isTarget);
+      btn.classList.toggle('tutorial-spotlight', spotlightArt);
       btn.classList.toggle('just-summoned', recentlySummonedUids.has(art.uid));
       btn.classList.toggle('selected', selectedItem?.kind === 'artifact' && selectedItem.uid === art.uid);
 
@@ -1664,12 +1782,21 @@ export function installBattleUi(
       nodes.push(makeFlankGhost(creatures.length === 0 ? '放入战线' : '← 左翼'));
     }
 
-    for (const cr of creatures) {
+    const tutStep = getActiveTutorialStep(state);
+    const tractorBeams =
+      side === 'player' && state.matchConfig?.minigameId === 'saucer-whack' && Array.isArray(state.customState?.tractorBeamIndices)
+        ? (state.customState!.tractorBeamIndices as number[])
+        : [];
+    const bowlingAiming = side === 'ai' && Boolean(activeCampaign?.selectedBowlingThrow);
+
+    for (let crIdx = 0; crIdx < creatures.length; crIdx += 1) {
+      const cr = creatures[crIdx]!;
       const frag = creatureTpl.content.cloneNode(true) as DocumentFragment;
       const btn = frag.querySelector<HTMLButtonElement>('.b-creature')!;
       btn.setAttribute('data-side', side);
       btn.setAttribute('data-creature-uid', cr.uid);
-      btn.setAttribute('aria-label', cr.card.name);
+      const fogHidden = isCreatureFogHidden(state, side, cr);
+      btn.setAttribute('aria-label', fogHidden ? '迷雾中的敌方生物' : cr.card.name);
 
       const frameImg = btn.querySelector<HTMLImageElement>('.b-creature-frame')!;
       frameImg.src = resolveAsset(rarityFrameFile(cr.card.rarity));
@@ -1682,19 +1809,32 @@ export function installBattleUi(
       const usable = side === 'player' && canUseCreature(state, 'player', cr);
       const isTarget = validTargets.includes(cr.uid);
       const isAttackHovered = attackDrag?.active && attackDrag.hoveredTargetUid === cr.uid;
+      const spotlightCr =
+        side === 'player' &&
+        usable &&
+        Boolean(
+          tutStep &&
+          (tutStep.highlightAction === 'reap' || tutStep.highlightAction === 'fight' || tutStep.highlightAction === 'action') &&
+          (!tutStep.highlightCardNumber || tutStep.highlightCardNumber === cr.card.number) &&
+          (tutStep.highlightAction !== 'fight' || canCreatureFight(state, 'player', cr)),
+        );
 
       btn.classList.toggle('exhausted', cr.exhausted);
       btn.classList.toggle('usable', usable);
-      btn.classList.toggle('taunt', kw.taunt);
-      btn.classList.toggle('elusive', kw.elusive && !cr.elusiveUsedThisTurn);
+      btn.classList.toggle('taunt', !fogHidden && kw.taunt);
+      btn.classList.toggle('elusive', !fogHidden && kw.elusive && !cr.elusiveUsedThisTurn);
       btn.classList.toggle('targetable', isTarget);
       btn.classList.toggle('attack-hover', Boolean(isAttackHovered));
+      btn.classList.toggle('fog-hidden', fogHidden);
+      btn.classList.toggle('tractor-locked', tractorBeams.includes(crIdx));
+      btn.classList.toggle('bowling-target', bowlingAiming);
+      btn.classList.toggle('tutorial-spotlight', spotlightCr);
       btn.classList.toggle('just-summoned', recentlySummonedUids.has(cr.uid));
       btn.classList.toggle('selected', selectedItem?.kind === 'creature' && selectedItem.uid === cr.uid);
 
       const artImg = btn.querySelector<HTMLImageElement>('.b-creature-art')!;
       artImg.src = cardArtSrc(cr.card.number);
-      artImg.alt = cr.card.name;
+      artImg.alt = fogHidden ? '迷雾潜伏单位' : cr.card.name;
       artImg.draggable = false;
 
       const houseImg = btn.querySelector<HTMLImageElement>('.b-creature-house-img')!;
@@ -1703,7 +1843,7 @@ export function installBattleUi(
 
       // Top-left captured Æmber (icon + floating number ONLY, no text!)
       const capEl = btn.querySelector<HTMLElement>('.b-creature-cap')!;
-      if (cr.capturedAmber > 0) {
+      if (!fogHidden && cr.capturedAmber > 0) {
         capEl.hidden = false;
         capEl.querySelector<HTMLElement>('.b-cap-num')!.textContent = String(cr.capturedAmber);
       } else {
@@ -1713,7 +1853,7 @@ export function installBattleUi(
       // Top-right Upgrade attachment indicator badge!
       const upgEl = btn.querySelector<HTMLElement>('.b-creature-upg');
       if (upgEl) {
-        if (cr.upgrades.length > 0) {
+        if (!fogHidden && cr.upgrades.length > 0) {
           upgEl.hidden = false;
           upgEl.querySelector<HTMLElement>('.b-upg-num')!.textContent = String(cr.upgrades.length);
           btn.classList.add('has-upgrades');
@@ -1723,15 +1863,15 @@ export function installBattleUi(
         }
       }
 
-      btn.querySelector<HTMLElement>('.b-creature-stun')!.hidden = !cr.stunned;
+      btn.querySelector<HTMLElement>('.b-creature-stun')!.hidden = fogHidden || !cr.stunned;
 
       // Bottom 3 stat badges: Attack (effective Power), Armor (center, only when >0), Remaining HP (power - damage)
       const atkVal = btn.querySelector<HTMLElement>('.b-stat-atk-val')!;
-      atkVal.textContent = String(pow);
-      atkVal.classList.toggle('buffed', pow > (cr.card.power ?? 0));
+      atkVal.textContent = fogHidden ? '?' : String(pow);
+      atkVal.classList.toggle('buffed', !fogHidden && pow > (cr.card.power ?? 0));
 
       const armBadge = btn.querySelector<HTMLElement>('.b-stat-arm')!;
-      if (remArm > 0) {
+      if (!fogHidden && remArm > 0) {
         armBadge.hidden = false;
         armBadge.querySelector<HTMLElement>('.b-stat-arm-val')!.textContent = String(remArm);
       } else {
@@ -1739,8 +1879,8 @@ export function installBattleUi(
       }
 
       const hpVal = btn.querySelector<HTMLElement>('.b-stat-hp-val')!;
-      hpVal.textContent = String(remHp);
-      hpVal.classList.toggle('wounded', cr.damage > 0);
+      hpVal.textContent = fogHidden ? '?' : String(remHp);
+      hpVal.classList.toggle('wounded', !fogHidden && cr.damage > 0);
 
       nodes.push(btn);
     }
@@ -1757,6 +1897,7 @@ export function installBattleUi(
     if (!state) return;
     const p = state.players.player;
     const archivePickIds = state.pending?.kind === 'hand-archive' ? (state.pending.validHandUids ?? []) : [];
+    const tutStep = getActiveTutorialStep(state);
     const nodes: HTMLElement[] = [];
     for (const inst of p.hand) {
       const frag = handTpl.content.cloneNode(true) as DocumentFragment;
@@ -1764,10 +1905,21 @@ export function installBattleUi(
       btn.setAttribute('data-hand-uid', inst.uid);
       btn.draggable = false;
       const playable = canPlayHandCard(state, 'player', inst);
+      const discardable = canDiscardHandCard(state, 'player', inst);
       const archivePick = archivePickIds.includes(inst.uid);
+      const spotlightHand = Boolean(
+        tutStep &&
+        ((tutStep.highlightAction === 'play' &&
+          playable &&
+          (!tutStep.highlightCardNumber || tutStep.highlightCardNumber === inst.card.number)) ||
+          (tutStep.highlightAction === 'discard' &&
+            discardable &&
+            (!tutStep.highlightCardNumber || tutStep.highlightCardNumber === inst.card.number))),
+      );
 
       btn.classList.toggle('playable', playable);
       btn.classList.toggle('archive-pick', archivePick);
+      btn.classList.toggle('tutorial-spotlight', spotlightHand);
       btn.classList.toggle('dragging-source', dragState?.active === true && dragState.uid === inst.uid);
       btn.classList.toggle('selected', selectedItem?.kind === 'hand' && selectedItem.uid === inst.uid);
 
@@ -1842,9 +1994,23 @@ export function installBattleUi(
 
     const needsMyMulligan = state.phase === 'mulligan' && !state.mulliganDone.player;
     const needsMyForgeSplit = state.activeSide === 'player' && state.pending?.kind === 'forge-split';
-    const needsMyDecision = needsMyMulligan || needsMyForgeSplit || (
-      state.activeSide === 'player' && state.pending === null && (state.phase === 'choose-house' || state.phase === 'archive-choice')
-    );
+    const eligibleSecondary =
+      state.activeSide === 'player' &&
+      state.pending === null &&
+      state.phase === 'main' &&
+      Boolean(state.matchConfig?.dualHousePerTurn) &&
+      Boolean(state.activeHouse) &&
+      !state.secondaryActiveHouse
+        ? getEligibleSecondaryHouses(state, 'player')
+        : [];
+    const needsSecondaryHouse = eligibleSecondary.length > 0;
+    const needsMyDecision =
+      needsMyMulligan ||
+      needsMyForgeSplit ||
+      needsSecondaryHouse ||
+      (state.activeSide === 'player' &&
+        state.pending === null &&
+        (state.phase === 'choose-house' || state.phase === 'archive-choice'));
 
     if (!needsMyDecision) {
       centerDecisionEl.hidden = true;
@@ -1854,7 +2020,7 @@ export function installBattleUi(
       return;
     }
 
-    const phaseKey = `${state.turn}:${state.phase}:${state.pending?.kind ?? ''}`;
+    const phaseKey = `${state.turn}:${state.phase}:${state.pending?.kind ?? ''}:${needsSecondaryHouse ? 'sec' : ''}`;
     if (phaseKey !== lastDecisionPhase) {
       lastDecisionPhase = phaseKey;
       decisionHidden = false;
@@ -1865,6 +2031,8 @@ export function installBattleUi(
       decisionRestorePill.hidden = false;
       decisionRestorePill.textContent = needsMyForgeSplit
         ? '返回选择熔铸琥珀来源'
+        : needsSecondaryHouse
+        ? '返回选择第二激活势力'
         : state.phase === 'choose-house'
         ? '返回选择激活势力'
         : state.phase === 'archive-choice'
@@ -1875,6 +2043,50 @@ export function installBattleUi(
 
     decisionRestorePill.hidden = true;
     const p = state.players.player;
+
+    if (needsSecondaryHouse) {
+      const displayHouses = [...new Set<HouseId>([...p.houses, ...eligibleSecondary])];
+      decisionTitleEl.textContent = '双势超载 · 请选择第二激活势力';
+      decisionSubEl.textContent = `已激活【${HOUSE_NAMES_ZH[state.activeHouse!]}】· 再选 1 个势力，本回合两大势力卡牌同时可用！`;
+      const orbs = doc.createElement('div');
+      orbs.className = 'house-orbs-row';
+      for (const h of displayHouses) {
+        const allowed = eligibleSecondary.includes(h);
+        const handCnt = p.hand.filter((c) => c.card.houseId === h).length;
+        const boardCnt = p.battleline.filter((c) => c.card.houseId === h && !c.exhausted).length +
+          p.artifacts.filter((a) => a.card.houseId === h && !a.exhausted).length;
+        const orb = doc.createElement('button');
+        orb.type = 'button';
+        orb.className = 'house-orb-btn house-pick-btn';
+        orb.disabled = !allowed;
+        orb.setAttribute('data-battle-cmd', 'choose-secondary-house');
+        orb.setAttribute('data-battle-val', h);
+
+        const halo = doc.createElement('span');
+        halo.className = 'house-orb-floor-glow';
+        halo.setAttribute('aria-hidden', 'true');
+
+        const img = doc.createElement('img');
+        img.className = 'house-orb-logo';
+        img.src = houseSrc(h);
+        img.alt = HOUSE_NAMES_ZH[h];
+        img.draggable = false;
+
+        const name = doc.createElement('strong');
+        name.className = 'house-orb-name';
+        name.textContent = HOUSE_NAMES_ZH[h];
+
+        const stat = doc.createElement('span');
+        stat.className = 'house-orb-stat';
+        stat.textContent = h === state.activeHouse ? '主势力已激活' : `手牌 ${handCnt} · 可用场上 ${boardCnt}`;
+
+        orb.append(halo, img, name, stat);
+        orbs.append(orb);
+      }
+      decisionBodyEl.replaceChildren(orbs);
+      centerDecisionEl.hidden = false;
+      return;
+    }
 
     if (needsMyForgeSplit && state.pending) {
       const cost = Number(state.pending.extra?.cost ?? 6);
@@ -1935,6 +2147,7 @@ export function installBattleUi(
       decisionSubEl.textContent = eligibleHouses.length < displayHouses.length
         ? '受场上/卡牌效果限制，仅高亮势力为本回合合法选项'
         : '点击任意势力徽章，本回合可打出、弃置并使用该势力的全部卡牌';
+      const tutStep = getActiveTutorialStep(state);
       const orbs = doc.createElement('div');
       orbs.className = 'house-orbs-row';
       for (const h of displayHouses) {
@@ -1944,7 +2157,13 @@ export function installBattleUi(
           p.artifacts.filter((a) => a.card.houseId === h && !a.exhausted).length;
         const orb = doc.createElement('button');
         orb.type = 'button';
-        orb.className = 'house-orb-btn house-pick-btn';
+        const spotlightHouse = Boolean(
+          allowed &&
+          tutStep &&
+          tutStep.highlightAction === 'choose-house' &&
+          (!tutStep.targetCardNumber || tutStep.targetCardNumber === h),
+        );
+        orb.className = 'house-orb-btn house-pick-btn' + (spotlightHouse ? ' tutorial-spotlight' : '');
         orb.disabled = !allowed;
         orb.setAttribute('data-battle-cmd', 'choose-house');
         orb.setAttribute('data-battle-val', h);
@@ -2009,6 +2228,7 @@ export function installBattleUi(
       return;
     }
     const p = state.players.player;
+    const tutStep = getActiveTutorialStep(state);
     const btns: HTMLButtonElement[] = [];
     let anchor: HTMLElement | null = null;
     let placeAbove = false;
@@ -2019,17 +2239,24 @@ export function installBattleUi(
       placeAbove = true;
       if (inst) {
         if (canPlayHandCard(state, 'player', inst)) {
-          btns.push(makeActionBtn(`打出${inst.card.amber > 0 ? ` (+${inst.card.amber})` : ''}`, 'play-hand', inst.uid, 'dock-act-btn primary'));
-        } else if (inst.card.type === '生物' && state.activeHouse === inst.card.houseId && isBattlelineFull(state, 'player')) {
+          const playBtn = makeActionBtn(`打出${inst.card.amber > 0 ? ` (+${inst.card.amber})` : ''}`, 'play-hand', inst.uid, 'dock-act-btn primary');
+          if (tutStep?.highlightAction === 'play' && (!tutStep.highlightCardNumber || tutStep.highlightCardNumber === inst.card.number)) {
+            playBtn.classList.add('tutorial-spotlight');
+          }
+          btns.push(playBtn);
+        } else if (inst.card.type === '生物' && isHouseActive(state, inst.card.houseId) && isBattlelineFull(state, 'player')) {
           const fullBtn = doc.createElement('button');
           fullBtn.type = 'button';
           fullBtn.className = 'dock-act-btn';
           fullBtn.disabled = true;
-          fullBtn.textContent = `战线已满（${MAX_BATTLELINE_CREATURES}/${MAX_BATTLELINE_CREATURES}）`;
+          const lim = state.matchConfig?.battlelineLimit?.player ?? MAX_BATTLELINE_CREATURES;
+          fullBtn.textContent = `战线已满（${lim}/${lim}）`;
           btns.push(fullBtn);
         }
         if (canDiscardHandCard(state, 'player', inst)) {
-          btns.push(makeActionBtn('弃置', 'discard-hand', inst.uid, 'dock-act-btn'));
+          const discBtn = makeActionBtn('弃置', 'discard-hand', inst.uid, 'dock-act-btn');
+          if (tutStep?.highlightAction === 'discard') discBtn.classList.add('tutorial-spotlight');
+          btns.push(discBtn);
         }
       }
     } else if (selectedItem.kind === 'creature') {
@@ -2040,13 +2267,21 @@ export function installBattleUi(
           btns.push(makeActionBtn('解除击晕', 'reap', cr.uid, 'dock-act-btn primary'));
         } else {
           if (canCreatureReapOrAction(state, 'player', cr)) {
-            btns.push(makeActionBtn('收获', 'reap', cr.uid, 'dock-act-btn primary'));
+            const reapBtn = makeActionBtn('收获', 'reap', cr.uid, 'dock-act-btn primary');
+            if (tutStep?.highlightAction === 'reap' && (!tutStep.highlightCardNumber || tutStep.highlightCardNumber === cr.card.number)) {
+              reapBtn.classList.add('tutorial-spotlight');
+            }
+            btns.push(reapBtn);
           }
           if (canCreatureFight(state, 'player', cr)) {
-            btns.push(makeActionBtn('战斗', 'fight', cr.uid, 'dock-act-btn danger'));
+            const fightBtn = makeActionBtn('战斗', 'fight', cr.uid, 'dock-act-btn danger');
+            if (tutStep?.highlightAction === 'fight') fightBtn.classList.add('tutorial-spotlight');
+            btns.push(fightBtn);
           }
           if (canCreatureReapOrAction(state, 'player', cr) && creatureHasActionAbility(cr)) {
-            btns.push(makeActionBtn('行动', 'creature-action', cr.uid, 'dock-act-btn'));
+            const actBtn = makeActionBtn('行动', 'creature-action', cr.uid, 'dock-act-btn');
+            if (tutStep?.highlightAction === 'action') actBtn.classList.add('tutorial-spotlight');
+            btns.push(actBtn);
           }
         }
       }
@@ -2054,7 +2289,9 @@ export function installBattleUi(
       const art = p.artifacts.find((a) => a.uid === selectedItem?.uid);
       anchor = playerArtifactsEl.querySelector<HTMLElement>(`[data-art-uid="${selectedItem.uid}"]`);
       if (art && canUseArtifact(state, 'player', art)) {
-        btns.push(makeActionBtn('发动行动', 'artifact-action', art.uid, 'dock-act-btn primary'));
+        const artActBtn = makeActionBtn('发动行动', 'artifact-action', art.uid, 'dock-act-btn primary');
+        if (tutStep?.highlightAction === 'action') artActBtn.classList.add('tutorial-spotlight');
+        btns.push(artActBtn);
       }
     }
 
@@ -2099,19 +2336,29 @@ export function installBattleUi(
 
     if (state.activeHouse) {
       turnHouseEl.hidden = false;
-      turnHouseEl.textContent = `激活：${HOUSE_NAMES_ZH[state.activeHouse]}`;
+      turnHouseEl.textContent = state.secondaryActiveHouse
+        ? `激活：${HOUSE_NAMES_ZH[state.activeHouse]} + ${HOUSE_NAMES_ZH[state.secondaryActiveHouse]}`
+        : `激活：${HOUSE_NAMES_ZH[state.activeHouse]}`;
+    } else if (state.matchConfig?.ignoreHouseRestriction) {
+      turnHouseEl.hidden = false;
+      turnHouseEl.textContent = '跨势力畅打';
     } else {
       turnHouseEl.hidden = true;
     }
 
-    const firstRule = state.turn === 1 && state.activeSide === state.firstPlayer;
+    const firstRule = !state.matchConfig?.disableFirstTurnRule && state.turn === 1 && state.activeSide === state.firstPlayer;
     turnFirstRuleEl.hidden = !firstRule;
     if (firstRule) turnFirstRuleEl.textContent = `首回合限 1 张（${state.turn1CardsPlayedOrDiscarded}/1）`;
 
     const actions: HTMLElement[] = [];
 
     if (state.phase === 'game-over') {
-      turnPromptEl.textContent = state.winner === 'player' ? '三片王冠圆满熔铸！你获得了胜利！' : '敌方率先熔铸全部三枚王冠碎片。';
+      const pTarget = getCrownsToWin(state, 'player');
+      turnPromptEl.textContent = state.customOutcomeReason
+        ? state.customOutcomeReason
+        : state.winner === 'player'
+        ? `成功熔铸 ${pTarget} 枚王冠碎片！你获得了胜利！`
+        : '敌方率先达成胜利条件。';
     } else if (state.phase === 'mulligan') {
       turnPromptEl.textContent = state.mulliganDone.player
         ? '已完成调度，等待敌方完成开局手牌调度...'
@@ -2228,10 +2475,316 @@ export function installBattleUi(
     logRailEl.replaceChildren(...entries);
   };
 
+  const renderTutorialCoach = () => {
+    if (!state) {
+      tutorialBannerEl.hidden = true;
+      endTurnBtn.classList.remove('tutorial-spotlight');
+      return;
+    }
+    const step = getActiveTutorialStep(state);
+    if (!step) {
+      tutorialBannerEl.hidden = true;
+      endTurnBtn.classList.remove('tutorial-spotlight');
+      return;
+    }
+    const tutId = state.matchConfig?.tutorialId ?? '';
+    const steps = getTutorialSteps(tutId);
+    const stepIdx = Number(state.customState?.tutorialStepIndex ?? 0);
+    tutorialStepPillEl.textContent = `引导 ${Math.min(stepIdx + 1, steps.length)} / ${Math.max(1, steps.length)}`;
+    tutorialTitleEl.textContent = step.bannerTitle;
+    tutorialTextEl.textContent = step.bannerText;
+    tutorialBannerEl.hidden = false;
+
+    const spotlightEnd = step.highlightAction === 'end-turn' && !endTurnBtn.disabled;
+    endTurnBtn.classList.toggle('tutorial-spotlight', spotlightEnd);
+  };
+
+  const renderBossCutsceneIfNew = () => {
+    if (!state || !activeCampaign) return;
+    const payload = state.customState?.lastBossCutscene as BossCutscenePayload | undefined;
+    if (!payload) return;
+    const key = `${payload.bossId}:${payload.phase}:${payload.turn}`;
+    if (key === activeCampaign.lastShownBossKey) return;
+    activeCampaign.lastShownBossKey = key;
+
+    bossPhasePortraitEl.src = cardArtSrc(payload.speakerCard ?? activeCampaign.stage.enemyPortraitCard);
+    bossPhasePortraitEl.alt = payload.speaker;
+    bossPhaseTagEl.textContent = `首领阶段 ${payload.phase}`;
+    bossPhaseTitleEl.textContent = payload.title;
+    bossPhaseQuoteEl.textContent = `${payload.speaker}：「${payload.quote}」`;
+    bossPhaseBannerEl.hidden = false;
+
+    if (bossBannerTimer !== null) clearTimeout(bossBannerTimer);
+    bossBannerTimer = setTimeout(() => {
+      bossPhaseBannerEl.hidden = true;
+      bossBannerTimer = null;
+    }, 4600);
+  };
+
+  const renderMinigameStrip = () => {
+    if (!state) {
+      minigameStripEl.hidden = true;
+      return;
+    }
+    const mg = state.matchConfig?.minigameId;
+    const envId = state.matchConfig?.environmentId;
+    const bag = state.customState ?? {};
+
+    if (!mg && (!envId || envId === 'none')) {
+      minigameStripEl.hidden = true;
+      return;
+    }
+
+    const children: HTMLElement[] = [];
+
+    if (mg === 'vault-cracker') {
+      const crates = Array.isArray(bag.crates) ? (bag.crates as VaultCrateSlot[]) : [];
+      const limit = Number(bag.vaultTurnLimit ?? 3);
+      const pTurns = Math.ceil(state.turn / 2);
+      const lbl = doc.createElement('span');
+      lbl.className = 'mg-label';
+      lbl.textContent = `📦 秘匣盲破（第 ${Math.min(pTurns, limit)}/${limit} 回合）`;
+      const row = doc.createElement('div');
+      row.className = 'mg-crate-row';
+      for (const c of crates) {
+        const btn = doc.createElement('button');
+        btn.type = 'button';
+        btn.className = `mg-crate-btn kind-${c.kind}` + (c.opened ? ' is-opened' : '');
+        btn.disabled = c.opened || state.phase === 'game-over';
+        btn.setAttribute('data-crate-idx', String(c.index));
+        const kindZh = c.kind === 'green' ? '翠绿' : c.kind === 'gold' ? '暗金' : '玄黑';
+        btn.textContent = c.opened ? `✓ #${c.index + 1}` : `${kindZh} #${c.index + 1}`;
+        row.append(btn);
+      }
+      children.push(lbl, row);
+    } else if (mg === 'boulder-bowling') {
+      const wave = Number(bag.bowlingWave ?? 1);
+      const kills = Number(bag.bowlingTotalKills ?? 0);
+      const hand = Array.isArray(bag.bowlingHand) ? (bag.bowlingHand as BoulderThrowKind[]) : [];
+      const lbl = doc.createElement('span');
+      lbl.className = 'mg-label';
+      lbl.textContent = `🎳 巨石保龄球 · 第 ${wave} 波 · 击倒 ${kills}`;
+      const ctrls = doc.createElement('div');
+      ctrls.className = 'mg-controls';
+      for (const kind of ['boulder', 'barrel', 'horn'] as const) {
+        const count = hand.filter((k) => k === kind).length;
+        const btn = doc.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mg-btn' + (activeCampaign?.selectedBowlingThrow === kind ? ' active' : '');
+        btn.disabled = count <= 0 || state.phase === 'game-over' || state.players.ai.battleline.length === 0;
+        btn.setAttribute('data-bowling-throw', kind);
+        btn.textContent = `${BOWLING_LABELS[kind]} ×${count}`;
+        ctrls.append(btn);
+      }
+      const sub = doc.createElement('span');
+      sub.className = 'mg-sub';
+      sub.textContent = activeCampaign?.selectedBowlingThrow
+        ? '→ 请点击任意敌方战线生物掷出！'
+        : '点击投掷道具后选择敌方生物目标';
+      children.push(lbl, ctrls, sub);
+    } else if (mg === 'minecart-tug') {
+      const cartPos = Number(bag.cartPos ?? 0);
+      const brakes = (bag.cartBrake as Record<PlayerSide, number> | undefined) ?? { player: 0, ai: 0 };
+      const lbl = doc.createElement('span');
+      lbl.className = 'mg-label';
+      lbl.textContent = `⛏ 琥珀矿车拔河 (${cartPos > 0 ? `+${cartPos}` : cartPos} / ±6)`;
+      const rail = doc.createElement('div');
+      rail.className = 'mg-rail';
+      for (let pos = -6; pos <= 6; pos += 1) {
+        const slot = doc.createElement('span');
+        slot.className =
+          'mg-rail-slot' +
+          (pos === 0 ? ' is-center' : '') +
+          (pos === -6 ? ' is-ai-goal' : '') +
+          (pos === 6 ? ' is-player-goal' : '') +
+          (pos === cartPos ? ' has-cart' : '');
+        slot.textContent = pos === cartPos ? '⛏' : pos > 0 ? `+${pos}` : String(pos);
+        rail.append(slot);
+      }
+      const sub = doc.createElement('span');
+      sub.className = 'mg-sub';
+      sub.textContent = `敌手刹 ${brakes.ai} · 我手刹 ${brakes.player}（窃珀双倍推进）`;
+      children.push(lbl, rail, sub);
+    } else if (mg === 'fog-of-shadows') {
+      const lightning = bag.lightningActive === true;
+      const lbl = doc.createElement('span');
+      lbl.className = 'mg-label';
+      lbl.textContent = lightning ? '⚡ 暗影迷雾 · 闪电照亮全场！' : '🌫 暗影迷雾战线';
+      const sub = doc.createElement('span');
+      sub.className = 'mg-sub';
+      sub.textContent = lightning
+        ? '本回合全部潜伏敌军现形！'
+        : '未显形敌军隐藏在紫雾中（每 3 回合闪电照亮，或通过战斗/伤害显形相邻单位）';
+      children.push(lbl, sub);
+    } else if (mg === 'time-loop') {
+      const loopCount = Number(bag.loopCount ?? 0);
+      const loopTurn = Number(bag.loopTurn ?? 1);
+      const maxTurns = Number(bag.loopMaxTurns ?? 4);
+      const lbl = doc.createElement('span');
+      lbl.className = 'mg-label';
+      lbl.textContent = `🌀 轮回 #${loopCount + 1} · 第 ${loopTurn}/${maxTurns} 回合 (归档区跨轮保留)`;
+      const sub = doc.createElement('span');
+      sub.className = 'mg-sub';
+      sub.textContent = `当前已安全归档 ${state.players.player.archive.length} 张王牌`;
+      children.push(lbl, sub);
+    } else if (mg === 'saucer-whack') {
+      const beams = Array.isArray(bag.tractorBeamIndices) ? (bag.tractorBeamIndices as number[]) : [];
+      const destroyed = Number(bag.saucersDestroyed ?? 0);
+      const lbl = doc.createElement('span');
+      lbl.className = 'mg-label';
+      lbl.textContent = `🛸 飞碟打地鼠 · 已击落 ${destroyed} 架`;
+      const sub = doc.createElement('span');
+      sub.className = 'mg-sub';
+      sub.textContent = `绿光牵引槽位 [${beams.map((i) => i + 1).join(', ')}]（敌回合初将绑架该位生物，放置诱饵可反爆 +2珀！）`;
+      children.push(lbl, sub);
+    } else if (mg === 'i-imp') {
+      const essence = Number(bag.essenceBudget ?? 0);
+      const offers = Array.isArray(bag.impOffers) ? (bag.impOffers as ImpOffer[]) : [];
+      const lbl = doc.createElement('span');
+      lbl.className = 'mg-label';
+      lbl.textContent = `😈 灵魂精华: ${essence}/10`;
+      const ctrls = doc.createElement('div');
+      ctrls.className = 'mg-controls';
+      for (const offer of offers) {
+        const btn = doc.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mg-imp-offer';
+        btn.disabled = essence < offer.cost || state.phase === 'game-over' || state.pending !== null;
+        btn.setAttribute('data-imp-offer-idx', String(offer.index));
+        const nameSpan = doc.createElement('span');
+        nameSpan.textContent = offer.label;
+        const costSpan = doc.createElement('span');
+        costSpan.className = 'mg-imp-cost';
+        costSpan.textContent = `${offer.cost}精魄`;
+        btn.append(nameSpan, costSpan);
+        ctrls.append(btn);
+      }
+      children.push(lbl, ctrls);
+    } else if (mg === 'chains-auction') {
+      const offer = bag.auctionOffer as DevilBargainOffer | undefined;
+      const lbl = doc.createElement('span');
+      lbl.className = 'mg-label';
+      lbl.textContent = offer ? `⚖ ${offer.title}` : '⚖ 枷锁拍卖 · 恶魔契约';
+      children.push(lbl);
+      if (offer && !offer.resolved && state.phase !== 'game-over') {
+        const sub = doc.createElement('span');
+        sub.className = 'mg-sub';
+        sub.textContent = offer.description;
+        const ctrls = doc.createElement('div');
+        ctrls.className = 'mg-controls';
+        const accBtn = doc.createElement('button');
+        accBtn.type = 'button';
+        accBtn.className = 'mg-btn primary';
+        accBtn.setAttribute('data-bargain-accept', 'true');
+        accBtn.textContent = `接受 (+${offer.playerAmber}珀 / +${offer.playerChains}枷锁)`;
+        const refBtn = doc.createElement('button');
+        refBtn.type = 'button';
+        refBtn.className = 'mg-btn';
+        refBtn.setAttribute('data-bargain-accept', 'false');
+        refBtn.textContent = '拒绝 (敌获半利)';
+        ctrls.append(accBtn, refBtn);
+        children.push(sub, ctrls);
+      } else {
+        const sub = doc.createElement('span');
+        sub.className = 'mg-sub';
+        sub.textContent = offer?.accepted
+          ? '本回合已签下恶魔契约！'
+          : offer
+          ? '本回合已拒绝恶魔契约。'
+          : '每回合初将亮出新的恶魔枷锁拍卖契约。';
+        children.push(sub);
+      }
+    } else if (mg === 'last-stand') {
+      const wave = Number(bag.wave ?? 1);
+      const maxWaves = Number(bag.maxWaves ?? 3);
+      const prepDone = bag.prepDone === true;
+      const lbl = doc.createElement('span');
+      lbl.className = 'mg-label';
+      lbl.textContent = `🛡 孤城死守 · 波次 ${wave}/${maxWaves}`;
+      const ctrls = doc.createElement('div');
+      ctrls.className = 'mg-controls';
+      if (!prepDone && state.phase !== 'game-over') {
+        const readyBtn = doc.createElement('button');
+        readyBtn.type = 'button';
+        readyBtn.className = 'mg-btn primary';
+        readyBtn.setAttribute('data-ui-action', 'mg-last-stand-ready');
+        readyBtn.textContent = '完成布阵 · 迎战波次';
+        ctrls.append(readyBtn);
+      } else {
+        const sub = doc.createElement('span');
+        sub.className = 'mg-sub';
+        sub.textContent = '铁壁阵地已就绪：守住全部 3 波圣骑攻势并熔铸 1 枚碎片即可大捷！';
+        ctrls.append(sub);
+      }
+      children.push(lbl, ctrls);
+    } else if (mg === 'puzzle-lethal') {
+      const limit = Number(state.matchConfig?.initialSetup?.turnLimit ?? 1);
+      const hint = getPuzzleHint(state);
+      const lbl = doc.createElement('span');
+      lbl.className = 'mg-label';
+      lbl.textContent = `🧩 残局秘锁 · 限 ${limit} 回合锻冠斩杀`;
+      const ctrls = doc.createElement('div');
+      ctrls.className = 'mg-controls';
+      if (hint) {
+        const hintBtn = doc.createElement('button');
+        hintBtn.type = 'button';
+        hintBtn.className = 'mg-btn';
+        hintBtn.setAttribute('data-ui-action', 'mg-puzzle-hint');
+        hintBtn.textContent = activeCampaign?.puzzleHintVisible ? '隐藏提示' : '查看提示';
+        ctrls.append(hintBtn);
+      }
+      const resetBtn = doc.createElement('button');
+      resetBtn.type = 'button';
+      resetBtn.className = 'mg-btn primary';
+      resetBtn.setAttribute('data-ui-action', 'mg-puzzle-reset');
+      resetBtn.textContent = '⚡ 一键重置残局';
+      ctrls.append(resetBtn);
+      children.push(lbl, ctrls);
+      if (hint && activeCampaign?.puzzleHintVisible) {
+        const hintBox = doc.createElement('div');
+        hintBox.className = 'mg-puzzle-hint';
+        hintBox.textContent = `💡 破局思路：${hint}`;
+        children.push(hintBox);
+      }
+    } else if (mg === 'conveyor-blitz') {
+      const lbl = doc.createElement('span');
+      lbl.className = 'mg-label';
+      lbl.textContent = '🎞 全能传送带 · 跨势力畅打';
+      const sub = doc.createElement('span');
+      sub.className = 'mg-sub';
+      sub.textContent = '无视势力限制自由出牌，每回合传送带自动输送强力援军！';
+      children.push(lbl, sub);
+    } else if (mg === 'twin-gravity') {
+      const lbl = doc.createElement('span');
+      lbl.className = 'mg-label';
+      lbl.textContent = '⚡ 双势超载 · 引力异常';
+      const sub = doc.createElement('span');
+      sub.className = 'mg-sub';
+      sub.textContent = '每回合可宣言 2 个势力 · 生物重整入场 · 5 槽侧翼挤出弹射！';
+      children.push(lbl, sub);
+    }
+
+    if (envId && envId !== 'none') {
+      const envTag = doc.createElement('span');
+      envTag.className = mg ? 'mg-sub' : 'mg-label';
+      const envState = bag.envState as { lastSpireBlessingDesc?: string } | undefined;
+      envTag.textContent =
+        envId === 'spire-allies' && envState?.lastSpireBlessingDesc
+          ? `✦ 本回合盟友赐福：${envState.lastSpireBlessingDesc}`
+          : ENVIRONMENT_LABELS[envId];
+      children.push(envTag);
+    }
+
+    minigameStripEl.replaceChildren(...children);
+    minigameStripEl.hidden = children.length === 0;
+  };
+
   const renderAll = () => {
     if (!state) return;
     const p = state.players.player;
     const ai = state.players.ai;
+    const pTarget = getCrownsToWin(state, 'player');
+    const aiTarget = getCrownsToWin(state, 'ai');
 
     const aiCost = getForgeCost(state, 'ai');
     const pCost = getForgeCost(state, 'player');
@@ -2242,12 +2795,16 @@ export function installBattleUi(
     aiCrownBox?.classList.toggle('in-check-glow', aiInCheck);
     playerCrownBox?.classList.toggle('in-check-glow', pInCheck);
 
-    renderCrownProgress(aiCrownImg, ai.crowns, state.lastForgedEvent?.side === 'ai');
+    renderCrownProgress(aiCrownImg, ai.crowns, state.lastForgedEvent?.side === 'ai', aiTarget);
+    aiCrownGoalEl.hidden = aiTarget === 3;
+    aiCrownGoalEl.textContent = `${ai.crowns}/${aiTarget} 冠`;
     aiAmberEl.textContent = String(ai.amber);
     aiForgeCostEl.textContent = String(aiCost);
     aiCheckEl.hidden = !aiInCheck;
-    aiDeckNameEl.textContent = `敌方 · ${ai.deckName}`;
-    renderHouseBadges(aiHousesEl, ai.houses, state.activeHouse, state.activeSide === 'ai');
+    aiDeckNameEl.textContent = activeCampaign
+      ? `${activeCampaign.stage.id} · ${ai.deckName}`
+      : `敌方 · ${ai.deckName}`;
+    renderHouseBadges(aiHousesEl, ai.houses, state.activeHouse, state.activeSide === 'ai', state.secondaryActiveHouse ?? null);
     aiPilesEl.textContent = `手牌 ${ai.hand.length}`;
     aiDeckCountEl.textContent = String(ai.deck.length);
     aiDiscardCountEl.textContent = String(ai.discard.length);
@@ -2256,13 +2813,15 @@ export function installBattleUi(
     aiChainWidget.classList.toggle('has-chains', ai.chains > 0);
     aiChainTipEl.textContent = formatChainTip('敌方', ai.chains);
 
-    renderCrownProgress(playerCrownImg, p.crowns, state.lastForgedEvent?.side === 'player');
+    renderCrownProgress(playerCrownImg, p.crowns, state.lastForgedEvent?.side === 'player', pTarget);
+    playerCrownGoalEl.hidden = pTarget === 3;
+    playerCrownGoalEl.textContent = `${p.crowns}/${pTarget} 冠`;
     playerAmberEl.textContent = String(p.amber);
     playerForgeCostEl.textContent = String(pCost);
     playerCheckEl.hidden = !isInCheck(state, 'player');
     playerDeckCountEl.textContent = String(p.deck.length);
     playerDiscardCountEl.textContent = String(p.discard.length);
-    renderHouseBadges(playerHousesEl, p.houses, state.activeHouse, state.activeSide === 'player');
+    renderHouseBadges(playerHousesEl, p.houses, state.activeHouse, state.activeSide === 'player', state.secondaryActiveHouse ?? null);
 
     playerChainCountEl.textContent = String(p.chains);
     playerChainWidget.classList.toggle('has-chains', p.chains > 0);
@@ -2273,6 +2832,7 @@ export function installBattleUi(
       if (evt.kind === 'summon') recentlySummonedUids.add(evt.uid);
     }
 
+    syncSpeedBtn();
     renderArchivePopovers();
     renderArtifacts(aiArtifactsEl, 'ai', ai.artifacts);
     renderBattleline(aiBattlelineEl, 'ai', ai.battleline);
@@ -2280,6 +2840,9 @@ export function installBattleUi(
     renderArtifacts(playerArtifactsEl, 'player', p.artifacts);
     renderHand();
     renderTurnStrip();
+    renderTutorialCoach();
+    renderMinigameStrip();
+    renderBossCutsceneIfNew();
     renderLogs();
     renderVisualEffects();
     drainFxQueue();
@@ -2300,20 +2863,39 @@ export function installBattleUi(
     }
 
     if (state.phase === 'game-over') {
-      gameoverTitleEl.textContent = state.winner === 'player' ? '三片合一 · 王冠圆满（胜利）' : '对手熔铸王冠 · 对局惜败';
-      gameoverSummaryEl.textContent = `共经历 ${state.turn} 回合 · 我方王冠碎片 ${p.crowns}/3（余 ${p.amber} 琥珀） vs 对手王冠碎片 ${ai.crowns}/3（余 ${ai.amber} 琥珀）`;
+      const isWin = state.winner === 'player';
+      gameoverTitleEl.textContent = activeCampaign
+        ? isWin
+          ? `${activeCampaign.stage.id} 试炼凯旋！`
+          : `${activeCampaign.stage.id} 试炼受挫`
+        : isWin
+        ? '三片合一 · 王冠圆满（胜利）'
+        : '对手熔铸王冠 · 对局惜败';
+      gameoverSummaryEl.textContent = state.customOutcomeReason
+        ? `${state.customOutcomeReason}（共 ${state.turn} 回合 · 我方 ${p.crowns}/${pTarget} 冠 vs 对手 ${ai.crowns}/${aiTarget} 冠）`
+        : `共经历 ${state.turn} 回合 · 我方王冠碎片 ${p.crowns}/${pTarget}（余 ${p.amber} 琥珀） vs 对手王冠碎片 ${ai.crowns}/${aiTarget}（余 ${ai.amber} 琥珀）`;
+
+      if (activeCampaign) {
+        gameoverPveActionsEl.hidden = true;
+        gameoverCampaignActionsEl.hidden = false;
+        gameoverClaimBtnEl.hidden = !isWin;
+      } else {
+        gameoverPveActionsEl.hidden = false;
+        gameoverCampaignActionsEl.hidden = true;
+      }
       if (!forgeFinaleInProgress) setModalOpen(gameoverModal, true);
     } else {
       setModalOpen(gameoverModal, false);
     }
   };
 
-  /** Deliberate ~3s AI pacing per action so player can comfortably absorb every AI play, attack & effect! */
+  /** Deliberate ~3s AI pacing per action (halved to 2x in Campaign once unlocked at 5-3)! */
   const scheduleAiIfNeeded = (extraDelayMs = 0) => {
     if (isOnlinePvp) return;
     if (aiTimer !== null) { clearTimeout(aiTimer); aiTimer = null; }
     if (!state || state.phase === 'game-over' || state.activeSide !== 'ai') return;
-    const baseDelay = state.phase === 'choose-house' ? 1900 : 2950;
+    const speedFactor = activeCampaign && currentBattleSpeed === 2 ? 0.5 : 1;
+    const baseDelay = Math.round((state.phase === 'choose-house' ? 1900 : 2950) * speedFactor);
     aiTimer = setTimeout(() => {
       aiTimer = null;
       if (!state || state.phase === 'game-over' || state.activeSide !== 'ai') return;
@@ -2327,7 +2909,7 @@ export function installBattleUi(
     }, baseDelay + extraDelayMs);
   };
 
-  /** Unified action dispatcher: executes locally in PvE or sends to the authoritative room server in Online PvP! */
+  /** Unified action dispatcher: executes locally in PvE/Campaign or sends to the authoritative room server in Online PvP! */
   const dispatchAction = (cmd: string, val = '', flank?: string) => {
     if (!state) return;
     captureBoardPositions();
@@ -2339,18 +2921,41 @@ export function installBattleUi(
       return;
     }
 
+    const prevTutIdx = state.customState?.tutorialStepIndex;
+    let actionCardNum: string | undefined;
+    if (cmd === 'play-hand' || cmd === 'discard-hand') {
+      actionCardNum = state.players.player.hand.find((c) => c.uid === val)?.card.number;
+    } else if (cmd === 'reap' || cmd === 'fight' || cmd === 'creature-action') {
+      actionCardNum = state.players.player.battleline.find((c) => c.uid === val)?.card.number;
+    } else if (cmd === 'artifact-action') {
+      actionCardNum = state.players.player.artifacts.find((a) => a.uid === val)?.card.number;
+    }
+
+    let okResult = true;
     if (cmd === 'mulligan') resolveMulligan(state, val === 'redraw', 'player');
     else if (cmd === 'choose-house') { chooseHouse(state, val as HouseId); selectedItem = null; }
+    else if (cmd === 'choose-secondary-house') { okResult = chooseSecondaryHouse(state, val as HouseId); selectedItem = null; }
     else if (cmd === 'archive-choice') resolveArchiveChoice(state, val === 'take');
     else if (cmd === 'pending') { resolvePendingChoice(state, val); selectedItem = null; }
     else if (cmd === 'cancel-pending') cancelPendingChoice(state);
-    else if (cmd === 'play-hand') { playHandCard(state, 'player', val, flank === 'left' || flank === 'right' ? flank : undefined); selectedItem = null; }
-    else if (cmd === 'discard-hand') { discardHandCard(state, 'player', val); selectedItem = null; }
-    else if (cmd === 'reap') { reapWithCreature(state, 'player', val); selectedItem = null; }
-    else if (cmd === 'fight') { fightWithCreature(state, 'player', val, flank); selectedItem = null; }
-    else if (cmd === 'creature-action') { useCreatureAction(state, 'player', val); selectedItem = null; }
-    else if (cmd === 'artifact-action') { useArtifactAction(state, 'player', val); selectedItem = null; }
+    else if (cmd === 'play-hand') { okResult = playHandCard(state, 'player', val, flank === 'left' || flank === 'right' ? flank : undefined); selectedItem = null; }
+    else if (cmd === 'discard-hand') { okResult = discardHandCard(state, 'player', val); selectedItem = null; }
+    else if (cmd === 'reap') { okResult = reapWithCreature(state, 'player', val); selectedItem = null; }
+    else if (cmd === 'fight') { okResult = fightWithCreature(state, 'player', val, flank); selectedItem = null; }
+    else if (cmd === 'creature-action') { okResult = useCreatureAction(state, 'player', val); selectedItem = null; }
+    else if (cmd === 'artifact-action') { okResult = useArtifactAction(state, 'player', val); selectedItem = null; }
     else if (cmd === 'end-turn') { endTurn(state); selectedItem = null; }
+
+    // Safety bridge: advance tutorial coach if hooks did not already advance this step
+    if (okResult && state.matchConfig?.tutorialId && state.customState?.tutorialStepIndex === prevTutIdx) {
+      if (cmd === 'play-hand') advanceTutorialOnAction(state, 'play-card', actionCardNum);
+      else if (cmd === 'discard-hand') advanceTutorialOnAction(state, 'discard', actionCardNum);
+      else if (cmd === 'reap') advanceTutorialOnAction(state, 'reap', actionCardNum);
+      else if (cmd === 'fight') advanceTutorialOnAction(state, 'fight', actionCardNum);
+      else if (cmd === 'artifact-action') advanceTutorialOnAction(state, 'use-artifact', actionCardNum);
+      else if (cmd === 'choose-house') advanceTutorialOnAction(state, 'choose-house', val);
+      else if (cmd === 'end-turn') advanceTutorialOnAction(state, 'end-turn');
+    }
 
     renderAll();
     scheduleAiIfNeeded();
@@ -2410,6 +3015,7 @@ export function installBattleUi(
 
   const enterOnlinePvpBattle = (initialState: BattleState) => {
     stopTimers();
+    activeCampaign = null;
     isOnlinePvp = true;
     state = initialState;
     lastRenderedVisualId = 0;
@@ -2421,6 +3027,7 @@ export function installBattleUi(
     selectedItem = null;
     cutsceneEl.hidden = true;
     cardFlyStage.hidden = true;
+    bossPhaseBannerEl.hidden = true;
     setModalOpen(rulesModal, false);
     setModalOpen(discardModal, false);
     setModalOpen(gameoverModal, false);
@@ -2431,6 +3038,7 @@ export function installBattleUi(
   const startMatch = () => {
     stopTimers();
     pvpClient.leave();
+    activeCampaign = null;
     isOnlinePvp = false;
     setModalOpen(rulesModal, false);
     setModalOpen(discardModal, false);
@@ -2451,8 +3059,89 @@ export function installBattleUi(
     selectedItem = null;
     cutsceneEl.hidden = true;
     cardFlyStage.hidden = true;
+    bossPhaseBannerEl.hidden = true;
     callbacks.showBattle();
     renderAll();
+  };
+
+  const launchCampaignStage = (
+    stage: StageConfig,
+    playerDeck: ArchonDeck,
+    onExit: (result: CampaignBattleResult) => void,
+  ) => {
+    stopTimers();
+    pvpClient.leave();
+    isOnlinePvp = false;
+    setModalOpen(rulesModal, false);
+    setModalOpen(discardModal, false);
+    setModalOpen(gameoverModal, false);
+    decklistModal.close();
+    hideHoverPreview();
+
+    const save = loadCampaignSave();
+    const applyRelics = stage.kind !== 'puzzle' && stage.playerDeckMode !== 'fixed-1-house';
+    const matchConfig: BattleMatchConfig = {
+      ...stage.matchConfig,
+      playerRelics: applyRelics ? [...save.equippedRelicIds] : [],
+      awakenedRelicId: applyRelics ? save.awakenedRelicId : null,
+    };
+
+    const enemyDeck: ArchonDeck = {
+      id: `campaign-enemy-${stage.id}`,
+      name: stage.enemyName,
+      subtitle: stage.enemyTitle,
+      houses: stage.enemyHouses as unknown as ArchonDeck['houses'],
+      cards: [...stage.enemyCards],
+      source: 'preset',
+    };
+
+    activeCampaign = {
+      stage,
+      playerDeck,
+      onExit,
+      lastShownBossKey: '',
+      puzzleHintVisible: false,
+      selectedBowlingThrow: null,
+    };
+
+    state = createBattleState(playerDeck, enemyDeck, 'player', 'pve', matchConfig);
+    lastRenderedVisualId = 0;
+    decisionHidden = false;
+    lastDecisionPhase = '';
+    forgeFinaleInProgress = false;
+    recentlySummonedUids.clear();
+    cachedCenters.clear();
+    selectedItem = null;
+    cutsceneEl.hidden = true;
+    cardFlyStage.hidden = true;
+    bossPhaseBannerEl.hidden = true;
+    callbacks.showBattle();
+    renderAll();
+    scheduleAiIfNeeded();
+  };
+
+  const exitCampaignBattle = (forceLost = false) => {
+    const camp = activeCampaign;
+    const st = state;
+    stopTimers();
+    pvpClient.leave();
+    isOnlinePvp = false;
+    activeCampaign = null;
+    setModalOpen(rulesModal, false);
+    setModalOpen(discardModal, false);
+    setModalOpen(gameoverModal, false);
+    bossPhaseBannerEl.hidden = true;
+    hideHoverPreview();
+    if (camp && st) {
+      camp.onExit({
+        won: !forceLost && st.winner === 'player',
+        turns: st.turn,
+        playerCrowns: st.players.player.crowns,
+        aiCrowns: st.players.ai.crowns,
+      });
+    } else {
+      callbacks.showMenu();
+    }
   };
 
   // --- Drag-and-Drop Card Play + Drag-to-Attack Collision Combat ---
@@ -2876,7 +3565,90 @@ export function installBattleUi(
       return;
     }
 
+    const crateBtn = target.closest<HTMLButtonElement>('[data-crate-idx]');
+    if (crateBtn) {
+      const idx = Number(crateBtn.getAttribute('data-crate-idx'));
+      captureBoardPositions();
+      const res = crackVaultCrate(state, idx);
+      showToast(res.message, !res.ok);
+      renderAll();
+      scheduleAiIfNeeded();
+      return;
+    }
+
+    const bowlingBtn = target.closest<HTMLButtonElement>('[data-bowling-throw]');
+    if (bowlingBtn && activeCampaign) {
+      const kind = bowlingBtn.getAttribute('data-bowling-throw') as BoulderThrowKind;
+      activeCampaign.selectedBowlingThrow = activeCampaign.selectedBowlingThrow === kind ? null : kind;
+      renderAll();
+      return;
+    }
+
+    const impBtn = target.closest<HTMLButtonElement>('[data-imp-offer-idx]');
+    if (impBtn) {
+      const offerIdx = Number(impBtn.getAttribute('data-imp-offer-idx'));
+      captureBoardPositions();
+      const res = deployImpOffer(state, offerIdx);
+      showToast(res.message, !res.ok);
+      renderAll();
+      scheduleAiIfNeeded();
+      return;
+    }
+
+    const bargainBtn = target.closest<HTMLButtonElement>('[data-bargain-accept]');
+    if (bargainBtn) {
+      const accept = bargainBtn.getAttribute('data-bargain-accept') === 'true';
+      captureBoardPositions();
+      const res = resolveDevilBargain(state, accept);
+      showToast(res.message, !res.ok);
+      renderAll();
+      scheduleAiIfNeeded();
+      return;
+    }
+
     const uiAction = target.closest('[data-ui-action]')?.getAttribute('data-ui-action');
+    if (uiAction === 'tutorial-dismiss') {
+      dismissTutorialBanner(state);
+      renderAll();
+      return;
+    }
+    if (uiAction === 'boss-banner-dismiss') {
+      bossPhaseBannerEl.hidden = true;
+      return;
+    }
+    if (uiAction === 'battle-speed-toggle') {
+      const next: 1 | 2 = currentBattleSpeed === 2 ? 1 : 2;
+      setBattleSpeed(next);
+      syncSpeedBtn();
+      showToast(next === 2 ? '已开启 2× 量子加速模式' : '已切换为 1× 常规速度');
+      return;
+    }
+    if (uiAction === 'mg-last-stand-ready') {
+      captureBoardPositions();
+      const res = finishLastStandPrep(state);
+      showToast(res.message, !res.ok);
+      renderAll();
+      scheduleAiIfNeeded();
+      return;
+    }
+    if (uiAction === 'mg-puzzle-hint' && activeCampaign) {
+      activeCampaign.puzzleHintVisible = !activeCampaign.puzzleHintVisible;
+      renderMinigameStrip();
+      return;
+    }
+    if (uiAction === 'mg-puzzle-reset' && activeCampaign) {
+      launchCampaignStage(activeCampaign.stage, activeCampaign.playerDeck, activeCampaign.onExit);
+      showToast('⚡ 残局已瞬间重置！');
+      return;
+    }
+    if (uiAction === 'battle-campaign-claim') {
+      exitCampaignBattle(false);
+      return;
+    }
+    if (uiAction === 'battle-campaign-return') {
+      exitCampaignBattle(state.winner !== 'player');
+      return;
+    }
     if (uiAction === 'decision-hide') {
       decisionHidden = true;
       renderCenterDecision();
@@ -2931,12 +3703,14 @@ export function installBattleUi(
     if (uiAction === 'battle-player-decklist') { decklistModal.open(state.players.player.deckRecord, '我方牌表'); return; }
     if (uiAction === 'battle-restart') {
       if (isOnlinePvp) dispatchAction('rematch');
+      else if (activeCampaign) launchCampaignStage(activeCampaign.stage, activeCampaign.playerDeck, activeCampaign.onExit);
       else startMatch();
       return;
     }
     if (uiAction === 'battle-change-deck') {
       stopTimers();
       pvpClient.leave();
+      activeCampaign = null;
       isOnlinePvp = false;
       setModalOpen(rulesModal, false);
       setModalOpen(discardModal, false);
@@ -2947,6 +3721,10 @@ export function installBattleUi(
       return;
     }
     if (uiAction === 'battle-exit') {
+      if (activeCampaign) {
+        exitCampaignBattle(state.winner !== 'player');
+        return;
+      }
       stopTimers();
       pvpClient.leave();
       isOnlinePvp = false;
@@ -2992,6 +3770,19 @@ export function installBattleUi(
     if (crBtn) {
       const uid = crBtn.getAttribute('data-creature-uid')!;
       const side = (crBtn.getAttribute('data-side') as PlayerSide) ?? 'player';
+      if (side === 'ai' && activeCampaign?.selectedBowlingThrow) {
+        const aiIdx = state.players.ai.battleline.findIndex((c) => c.uid === uid);
+        if (aiIdx >= 0) {
+          const throwKind = activeCampaign.selectedBowlingThrow;
+          activeCampaign.selectedBowlingThrow = null;
+          captureBoardPositions();
+          const res = useBoulderThrow(state, throwKind, aiIdx);
+          showToast(res.message, !res.ok);
+          renderAll();
+          scheduleAiIfNeeded();
+          return;
+        }
+      }
       if (state.pending && (state.pending.kind === 'fight-target' || state.pending.kind === 'creature-target')) {
         if (state.pending.validCreatureUids?.includes(uid)) {
           hideHoverPreview();
@@ -3052,6 +3843,10 @@ export function installBattleUi(
       const side = (crBtn.getAttribute('data-side') as PlayerSide) ?? 'player';
       const cr = state.players[side].battleline.find((c) => c.uid === crBtn.getAttribute('data-creature-uid'));
       if (cr) {
+        if (isCreatureFogHidden(state, side, cr)) {
+          hideHoverPreview();
+          return;
+        }
         const pow = getCreaturePower(state, side, cr);
         const remHp = Math.max(0, pow - cr.damage);
         const arm = getRemainingArmor(state, side, cr);
@@ -3108,6 +3903,7 @@ export function installBattleUi(
     openSetup(preselectPlayerDeckId?: string) {
       stopTimers();
       pvpClient.leave();
+      activeCampaign = null;
       isOnlinePvp = false;
       hideHoverPreview();
       if (preselectPlayerDeckId) selectedPlayerDeckId = preselectPlayerDeckId;
@@ -3117,12 +3913,16 @@ export function installBattleUi(
     openPvpLobby() {
       stopTimers();
       pvpClient.leave();
+      activeCampaign = null;
       isOnlinePvp = false;
       pvpWaitingBox.hidden = true;
       pvpErrorMsg.hidden = true;
       pvpCodeInput.value = '';
       renderPvpDecks();
       callbacks.showPvpLobby();
+    },
+    startCampaignStage(stage, playerDeck, onExit) {
+      launchCampaignStage(stage, playerDeck, onExit);
     },
     dispose() {
       stopTimers();

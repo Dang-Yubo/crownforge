@@ -31,7 +31,8 @@ export async function createGuideUi(
   try {
     const shadow = ui.host.shadowRoot;
     if (!shadow) throw new Error('CrownForge UI did not open a shadow root');
-    installCrownMenu(shadow, ui);
+    const port = host.presentationPort ?? host.port;
+    installCrownMenu(shadow, ui, port);
     return { host: ui.host, signal: ui.signal, resourceUrl: ui.resourceUrl, dispose };
   } catch (cause) {
     try { dispose(); } catch (cleanupCause) { throw new AggregateError([cause, cleanupCause], 'Guide UI initialization failed'); }

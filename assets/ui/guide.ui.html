@@ -286,6 +286,7 @@
               <span class="amber-x">×</span>
               <strong class="amber-num" data-ui-part="ai-amber">0</strong>
             </span>
+            <span class="crown-goal-pill" data-ui-part="ai-crown-goal" hidden>0/3 冠</span>
             <span class="check-badge" data-ui-part="ai-check" hidden>报将!</span>
           </div>
           <div class="forge-cost-line">
@@ -334,6 +335,7 @@
       </div>
 
       <div class="battle-top-controls">
+        <button type="button" class="mini-ctrl-btn battle-speed-btn" data-ui-action="battle-speed-toggle" data-ui-part="battle-speed-btn" title="切换敌方行动速度" hidden>1x</button>
         <button type="button" class="mini-ctrl-btn" data-ui-action="battle-sfx-toggle" data-ui-part="battle-sfx-btn" title="切换战斗音效">音效:开</button>
         <button type="button" class="mini-ctrl-btn" data-ui-action="battle-rules">规则</button>
         <button type="button" class="mini-ctrl-btn" data-ui-action="battle-restart">重开</button>
@@ -344,6 +346,19 @@
     <!-- Middle Arena: Wide Battlefield + Dedicated Right Activity Feed -->
     <div class="battle-main">
       <div class="battlefield" data-ui-part="battlefield">
+        <!-- Ch1 Micro-Step Spotlight Tutorial Whisper Banner (auto-hidden outside tutorials) -->
+        <div class="tutorial-banner" data-ui-part="tutorial-banner" hidden>
+          <div class="tutorial-banner-main">
+            <span class="tutorial-step-pill" data-ui-part="tutorial-step-pill">引导 1/5</span>
+            <strong class="tutorial-banner-title" data-ui-part="tutorial-banner-title"></strong>
+            <p class="tutorial-banner-text" data-ui-part="tutorial-banner-text"></p>
+          </div>
+          <button type="button" class="tutorial-dismiss-btn" data-ui-action="tutorial-dismiss">隐藏引导</button>
+        </div>
+
+        <!-- Campaign Interactive Minigame & Regional Environment Strip (auto-hidden in PvE/PvP) -->
+        <div class="minigame-strip" data-ui-part="minigame-strip" hidden></div>
+
         <div class="zone-artifacts zone-ai-artifacts" data-ui-part="ai-artifacts"></div>
         <div class="zone-battleline zone-ai-line" data-ui-part="ai-battleline"></div>
 
@@ -398,6 +413,17 @@
             <span class="cutscene-sub" data-ui-part="cutscene-sub"></span>
           </div>
         </div>
+
+        <!-- Campaign Boss Phase Dramatic Cutscene Banner -->
+        <div class="boss-phase-banner" data-ui-part="boss-phase-banner" data-ui-action="boss-banner-dismiss" hidden>
+          <img class="boss-phase-portrait" data-ui-part="boss-phase-portrait" src="images/cards/037.webp" alt="" />
+          <div class="boss-phase-body">
+            <span class="boss-phase-tag" data-ui-part="boss-phase-tag">首领阶段 2</span>
+            <strong class="boss-phase-title" data-ui-part="boss-phase-title"></strong>
+            <p class="boss-phase-quote" data-ui-part="boss-phase-quote"></p>
+          </div>
+          <span class="boss-phase-close-hint">点击关闭</span>
+        </div>
       </div>
 
       <!-- Right Dedicated Detailed Battle Action History (战局动态) -->
@@ -421,6 +447,7 @@
               <span class="amber-x">×</span>
               <strong class="amber-num" data-ui-part="player-amber">0</strong>
             </span>
+            <span class="crown-goal-pill" data-ui-part="player-crown-goal" hidden>0/3 冠</span>
             <span class="check-badge" data-ui-part="player-check" hidden>报将!</span>
           </div>
           <div class="forge-cost-line">
@@ -543,7 +570,7 @@
         <img class="gameover-crown" src="images/crown-3.svg" alt="完整王冠" />
         <h2 class="gameover-title" data-ui-part="gameover-title">王冠圆满 · 胜利！</h2>
         <p class="gameover-summary" data-ui-part="gameover-summary"></p>
-        <div class="gameover-actions">
+        <div class="gameover-actions" data-ui-part="gameover-pve-actions">
           <button type="button" class="utility utility-deck" data-ui-action="battle-restart">
             <span class="utility-title">再来一局</span>
           </button>
@@ -552,6 +579,17 @@
           </button>
           <button type="button" class="utility utility-back" data-ui-action="battle-exit">
             <span class="utility-title">返回主菜单</span>
+          </button>
+        </div>
+        <div class="gameover-actions" data-ui-part="gameover-campaign-actions" hidden>
+          <button type="button" class="utility utility-deck gameover-claim-btn" data-ui-action="battle-campaign-claim" data-ui-part="gameover-claim-btn">
+            <span class="utility-title">领取战利品并继续</span>
+          </button>
+          <button type="button" class="utility utility-settings" data-ui-action="battle-restart">
+            <span class="utility-title">再战本关</span>
+          </button>
+          <button type="button" class="utility utility-back" data-ui-action="battle-campaign-return">
+            <span class="utility-title">返回3D沙盘</span>
           </button>
         </div>
       </div>
@@ -657,7 +695,7 @@
   </div>
 </section>
 
-<!-- Full Card Codex Screen (图鉴) -->
+<!-- Full Card Codex & Lore Encyclopedia Screen (《熔炉秘典》) -->
 <section class="stage stage-codex" data-screen="codex" hidden inert aria-hidden="true">
   <img class="backdrop" src="images/forge-backdrop.svg" alt="" aria-hidden="true" />
 
@@ -669,13 +707,17 @@
 
     <div class="chest-well codex-well">
       <header class="codex-header">
-        <button type="button" class="codex-back-btn" data-ui-action="codex-back">返回卡组</button>
+        <button type="button" class="codex-back-btn" data-ui-action="codex-back" data-ui-part="codex-back-btn">返回卡组</button>
         <div class="codex-heading-group">
           <img class="codex-crown-icon" src="images/crown-3.svg" alt="" aria-hidden="true" />
-          <h2 class="codex-heading">卡牌图鉴</h2>
+          <h2 class="codex-heading">熔炉秘典</h2>
           <span class="codex-count" data-ui-part="codex-count">370 / 370 张</span>
         </div>
-        <div class="codex-search-wrap">
+        <div class="codex-mode-tabs" role="tablist" aria-label="秘典栏目">
+          <button type="button" class="codex-mode-tab active" data-codex-tab="cards" role="tab" aria-selected="true">370 全牌图鉴</button>
+          <button type="button" class="codex-mode-tab" data-codex-tab="lore" role="tab" aria-selected="false">七族风物志</button>
+        </div>
+        <div class="codex-search-wrap" data-ui-part="codex-search-wrap">
           <input
             type="search"
             class="codex-search"
@@ -686,6 +728,7 @@
         </div>
       </header>
 
+      <div class="codex-cards-view" data-ui-part="codex-cards-view">
       <div class="codex-houses" role="tablist" aria-label="按种族筛选">
         <button type="button" class="house-tab active" data-house-filter="all" role="tab" aria-selected="true">
           <span class="house-tab-name">全部势力</span>
@@ -775,6 +818,321 @@
             </div>
           </div>
         </aside>
+      </div>
+      </div><!-- /.codex-cards-view -->
+
+      <!-- Seven Houses & Crucible Cameos Lore Encyclopedia View (七族风物志) -->
+      <div class="codex-lore-view" data-ui-part="codex-lore-view" hidden>
+        <div class="lore-intro-bar">
+          <div class="lore-intro-copy">
+            <strong>熔炉世界 · 七族风物志与客串档案</strong>
+            <span data-ui-part="codex-lore-stamp-count">已启封金色章节印章：0 / 14</span>
+          </div>
+          <span class="lore-intro-hint">通关剧情模式各章奇遇（X-3）与首领战（X-7 / 8-3）即可盖下鎏金印章</span>
+        </div>
+        <div class="lore-section-head">核心七大势力（《统御者的召唤》）</div>
+        <div class="lore-houses-grid" data-ui-part="codex-lore-houses"></div>
+        <div class="lore-section-head">熔炉世界客串势力档案</div>
+        <div class="lore-cameos-grid" data-ui-part="codex-lore-cameos"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Transparent 3D Miniature Diorama Overworld HUD (剧情模式 · 3D 沙盘大地图) -->
+<section class="stage stage-overworld" data-screen="overworld" hidden inert aria-hidden="true">
+  <!-- Top Interactive Chrome Bar -->
+  <header class="ow-topbar">
+    <div class="ow-top-left">
+      <button type="button" class="ow-btn ow-btn-back" data-ui-action="ow-back-menu">← 主菜单</button>
+      <div class="ow-stat-pill ow-amber-pill" title="晶化琥珀 · 可在蝰蜳工坊换购势力舱、圣物与盲匣">
+        <img class="ow-pill-ico" src="images/icon-amber.svg" alt="" aria-hidden="true" />
+        <span class="ow-pill-label">晶化琥珀</span>
+        <strong class="ow-pill-val" data-ui-part="ow-amber-val">0</strong>
+      </div>
+      <div class="ow-stat-pill ow-progress-pill">
+        <img class="ow-pill-ico" src="images/crown-3.svg" alt="" aria-hidden="true" />
+        <strong class="ow-pill-val" data-ui-part="ow-progress-text">0/52 关 · 0/8 章</strong>
+        <span class="ow-pill-sub" data-ui-part="ow-stars-text">★ 0/156</span>
+      </div>
+    </div>
+
+    <div class="ow-top-actions">
+      <button type="button" class="ow-btn" data-ui-action="ow-reset-camera">视角复位</button>
+      <button type="button" class="ow-btn ow-btn-accent" data-ui-action="ow-open-pods">势力舱库</button>
+      <button type="button" class="ow-btn ow-btn-gold" data-ui-action="ow-open-workshop" data-ui-part="ow-workshop-btn">
+        <span>蝰蜳工坊</span>
+        <span class="ow-lock-chip" data-ui-part="ow-workshop-lock">🔒 2-3</span>
+      </button>
+      <button type="button" class="ow-btn ow-btn-gold" data-ui-action="ow-open-arcade" data-ui-part="ow-arcade-btn">
+        <span>秘境试炼馆</span>
+        <span class="ow-lock-chip" data-ui-part="ow-arcade-lock">🔒 3-3</span>
+      </button>
+      <button type="button" class="ow-btn" data-ui-action="ow-open-lore">熔炉秘典</button>
+    </div>
+  </header>
+
+  <!-- Floating 3D Hover Tooltip anchored via node-hovered (screenX, screenY) -->
+  <div class="ow-hover-tooltip" data-ui-part="ow-hover-tooltip" hidden aria-hidden="true">
+    <div class="ow-tip-head">
+      <span class="ow-tip-id" data-ui-part="ow-tip-id">1-1</span>
+      <span class="ow-tip-status" data-ui-part="ow-tip-status">可挑战</span>
+    </div>
+    <strong class="ow-tip-name" data-ui-part="ow-tip-name"></strong>
+    <div class="ow-tip-meta">
+      <span class="ow-tip-kind" data-ui-part="ow-tip-kind"></span>
+      <span class="ow-tip-diff" data-ui-part="ow-tip-diff"></span>
+    </div>
+  </div>
+
+  <!-- Right Stage Briefing Drawer (opens on 3D node-selected OR stage ribbon click) -->
+  <aside class="ow-stage-drawer" data-ui-part="ow-stage-drawer" hidden aria-label="关卡简报">
+    <div class="ow-drawer-head">
+      <div class="ow-drawer-badges">
+        <span class="ow-drawer-id" data-ui-part="ow-drawer-id">1-1</span>
+        <span class="ow-drawer-kind" data-ui-part="ow-drawer-kind">教学</span>
+        <span class="ow-drawer-diff" data-ui-part="ow-drawer-diff">★ 难度 1/10</span>
+      </div>
+      <button type="button" class="ow-drawer-close" data-ui-action="ow-drawer-close" aria-label="关闭简报">×</button>
+    </div>
+
+    <div class="ow-drawer-scroll">
+      <h2 class="ow-drawer-title" data-ui-part="ow-drawer-title"></h2>
+      <p class="ow-drawer-sub" data-ui-part="ow-drawer-sub"></p>
+
+      <div class="ow-enemy-card">
+        <img class="ow-enemy-portrait" data-ui-part="ow-enemy-portrait" src="images/cards/351.webp" alt="" />
+        <div class="ow-enemy-meta">
+          <span class="ow-enemy-label">敌方首领 / 守卫</span>
+          <strong class="ow-enemy-name" data-ui-part="ow-enemy-name"></strong>
+          <span class="ow-enemy-title" data-ui-part="ow-enemy-title"></span>
+          <div class="ow-enemy-houses" data-ui-part="ow-enemy-houses"></div>
+        </div>
+      </div>
+
+      <div class="ow-rule-tag-row">
+        <span class="ow-rule-label">机制焦点</span>
+        <span class="ow-rule-pill" data-ui-part="ow-drawer-rule"></span>
+      </div>
+
+      <p class="ow-drawer-summary" data-ui-part="ow-drawer-summary"></p>
+
+      <div class="ow-clear-record" data-ui-part="ow-drawer-record" hidden></div>
+
+      <div class="ow-rewards-box">
+        <span class="ow-box-label">试炼战利品</span>
+        <div class="ow-rewards-list" data-ui-part="ow-drawer-rewards"></div>
+      </div>
+
+      <!-- Inline PvZ-style 3-Pod Quick Picker & Relics (shown for pod-assembly stages) -->
+      <div class="ow-loadout-box" data-ui-part="ow-drawer-loadout" hidden>
+        <div class="ow-loadout-head">
+          <span class="ow-box-label">出战三势编组（PvZ 势力舱速选）</span>
+          <button type="button" class="ow-mini-btn" data-ui-action="ow-sync-deck">同步到我的牌库</button>
+        </div>
+        <div class="ow-loadout-slots" data-ui-part="ow-drawer-slots"></div>
+        <div class="ow-quick-pod-pool" data-ui-part="ow-drawer-pod-pool"></div>
+        <div class="ow-drawer-relics-row">
+          <span class="ow-relics-lbl" data-ui-part="ow-drawer-relics-lbl">已装备圣物</span>
+          <div class="ow-drawer-relics" data-ui-part="ow-drawer-relics"></div>
+        </div>
+      </div>
+
+      <p class="ow-locked-hint" data-ui-part="ow-drawer-locked-hint" hidden></p>
+    </div>
+
+    <div class="ow-drawer-footer">
+      <button type="button" class="ow-launch-btn" data-ui-action="ow-launch-stage" data-ui-part="ow-launch-btn">
+        <img class="ow-launch-ico" src="images/crown-3.svg" alt="" aria-hidden="true" />
+        <span data-ui-part="ow-launch-label">踏入试炼</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Bottom Compact Stage Quick-Select Strip + 8-Chapter Ribbon -->
+  <footer class="ow-bottom-dock">
+    <div class="ow-stage-strip-wrap">
+      <span class="ow-strip-chapter-name" data-ui-part="ow-strip-chapter-name">第一章 · 翡翠林海</span>
+      <div class="ow-stage-strip" data-ui-part="ow-stage-strip"></div>
+    </div>
+    <nav class="ow-chapter-ribbon" data-ui-part="ow-chapter-ribbon" aria-label="章节切换"></nav>
+  </footer>
+
+  <!-- Overworld Floating Status Toast -->
+  <div class="ow-toast" data-ui-part="ow-toast" hidden></div>
+
+  <!-- Visual Novel Dialogue Theater Overlay (Mahogany & Burnished Gold) -->
+  <div class="battle-overlay ow-dialogue-overlay" data-ui-part="ow-dialogue-modal" hidden inert aria-hidden="true">
+    <div class="ow-dialogue-stage">
+      <!-- Victory Rewards Celebration Strip (visible in postVictory mode) -->
+      <div class="ow-dialogue-rewards" data-ui-part="ow-dialogue-rewards" hidden></div>
+
+      <div class="ow-portraits-row">
+        <div class="ow-portrait-slot ow-portrait-left" data-ui-part="ow-dlg-left">
+          <img class="ow-portrait-img" data-ui-part="ow-dlg-left-img" src="images/cards/139.webp" alt="" />
+          <span class="ow-portrait-name" data-ui-part="ow-dlg-left-name"></span>
+        </div>
+        <div class="ow-portrait-slot ow-portrait-right" data-ui-part="ow-dlg-right">
+          <img class="ow-portrait-img" data-ui-part="ow-dlg-right-img" src="images/cards/350.webp" alt="" />
+          <span class="ow-portrait-name" data-ui-part="ow-dlg-right-name"></span>
+        </div>
+      </div>
+
+      <div class="chest ow-dialogue-box" data-ui-part="ow-dlg-box">
+        <img class="corner tl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+        <img class="corner tr" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+        <img class="corner bl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+        <img class="corner br" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+        <div class="chest-well ow-dialogue-well">
+          <div class="ow-dlg-head">
+            <div class="ow-dlg-speaker-group">
+              <strong class="ow-dlg-speaker" data-ui-part="ow-dlg-speaker"></strong>
+              <span class="ow-dlg-role" data-ui-part="ow-dlg-role"></span>
+            </div>
+            <span class="ow-dlg-progress" data-ui-part="ow-dlg-progress">1 / 3</span>
+          </div>
+          <p class="ow-dlg-text" data-ui-part="ow-dlg-text"></p>
+          <div class="ow-dlg-actions">
+            <button type="button" class="ow-btn" data-ui-action="ow-dlg-skip">跳过剧情</button>
+            <button type="button" class="ow-btn ow-btn-gold" data-ui-action="ow-dlg-next" data-ui-part="ow-dlg-next-btn">继续 →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 1: 势力舱库 (PvZ-Style 3-Pod Assembly & Pod Tuner) -->
+  <div class="battle-overlay ow-meta-overlay" data-ui-part="ow-pods-modal" hidden inert aria-hidden="true">
+    <div class="chest ow-meta-box">
+      <img class="corner tl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner tr" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner bl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner br" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <div class="chest-well ow-meta-well">
+        <header class="dl-header">
+          <img class="modal-crown-icon" src="images/icon-deck.svg" alt="" aria-hidden="true" />
+          <div class="dl-head-titles">
+            <h3 class="dl-title">势力舱库 · 三势编组与单卡微调台</h3>
+            <span class="dl-meta">任选 3 个不同势力的 12 张势力舱，即时拼装 36 张出战牌库</span>
+          </div>
+          <div class="ow-modal-tabs">
+            <button type="button" class="filter-pill active" data-pods-tab="assembly">三势编组</button>
+            <button type="button" class="filter-pill" data-pods-tab="tuner" data-ui-part="ow-tuner-tab-btn">单卡微调台</button>
+          </div>
+          <button type="button" class="mini-ctrl-btn" data-ui-action="ow-modal-close">关闭</button>
+        </header>
+
+        <!-- Sub-view A: 3-Pod Assembly -->
+        <div class="ow-meta-body" data-ui-part="ow-pods-assembly-view">
+          <div class="ow-assembly-bar">
+            <div class="ow-assembly-slots" data-ui-part="ow-modal-loadout-slots"></div>
+            <button type="button" class="ow-btn ow-btn-gold" data-ui-action="ow-sync-deck">★ 同步到我的牌库</button>
+          </div>
+          <div class="ow-house-filter-bar" data-ui-part="ow-pods-house-filter"></div>
+          <div class="ow-pods-grid" data-ui-part="ow-pods-grid"></div>
+        </div>
+
+        <!-- Sub-view B: Pod Tuner (unlocked at 4-3) -->
+        <div class="ow-meta-body" data-ui-part="ow-pods-tuner-view" hidden>
+          <div class="ow-tuner-locked" data-ui-part="ow-tuner-locked" hidden>
+            <p>🔒 通关 <strong>4-3「灵骸废品堆」</strong>后解锁单卡微调台！届时可自由替换任意已解锁势力舱内的单卡。</p>
+          </div>
+          <div class="ow-tuner-workspace" data-ui-part="ow-tuner-workspace">
+            <div class="ow-tuner-top">
+              <div class="ow-tuner-pod-strip" data-ui-part="ow-tuner-pod-strip"></div>
+              <div class="ow-tuner-ops">
+                <button type="button" class="mini-ctrl-btn" data-ui-action="ow-tuner-reset">恢复默认12张</button>
+                <button type="button" class="turn-act-btn primary" data-ui-action="ow-tuner-save" data-ui-part="ow-tuner-save-btn">保存微调</button>
+              </div>
+            </div>
+            <p class="ow-tuner-status" data-ui-part="ow-tuner-status"></p>
+            <div class="ow-tuner-cols">
+              <div class="ow-tuner-col">
+                <span class="ow-box-label">当前势力舱卡牌（点击移除）</span>
+                <div class="ow-tuner-list" data-ui-part="ow-tuner-current"></div>
+              </div>
+              <div class="ow-tuner-col">
+                <span class="ow-box-label">同势力可用候选池（含秘库盲匣奖励卡 · 点击加入）</span>
+                <div class="ow-tuner-list" data-ui-part="ow-tuner-candidates"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: 蝰蜳工坊 (Ekwidon Gluk Amber Shop, unlocked at 2-3) -->
+  <div class="battle-overlay ow-meta-overlay" data-ui-part="ow-workshop-modal" hidden inert aria-hidden="true">
+    <div class="chest ow-meta-box">
+      <img class="corner tl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner tr" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner bl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner br" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <div class="chest-well ow-meta-well">
+        <header class="dl-header">
+          <img class="modal-crown-icon" src="images/icon-amber.svg" alt="" aria-hidden="true" />
+          <div class="dl-head-titles">
+            <h3 class="dl-title">蝰蜳琥珀工坊 · 商人格鲁克</h3>
+            <span class="dl-meta" data-ui-part="ow-shop-subtitle">「等价交换，童叟无欺！」· 当前晶化琥珀 0</span>
+          </div>
+          <div class="ow-modal-tabs">
+            <button type="button" class="filter-pill active" data-shop-tab="relics">远古圣物 (14)</button>
+            <button type="button" class="filter-pill" data-shop-tab="pods">传奇势力舱</button>
+            <button type="button" class="filter-pill" data-shop-tab="crate">秘库盲匣</button>
+          </div>
+          <button type="button" class="mini-ctrl-btn" data-ui-action="ow-modal-close">关闭</button>
+        </header>
+
+        <div class="ow-meta-body" data-ui-part="ow-shop-relics-view">
+          <div class="ow-relic-slot-bar" data-ui-part="ow-shop-relic-slots"></div>
+          <div class="ow-relics-grid" data-ui-part="ow-shop-relics-grid"></div>
+        </div>
+
+        <div class="ow-meta-body" data-ui-part="ow-shop-pods-view" hidden>
+          <div class="ow-pods-grid" data-ui-part="ow-shop-pods-grid"></div>
+        </div>
+
+        <div class="ow-meta-body" data-ui-part="ow-shop-crate-view" hidden>
+          <div class="ow-crate-stage">
+            <div class="ow-crate-hero">
+              <img class="ow-crate-icon" src="images/crown-3.svg" alt="" aria-hidden="true" />
+              <div class="ow-crate-copy">
+                <h4>秘库盲匣（60 晶化琥珀 / 次）</h4>
+                <p data-ui-part="ow-crate-desc">开启即随机获得 3 张来自已解锁章节势力的单卡，自动入库供「单卡微调台」自由构筑！</p>
+              </div>
+              <button type="button" class="ow-btn ow-btn-gold ow-crate-buy-btn" data-ui-action="ow-buy-crate" data-ui-part="ow-buy-crate-btn">开启秘库盲匣 (60 晶珀)</button>
+            </div>
+            <div class="ow-crate-reveal" data-ui-part="ow-crate-reveal"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: 秘境试炼馆 (Arcade Hall, unlocked at 3-3) -->
+  <div class="battle-overlay ow-meta-overlay" data-ui-part="ow-arcade-modal" hidden inert aria-hidden="true">
+    <div class="chest ow-meta-box">
+      <img class="corner tl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner tr" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner bl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner br" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <div class="chest-well ow-meta-well">
+        <header class="dl-header">
+          <img class="modal-crown-icon" src="images/icon-story.svg" alt="" aria-hidden="true" />
+          <div class="dl-head-titles">
+            <h3 class="dl-title">秘境试炼馆 · 破框玩法与残局秘锁</h3>
+            <span class="dl-meta">随主线进度自动收录全部已解锁的趣味模式与一回合残局，随时重温刷取晶珀</span>
+          </div>
+          <button type="button" class="mini-ctrl-btn" data-ui-action="ow-modal-close">关闭</button>
+        </header>
+
+        <div class="ow-meta-body ow-arcade-body">
+          <div class="lore-section-head">破框趣味玩法（Minigames）</div>
+          <div class="ow-arcade-grid" data-ui-part="ow-arcade-minigames"></div>
+          <div class="lore-section-head">建筑师残局秘锁（Lethal Puzzles）</div>
+          <div class="ow-arcade-grid" data-ui-part="ow-arcade-puzzles"></div>
+        </div>
       </div>
     </div>
   </div>

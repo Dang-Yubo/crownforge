@@ -5366,3 +5366,2075 @@
   box-shadow: 0 4px 12px rgb(0 0 0 / 70%);
 }
 
+/* ============================================================================
+ * CrownForge Story Campaign M5: 3D Overworld HUD, Visual Novel Theater,
+ * Meta Modals (Pod Library, Ekwidon Workshop, Arcade Hall), Battle Coach,
+ * 12 Minigame Tactical Strips & Expanded 《熔炉秘典》 Lore Encyclopedia
+ * ============================================================================ */
+
+/* ---------- 1. Transparent 3D Overworld Stage & Top Chrome ---------- */
+.stage-overworld {
+  background: transparent;
+  pointer-events: none;
+  padding: 0;
+  overflow: hidden;
+  display: block;
+}
+
+.ow-topbar {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  right: 16px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+
+.ow-top-left,
+.ow-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  pointer-events: auto;
+}
+
+.ow-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid rgb(228 178 72 / 75%);
+  background: linear-gradient(180deg, rgb(44 19 10 / 92%) 0%, rgb(22 9 5 / 94%) 100%);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 60%), inset 0 1px 0 rgb(255 234 176 / 26%);
+  color: #fff0c8;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+}
+
+.ow-pill-ico {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.ow-pill-label {
+  color: #e6c68a;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ow-pill-val {
+  color: #ffe89e;
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.ow-pill-sub {
+  color: #f4c863;
+  font-size: 12px;
+  font-weight: 700;
+  padding-left: 4px;
+  border-left: 1px solid rgb(228 178 72 / 35%);
+}
+
+.ow-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 9px;
+  border: 1.5px solid #c99234;
+  background: linear-gradient(180deg, #4b2213 0%, #2a1108 100%);
+  color: #fff0c8;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 55%), inset 0 1px 0 rgb(255 236 184 / 25%);
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.ow-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #ffe89e;
+  box-shadow: 0 5px 14px rgb(0 0 0 / 65%), 0 0 12px rgb(245 196 76 / 40%);
+}
+
+.ow-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ow-btn-back {
+  border-color: #d9a043;
+  background: linear-gradient(180deg, #6e1a20 0%, #3d0b10 100%);
+}
+
+.ow-btn-accent {
+  border-color: #e4b456;
+  background: linear-gradient(180deg, #742818 0%, #44130a 100%);
+}
+
+.ow-btn-gold {
+  border-color: #ffe285;
+  background: linear-gradient(180deg, #9a252a 0%, #5b1016 100%);
+  color: #fff7dc;
+}
+
+.ow-btn.is-locked {
+  border-color: rgb(168 136 96 / 52%);
+  background: linear-gradient(180deg, rgb(42 26 20 / 90%) 0%, rgb(24 14 10 / 92%) 100%);
+  color: #bfa57a;
+}
+
+.ow-lock-chip {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgb(18 8 5 / 85%);
+  border: 1px solid rgb(220 172 82 / 48%);
+  color: #f3c874;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ow-lock-chip[hidden] {
+  display: none;
+}
+
+/* ---------- 2. Floating 3D Pin Hover Tooltip ---------- */
+.ow-hover-tooltip {
+  position: absolute;
+  z-index: 26;
+  min-width: 176px;
+  max-width: 248px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1.5px solid #f0be59;
+  background: linear-gradient(180deg, rgb(42 17 10 / 95%) 0%, rgb(20 8 5 / 96%) 100%);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 78%), 0 0 14px rgb(245 190 66 / 28%);
+  color: #fff2ce;
+  pointer-events: none;
+  transform: translate(-50%, -115%);
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+}
+
+.ow-hover-tooltip[hidden] {
+  display: none;
+}
+
+.ow-tip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.ow-tip-id {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #841c24;
+  border: 1px solid #f2c665;
+  color: #fff3c6;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.ow-tip-status {
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffe284;
+}
+
+.ow-tip-name {
+  display: block;
+  font-size: 14px;
+  font-weight: 900;
+  color: #fff7dc;
+  margin-bottom: 4px;
+}
+
+.ow-tip-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: #dfc08c;
+}
+
+/* ---------- 3. Right Stage Briefing Drawer ---------- */
+.ow-stage-drawer {
+  position: absolute;
+  top: 66px;
+  right: 16px;
+  bottom: 122px;
+  width: min(392px, calc(100% - 32px));
+  z-index: 24;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  border: 2px solid #e2ad47;
+  background: linear-gradient(180deg, rgb(48 20 11 / 95%) 0%, rgb(24 9 6 / 97%) 100%);
+  box-shadow: 0 14px 36px rgb(0 0 0 / 82%), inset 0 1px 0 rgb(255 234 176 / 26%);
+  pointer-events: auto;
+  overflow: hidden;
+}
+
+.ow-stage-drawer[hidden] {
+  display: none;
+}
+
+.ow-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 14px;
+  background: linear-gradient(180deg, #64181e 0%, #3b0b10 100%);
+  border-bottom: 1.5px solid rgb(232 182 78 / 52%);
+}
+
+.ow-drawer-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ow-drawer-id {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #230906;
+  border: 1px solid #f4c863;
+  color: #ffe89e;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.ow-drawer-kind {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(245 196 72 / 18%);
+  border: 1px solid rgb(245 196 72 / 55%);
+  color: #fff2c2;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ow-drawer-diff {
+  color: #ffd670;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ow-drawer-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgb(232 182 78 / 55%);
+  background: rgb(28 10 6 / 85%);
+  color: #ffe8a8;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ow-drawer-close:hover {
+  border-color: #fff0b8;
+  background: #6c1820;
+}
+
+.ow-drawer-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ow-drawer-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+  color: #fff4ce;
+  letter-spacing: 0.04em;
+}
+
+.ow-drawer-sub {
+  margin: -6px 0 0;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  color: #e4c287;
+}
+
+.ow-enemy-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px;
+  border-radius: 10px;
+  border: 1px solid rgb(224 172 72 / 42%);
+  background: rgb(22 8 5 / 76%);
+}
+
+.ow-enemy-portrait {
+  width: 64px;
+  height: 88px;
+  border-radius: 7px;
+  object-fit: cover;
+  border: 1.5px solid #e4b456;
+  flex-shrink: 0;
+}
+
+.ow-enemy-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+}
+
+.ow-enemy-label {
+  font-size: 11px;
+  color: #c9a772;
+  font-weight: 700;
+}
+
+.ow-enemy-name {
+  font-size: 15px;
+  color: #fff5d6;
+  font-weight: 900;
+}
+
+.ow-enemy-title {
+  font-size: 11px;
+  color: #e5c38a;
+}
+
+.ow-enemy-houses {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 3px;
+}
+
+.ow-house-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgb(224 172 72 / 42%);
+  background: rgb(46 18 11 / 85%);
+  color: #fae6b8;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ow-house-mini img {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+}
+
+.ow-rule-tag-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+}
+
+.ow-rule-label,
+.ow-box-label {
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  color: #d9b576;
+}
+
+.ow-rule-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgb(118 28 36 / 75%);
+  border: 1px solid rgb(238 188 86 / 58%);
+  color: #fff3cb;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ow-drawer-summary {
+  margin: 0;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #f3dfb8;
+}
+
+.ow-clear-record {
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid rgb(245 200 84 / 52%);
+  background: rgb(62 34 10 / 72%);
+  color: #ffe89e;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.ow-clear-record[hidden] {
+  display: none;
+}
+
+.ow-rewards-box,
+.ow-loadout-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid rgb(224 172 72 / 38%);
+  background: rgb(20 8 5 / 72%);
+}
+
+.ow-loadout-box[hidden] {
+  display: none;
+}
+
+.ow-rewards-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ow-reward-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  border: 1px solid rgb(242 194 84 / 55%);
+  background: rgb(56 26 11 / 86%);
+  color: #ffeaa8;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.ow-reward-chip.is-unlock {
+  border-color: #7eeeff;
+  background: rgb(18 46 62 / 86%);
+  color: #c2f8ff;
+}
+
+.ow-loadout-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ow-mini-btn {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid #d9a043;
+  background: linear-gradient(180deg, #681c20 0%, #3b0d10 100%);
+  color: #fff2c6;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ow-mini-btn:hover {
+  border-color: #ffe89e;
+}
+
+.ow-loadout-slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ow-slot-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 5px;
+  border-radius: 8px;
+  border: 1.5px solid #e4b456;
+  background: linear-gradient(180deg, #4b1d12 0%, #270d08 100%);
+  color: #fff2c8;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.ow-slot-pill img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.ow-slot-pill.is-empty {
+  border-style: dashed;
+  border-color: rgb(208 164 84 / 45%);
+  background: rgb(26 11 7 / 70%);
+  color: #a98b60;
+}
+
+.ow-quick-pod-pool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 112px;
+  overflow-y: auto;
+  padding-top: 2px;
+}
+
+.ow-quick-pod-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  border-radius: 7px;
+  border: 1px solid rgb(212 162 72 / 45%);
+  background: rgb(38 16 10 / 90%);
+  color: #f3dbb0;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ow-quick-pod-btn img {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+}
+
+.ow-quick-pod-btn.active {
+  border-color: #ffe284;
+  background: linear-gradient(180deg, #8b2028 0%, #521015 100%);
+  color: #fff8de;
+  box-shadow: 0 0 8px rgb(245 194 74 / 42%);
+}
+
+.ow-drawer-relics-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 4px;
+  border-top: 1px solid rgb(224 172 72 / 24%);
+}
+
+.ow-relics-lbl {
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  color: #d9b576;
+}
+
+.ow-drawer-relics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.ow-relic-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgb(232 182 78 / 55%);
+  background: rgb(52 24 12 / 88%);
+  color: #ffe8a2;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ow-relic-chip.is-awakened {
+  border-color: #ffe89e;
+  background: linear-gradient(180deg, #982834 0%, #5c121b 100%);
+  color: #fff9e2;
+  box-shadow: 0 0 10px rgb(255 212 94 / 45%);
+}
+
+.ow-locked-hint {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid rgb(238 112 92 / 55%);
+  background: rgb(68 16 14 / 80%);
+  color: #ffd0c4;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ow-locked-hint[hidden] {
+  display: none;
+}
+
+.ow-drawer-footer {
+  padding: 10px 14px 12px;
+  border-top: 1.5px solid rgb(224 172 72 / 42%);
+  background: rgb(26 10 6 / 94%);
+}
+
+.ow-launch-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border-radius: 10px;
+  border: 2px solid #ffe488;
+  background: linear-gradient(180deg, #b82932 0%, #7a141d 55%, #4a0a10 100%);
+  color: #fff8de;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  box-shadow: 0 5px 18px rgb(0 0 0 / 68%), inset 0 1px 0 rgb(255 245 202 / 48%);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.ow-launch-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 7px 22px rgb(0 0 0 / 74%), 0 0 16px rgb(255 204 72 / 52%);
+}
+
+.ow-launch-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ow-launch-ico {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+/* ---------- 4. Bottom Stage Strip + 8-Chapter Ribbon ---------- */
+.ow-bottom-dock {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 12px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.ow-stage-strip-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 6px 12px;
+  border-radius: 12px;
+  border: 1.5px solid rgb(228 176 72 / 65%);
+  background: linear-gradient(180deg, rgb(42 17 10 / 92%) 0%, rgb(20 8 5 / 95%) 100%);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 72%);
+  pointer-events: auto;
+  overflow-x: auto;
+}
+
+.ow-strip-chapter-name {
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 900;
+  color: #ffe69c;
+  white-space: nowrap;
+  padding-right: 8px;
+  border-right: 1px solid rgb(228 176 72 / 35%);
+}
+
+.ow-stage-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ow-stage-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1.5px solid rgb(196 150 68 / 50%);
+  background: rgb(32 13 8 / 92%);
+  color: #f3dfb8;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.ow-stage-pill:hover {
+  transform: translateY(-1px);
+  border-color: #ffe89e;
+}
+
+.ow-stage-pill.state-available {
+  border-color: #ffcf5c;
+  background: linear-gradient(180deg, #6e2218 0%, #3d100c 100%);
+  color: #fff6d4;
+}
+
+.ow-stage-pill.state-cleared {
+  border-color: #7ee39b;
+  background: linear-gradient(180deg, #214a2c 0%, #112a18 100%);
+  color: #e2ffe8;
+}
+
+.ow-stage-pill.state-mastered {
+  border-color: #ffe896;
+  background: linear-gradient(180deg, #8b5c14 0%, #4d2e08 100%);
+  color: #fff9db;
+}
+
+.ow-stage-pill.state-locked {
+  opacity: 0.56;
+  border-color: rgb(146 118 82 / 40%);
+  color: #b79c74;
+}
+
+.ow-stage-pill.is-selected {
+  box-shadow: 0 0 0 2px #ffe68e, 0 0 14px rgb(255 212 88 / 55%);
+}
+
+.ow-stage-stars {
+  color: #ffd859;
+  font-size: 10px;
+}
+
+.ow-chapter-ribbon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-width: 100%;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgb(228 176 72 / 68%);
+  background: linear-gradient(180deg, rgb(38 15 9 / 94%) 0%, rgb(18 7 5 / 96%) 100%);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 76%);
+  pointer-events: auto;
+}
+
+.ow-ch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgb(206 158 72 / 44%);
+  background: rgb(42 18 10 / 88%);
+  color: #f3dfb8;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.ow-ch-pill img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+.ow-ch-pill:hover {
+  transform: translateY(-1px);
+  border-color: #ffe89e;
+}
+
+.ow-ch-pill.active {
+  border-color: #ffe68e;
+  background: linear-gradient(180deg, #9a242b 0%, #571016 100%);
+  color: #fff8de;
+  box-shadow: 0 0 12px rgb(245 190 66 / 45%);
+}
+
+.ow-ch-pill.is-locked {
+  opacity: 0.62;
+}
+
+.ow-ch-prog {
+  font-size: 10.5px;
+  color: #f5cd74;
+}
+
+.ow-toast {
+  position: absolute;
+  top: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 1.5px solid #ffe285;
+  background: linear-gradient(180deg, #5e171c 0%, #2c090c 100%);
+  color: #fff6d4;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 10px 26px rgb(0 0 0 / 82%);
+  pointer-events: none;
+}
+
+.ow-toast[hidden] {
+  display: none;
+}
+
+/* ---------- 5. Visual Novel Dialogue Theater Overlay ---------- */
+.ow-dialogue-overlay {
+  pointer-events: auto;
+  background: rgb(10 4 3 / 78%);
+  z-index: 48;
+}
+
+.ow-dialogue-stage {
+  width: min(940px, calc(100% - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ow-dialogue-rewards {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 2px solid #ffe384;
+  background: linear-gradient(180deg, #6e2214 0%, #3a1009 100%);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 78%), 0 0 18px rgb(255 204 72 / 35%);
+  color: #fff7dc;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.ow-dialogue-rewards[hidden] {
+  display: none;
+}
+
+.ow-portraits-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 0 24px;
+  min-height: 224px;
+}
+
+.ow-portrait-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  opacity: 0.42;
+  transform: scale(0.92);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.ow-portrait-slot[hidden] {
+  visibility: hidden;
+  display: flex;
+}
+
+.ow-portrait-slot.is-speaking {
+  opacity: 1;
+  transform: scale(1.03);
+}
+
+.ow-portrait-img {
+  width: 152px;
+  height: 212px;
+  border-radius: 11px;
+  object-fit: cover;
+  border: 2.5px solid #e4b456;
+  background: #230c07;
+  box-shadow: 0 12px 28px rgb(0 0 0 / 85%);
+}
+
+.ow-portrait-slot.is-speaking .ow-portrait-img {
+  border-color: #fff0ad;
+  box-shadow: 0 14px 32px rgb(0 0 0 / 90%), 0 0 20px rgb(255 204 78 / 55%);
+}
+
+.ow-portrait-name {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgb(24 9 6 / 92%);
+  border: 1px solid #d9a043;
+  color: #ffeeb4;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.ow-dialogue-box {
+  width: 100%;
+  padding: 12px;
+  cursor: pointer;
+}
+
+.ow-dialogue-box[data-house="untamed"] { border-color: #9e6ce0; }
+.ow-dialogue-box[data-house="brobnar"] { border-color: #e66038; }
+.ow-dialogue-box[data-house="shadows"] { border-color: #e6b446; }
+.ow-dialogue-box[data-house="logos"] { border-color: #46cbe8; }
+.ow-dialogue-box[data-house="mars"] { border-color: #6bd458; }
+.ow-dialogue-box[data-house="dis"] { border-color: #e04d88; }
+.ow-dialogue-box[data-house="sanctum"] { border-color: #62a6f8; }
+
+.ow-dialogue-well {
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ow-dlg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ow-dlg-speaker-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ow-dlg-speaker {
+  font-size: 19px;
+  font-weight: 900;
+  color: #fff3c6;
+  letter-spacing: 0.05em;
+}
+
+.ow-dlg-role {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid rgb(232 182 78 / 55%);
+  background: rgb(74 22 18 / 85%);
+  color: #f6d482;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ow-dlg-role[hidden] {
+  display: none;
+}
+
+.ow-dlg-progress {
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  color: #d4b078;
+}
+
+.ow-dlg-text {
+  margin: 0;
+  min-height: 62px;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 15.5px;
+  line-height: 1.65;
+  color: #fff5dc;
+}
+
+.ow-dlg-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* ---------- 6. Meta-System Modals (Pods Library, Ekwidon Workshop, Arcade Hall) ---------- */
+.ow-meta-overlay {
+  pointer-events: auto;
+  z-index: 44;
+}
+
+.ow-meta-box {
+  width: min(1080px, calc(100% - 28px));
+  height: min(760px, calc(100% - 28px));
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+}
+
+.ow-meta-well {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  overflow: hidden;
+}
+
+.ow-modal-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.ow-meta-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.ow-meta-body[hidden] {
+  display: none;
+}
+
+.ow-assembly-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1.5px solid rgb(232 182 78 / 55%);
+  background: rgb(26 10 6 / 84%);
+}
+
+.ow-assembly-slots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ow-assembly-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1.5px solid #e4b456;
+  background: linear-gradient(180deg, #5c1f16 0%, #310e0a 100%);
+  color: #fff4d0;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.ow-assembly-chip img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+
+.ow-house-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ow-pods-grid,
+.ow-relics-grid,
+.ow-arcade-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 10px;
+}
+
+.ow-pod-card,
+.ow-relic-card,
+.ow-arcade-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px 12px;
+  border-radius: 11px;
+  border: 1.5px solid rgb(214 164 72 / 46%);
+  background: linear-gradient(180deg, rgb(48 20 12 / 94%) 0%, rgb(25 10 6 / 96%) 100%);
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+}
+
+.ow-pod-card.is-equipped,
+.ow-relic-card.is-equipped {
+  border-color: #ffe384;
+  box-shadow: 0 0 14px rgb(245 194 74 / 36%);
+}
+
+.ow-pod-card.is-locked,
+.ow-relic-card.is-locked,
+.ow-arcade-card.is-locked {
+  opacity: 0.62;
+}
+
+.ow-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ow-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ow-card-house-ico {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.ow-card-name {
+  font-size: 14px;
+  font-weight: 900;
+  color: #fff5d6;
+}
+
+.ow-tier-tag {
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgb(232 182 78 / 50%);
+  background: rgb(28 11 6 / 86%);
+  color: #f6d482;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.ow-tier-tag.tier-legendary {
+  border-color: #ffe384;
+  background: #7c1c24;
+  color: #fff8dc;
+}
+
+.ow-card-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #e7cca0;
+}
+
+.ow-card-awaken-desc {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #ffe38e;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: rgb(88 22 28 / 55%);
+  border: 1px solid rgb(242 192 84 / 35%);
+}
+
+.ow-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.ow-relic-glyph {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1.5px solid #e4b456;
+  background: linear-gradient(180deg, #741c24 0%, #3d0c12 100%);
+  color: #ffe9a2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.ow-relic-slot-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1px solid rgb(232 182 78 / 50%);
+  background: rgb(28 11 7 / 84%);
+  color: #ffeab0;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+/* Pod Tuner */
+.ow-tuner-locked {
+  padding: 28px 20px;
+  text-align: center;
+  border-radius: 12px;
+  border: 1.5px solid rgb(224 172 72 / 42%);
+  background: rgb(28 11 7 / 86%);
+  color: #f3d8a6;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 14px;
+}
+
+.ow-tuner-locked[hidden],
+.ow-tuner-workspace[hidden] {
+  display: none;
+}
+
+.ow-tuner-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+}
+
+.ow-tuner-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ow-tuner-pod-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ow-tuner-ops {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ow-tuner-status {
+  margin: 0;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffe38e;
+}
+
+.ow-tuner-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+.ow-tuner-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid rgb(224 172 72 / 38%);
+  background: rgb(20 8 5 / 78%);
+}
+
+.ow-tuner-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow-y: auto;
+  max-height: 360px;
+}
+
+.ow-tuner-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid rgb(212 162 72 / 36%);
+  background: rgb(42 18 10 / 90%);
+  color: #fff2cc;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ow-tuner-row:hover {
+  border-color: #ffe384;
+  background: rgb(74 26 16 / 94%);
+}
+
+.ow-tuner-row.is-bonus {
+  border-color: #7eeeff;
+}
+
+/* Vault Crate Reveal */
+.ow-crate-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ow-crate-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1.5px solid #e4b456;
+  background: linear-gradient(180deg, #4b1d12 0%, #260d07 100%);
+}
+
+.ow-crate-icon {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+}
+
+.ow-crate-copy {
+  flex: 1;
+  min-width: 220px;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+}
+
+.ow-crate-copy h4 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  color: #fff4ce;
+}
+
+.ow-crate-copy p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #e6c68f;
+}
+
+.ow-crate-reveal {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  min-height: 220px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid rgb(224 172 72 / 35%);
+  background: rgb(18 7 5 / 78%);
+}
+
+.ow-crate-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 160px;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  text-align: center;
+}
+
+.ow-crate-card img {
+  width: 148px;
+  height: 206px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 2px solid #ffe284;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 82%), 0 0 14px rgb(255 204 72 / 36%);
+}
+
+.ow-crate-card strong {
+  font-size: 13px;
+  color: #fff4d0;
+}
+
+.ow-crate-card span {
+  font-size: 11px;
+  color: #dfc088;
+}
+
+/* ---------- 7. Battle Campaign HUD: Crown Goal, Ch1 Spotlight Coach, Boss Banner & 12 Minigames ---------- */
+.crown-goal-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid #f4c863;
+  background: rgb(74 22 14 / 88%);
+  color: #ffe89e;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.crown-goal-pill[hidden] {
+  display: none;
+}
+
+.battle-speed-btn.is-fast {
+  border-color: #ffe488;
+  background: linear-gradient(180deg, #98252c 0%, #581016 100%);
+  color: #fff7dc;
+}
+
+.tutorial-banner {
+  position: relative;
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  margin-bottom: 4px;
+  border-radius: 10px;
+  border: 1.5px solid #ffe484;
+  background: linear-gradient(180deg, rgb(92 36 12 / 94%) 0%, rgb(46 16 7 / 96%) 100%);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 68%), 0 0 14px rgb(255 204 74 / 35%);
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+}
+
+.tutorial-banner[hidden] {
+  display: none;
+}
+
+.tutorial-banner-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.tutorial-step-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #230906;
+  border: 1px solid #ffe384;
+  color: #ffe89e;
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.tutorial-banner-title {
+  font-size: 13px;
+  font-weight: 900;
+  color: #fff6d2;
+}
+
+.tutorial-banner-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #f6e2b8;
+}
+
+.tutorial-dismiss-btn {
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid rgb(242 194 84 / 55%);
+  background: rgb(28 10 6 / 86%);
+  color: #f2cf84;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tutorial-dismiss-btn:hover {
+  border-color: #fff0b8;
+  color: #fff8de;
+}
+
+/* Ch1 Pulsing Golden Spotlight Ring */
+.tutorial-spotlight {
+  box-shadow: 0 0 0 3px #ffe888, 0 0 22px rgb(255 212 80 / 92%) !important;
+  animation: tutorial-pulse-ring 1.15s ease-in-out infinite alternate;
+}
+
+@keyframes tutorial-pulse-ring {
+  0% {
+    box-shadow: 0 0 0 2px #ffd85c, 0 0 12px rgb(255 204 64 / 75%);
+  }
+  100% {
+    box-shadow: 0 0 0 4px #fff4b8, 0 0 26px rgb(255 224 102 / 98%);
+  }
+}
+
+/* Boss Phase Cutscene Banner */
+.boss-phase-banner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 38;
+  width: min(620px, calc(100% - 28px));
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 2.5px solid #ffe284;
+  background: linear-gradient(180deg, rgb(104 20 26 / 96%) 0%, rgb(42 8 11 / 98%) 100%);
+  box-shadow: 0 18px 44px rgb(0 0 0 / 88%), 0 0 26px rgb(255 190 66 / 52%);
+  cursor: pointer;
+}
+
+.boss-phase-banner[hidden] {
+  display: none;
+}
+
+.boss-phase-portrait {
+  width: 78px;
+  height: 108px;
+  border-radius: 9px;
+  object-fit: cover;
+  border: 2px solid #ffe488;
+  flex-shrink: 0;
+}
+
+.boss-phase-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+}
+
+.boss-phase-tag {
+  align-self: flex-start;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #230709;
+  border: 1px solid #ffe284;
+  color: #ffe89e;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.boss-phase-title {
+  font-size: 18px;
+  font-weight: 900;
+  color: #fff7dc;
+}
+
+.boss-phase-quote {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #f9e2b6;
+}
+
+.boss-phase-close-hint {
+  align-self: flex-end;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  color: #e6c384;
+  white-space: nowrap;
+}
+
+/* Interactive Minigame & Environment Tactical Strip */
+.minigame-strip {
+  position: relative;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  margin-bottom: 4px;
+  border-radius: 10px;
+  border: 1.5px solid rgb(232 182 78 / 65%);
+  background: linear-gradient(180deg, rgb(42 16 12 / 94%) 0%, rgb(22 8 6 / 96%) 100%);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 62%);
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  color: #fff0c8;
+}
+
+.minigame-strip[hidden] {
+  display: none;
+}
+
+.mg-label {
+  font-weight: 900;
+  color: #ffe594;
+  white-space: nowrap;
+}
+
+.mg-sub {
+  color: #e6c992;
+  font-size: 11.5px;
+}
+
+.mg-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mg-btn {
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1.5px solid #d9a043;
+  background: linear-gradient(180deg, #5e2214 0%, #341008 100%);
+  color: #fff3cc;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mg-btn:hover:not(:disabled) {
+  border-color: #ffe89e;
+  transform: translateY(-1px);
+}
+
+.mg-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.mg-btn.primary {
+  border-color: #ffe488;
+  background: linear-gradient(180deg, #9c242b 0%, #591016 100%);
+}
+
+.mg-btn.active {
+  box-shadow: 0 0 0 2px #ffe68e, 0 0 12px rgb(255 212 80 / 60%);
+}
+
+/* Vault Cracker 9 Crates */
+.mg-crate-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.mg-crate-btn {
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1.5px solid #c99234;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  color: #fff6dc;
+}
+
+.mg-crate-btn.kind-green {
+  border-color: #62d88a;
+  background: linear-gradient(180deg, #1f5c35 0%, #10321d 100%);
+}
+
+.mg-crate-btn.kind-gold {
+  border-color: #ffe278;
+  background: linear-gradient(180deg, #8b5c12 0%, #4d3006 100%);
+}
+
+.mg-crate-btn.kind-black {
+  border-color: #a88ec4;
+  background: linear-gradient(180deg, #32243d 0%, #191121 100%);
+}
+
+.mg-crate-btn.is-opened {
+  opacity: 0.42;
+  cursor: default;
+}
+
+/* Minecart 13-slot -6..0..+6 rail */
+.mg-rail {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.mg-rail-slot {
+  width: 24px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1px solid rgb(212 162 72 / 42%);
+  background: rgb(26 11 7 / 90%);
+  color: #bfa276;
+  font-size: 10px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mg-rail-slot.is-center {
+  border-color: #e4b456;
+  color: #ffe69c;
+}
+
+.mg-rail-slot.is-ai-goal {
+  border-color: #e85858;
+  color: #ffb8b8;
+}
+
+.mg-rail-slot.is-player-goal {
+  border-color: #6ee892;
+  color: #c2ffd4;
+}
+
+.mg-rail-slot.has-cart {
+  border-color: #fff0a8;
+  background: linear-gradient(180deg, #e09a24 0%, #8f4e0a 100%);
+  color: #230904;
+  box-shadow: 0 0 12px rgb(255 204 68 / 85%);
+  transform: scale(1.12);
+}
+
+/* Fog of Shadows Shroud on unrevealed AI battleline creatures */
+.b-creature.fog-hidden .b-creature-art {
+  opacity: 0.08;
+}
+
+.b-creature.fog-hidden .b-creature-oval {
+  background: radial-gradient(circle at 50% 45%, #5c2e82 0%, #24103a 65%, #11061e 100%);
+}
+
+.b-creature.fog-hidden .b-creature-house,
+.b-creature.fog-hidden .b-creature-cap,
+.b-creature.fog-hidden .b-creature-upg {
+  opacity: 0;
+}
+
+.b-creature.fog-hidden::after {
+  content: "？";
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  transform: translate(-50%, -50%);
+  font-size: 32px;
+  font-weight: 900;
+  color: #e8c6ff;
+  text-shadow: 0 0 12px #a454ff;
+  pointer-events: none;
+}
+
+/* Saucer Whack Tractor Beam Lock on Player Creatures */
+.b-creature.tractor-locked {
+  box-shadow: 0 0 0 3px #42f58d, 0 0 22px rgb(54 240 136 / 82%);
+}
+
+/* Boulder Bowling Targetable Enemy Highlight */
+.b-creature.bowling-target {
+  box-shadow: 0 0 0 3px #ff9238, 0 0 20px rgb(255 128 38 / 85%);
+  cursor: crosshair;
+}
+
+/* Puzzle Hint Callout */
+.mg-puzzle-hint {
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid #ffe284;
+  background: rgb(62 28 10 / 92%);
+  color: #fff4cc;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* I-Imp Offer Pills */
+.mg-imp-offer {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1.5px solid #d4528a;
+  background: linear-gradient(180deg, #521432 0%, #2b091a 100%);
+  color: #ffe4f2;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mg-imp-offer:hover:not(:disabled) {
+  border-color: #ff94c2;
+  transform: translateY(-1px);
+}
+
+.mg-imp-offer:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.mg-imp-cost {
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #230614;
+  border: 1px solid #ff88bc;
+  color: #ffd0e6;
+  font-size: 10px;
+}
+
+.gameover-claim-btn {
+  border-color: #ffe896;
+  background: linear-gradient(180deg, #a6252d 0%, #601017 100%);
+}
+
+/* ---------- 8. Expanded 《熔炉秘典》 Codex Mode Tabs & Lore Encyclopedia ---------- */
+.codex-mode-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.codex-mode-tab {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1.5px solid rgb(212 162 72 / 55%);
+  background: rgb(38 15 9 / 88%);
+  color: #ebd09e;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.codex-mode-tab.active {
+  border-color: #ffe68e;
+  background: linear-gradient(180deg, #98242b 0%, #561016 100%);
+  color: #fff8de;
+  box-shadow: 0 0 12px rgb(245 190 66 / 40%);
+}
+
+.codex-cards-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.codex-cards-view[hidden],
+.codex-lore-view[hidden],
+.codex-search-wrap[hidden] {
+  display: none;
+}
+
+.codex-lore-view {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 6px;
+}
+
+.lore-intro-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1.5px solid rgb(232 182 78 / 55%);
+  background: linear-gradient(180deg, rgb(64 24 14 / 92%) 0%, rgb(34 12 7 / 95%) 100%);
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+}
+
+.lore-intro-copy {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.lore-intro-copy strong {
+  font-size: 15px;
+  color: #fff4ce;
+}
+
+.lore-intro-copy span {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #230906;
+  border: 1px solid #f4c863;
+  color: #ffe69a;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.lore-intro-hint {
+  font-size: 12px;
+  color: #dfc088;
+}
+
+.lore-section-head {
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffe38e;
+  letter-spacing: 0.06em;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgb(232 182 78 / 38%);
+}
+
+.lore-houses-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 12px;
+}
+
+.lore-cameos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 10px;
+}
+
+.lore-house-card,
+.lore-cameo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1.5px solid rgb(216 168 74 / 50%);
+  background: linear-gradient(180deg, rgb(48 20 12 / 94%) 0%, rgb(24 9 6 / 96%) 100%);
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+}
+
+.lore-house-card.is-stamped,
+.lore-cameo-card.is-stamped {
+  border-color: #ffe384;
+  box-shadow: 0 0 14px rgb(245 196 72 / 28%);
+}
+
+.lore-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lore-house-id {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.lore-house-ico {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.lore-house-name {
+  font-size: 16px;
+  font-weight: 900;
+  color: #fff5d6;
+  display: block;
+}
+
+.lore-house-sub {
+  font-size: 11.5px;
+  color: #dfc08c;
+}
+
+.lore-stamp-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgb(176 144 96 / 45%);
+  background: rgb(28 12 8 / 88%);
+  color: #b59a72;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.lore-stamp-badge.unlocked {
+  border-color: #ffe68e;
+  background: linear-gradient(180deg, #985e12 0%, #573208 100%);
+  color: #fff8dc;
+  box-shadow: 0 0 10px rgb(255 206 74 / 45%);
+}
+
+.lore-meta-line {
+  font-size: 12px;
+  color: #f4d38a;
+  font-weight: 700;
+}
+
+.lore-body-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #edd7b0;
+}
+
+.lore-leaders-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.lore-leader-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 4px;
+  border-radius: 8px;
+  border: 1px solid rgb(224 172 72 / 42%);
+  background: rgb(26 10 6 / 86%);
+  color: #fae6b8;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.lore-leader-chip img {
+  width: 28px;
+  height: 38px;
+  border-radius: 4px;
+  object-fit: cover;
+  border: 1px solid #d9a043;
+}
+
+
