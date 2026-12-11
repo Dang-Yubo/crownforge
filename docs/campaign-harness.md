@@ -26,10 +26,10 @@
 | Milestone | Scope / Owned Files | Status | Commit |
 |:--|:--|:--|:--|
 | M0 | Branch `feat/story-campaign`, `docs/engine-plan.md`, `docs/feedback.md`, `assets/shared/campaign-contracts.ts`, `docs/campaign-harness.md` | DONE | M0 commit |
-| M1 | `assets/game/battle-types.ts`, `assets/game/decks.ts`, `assets/game/battle-engine.ts`, `assets/game/ai-player.ts` | IN_PROGRESS | - |
-| M2-A | `assets/game/campaign/campaign-pods.ts`, `campaign-relics.ts`, `campaign-storage.ts`, `stages-ch1-4.ts` | PENDING | - |
-| M2-B | `assets/game/campaign/stages-ch5-8.ts`, `campaign-dialogues.ts`, `index.ts` | PENDING | - |
-| M3 | `assets/game/campaign/tutorial-coach.ts`, `minigame-modes.ts`, `tests/campaign-verify.test.ts` | PENDING | - |
-| M4 | `assets/overworld/*`, `assets/game.pack.ts`, `assets/world/world.pack.ts` | PENDING | - |
-| M5 | `assets/ui/overworld-hud.ts`, `main-menu.ts`, `battle-ui.ts`, `codex.ts`, `guide-controller.ts`, `guide.ui.html`, `guide.ui.css` | PENDING | - |
-| M6 | `scripts/playthrough.mjs`, full E2E screenshots & final branch polish | PENDING | - |
+| M1 | `assets/game/battle-types.ts`, `assets/game/decks.ts`, `assets/game/battle-engine.ts`, `assets/game/ai-player.ts` | DONE | M1 commit |
+| M2-A | `assets/game/campaign/campaign-pods.ts`, `campaign-relics.ts`, `campaign-storage.ts`, `stages-ch1-4.ts` | DONE | M2 commit |
+| M2-B | `assets/game/campaign/stages-ch5-8.ts`, `campaign-dialogues.ts`, `index.ts` | DONE | M2 commit |
+| M3 | `assets/game/campaign/tutorial-coach.ts`, `minigame-modes.ts`, `tests/campaign-verify.test.ts` | DONE | M3 commit |
+| M4 | `assets/overworld/*`, `assets/game.pack.ts`, `assets/world/world.pack.ts` | DONE | M4 commit |
+| M5 | `assets/ui/overworld-hud.ts`, `main-menu.ts`, `battle-ui.ts`, `codex.ts`, `guide-controller.ts`, `guide.ui.html`, `guide.ui.css` | DONE | M5 commit |
+| M6 | `scripts/playthrough.mjs`, full E2E screenshots & final branch polish | DONE | M6 commit |

@@ -810,14 +810,9 @@ export const overworld: Plugin = {
         currentScreen = 'overworld3d';
         overworldVisible = true;
         setEntityVisibility(w, overworldRoot, VisibilityStateValue.visible);
+        setEntityVisibility(w, starter.tableBoard, VisibilityStateValue.hidden);
         setEntityVisibility(w, starter.tableFelt, VisibilityStateValue.hidden);
         setEntityVisibility(w, starter.tableTrim, VisibilityStateValue.hidden);
-        if (starter.tableBoard !== undefined) {
-          w.set(starter.tableBoard, Transform, {
-            pos: [0, -0.44, 0],
-            scale: [1.55, 1.0, 2.25],
-          });
-        }
         if (starter.hearthPoint !== undefined) {
           w.set(starter.hearthPoint, PointLight, { intensity: 0 });
         }
@@ -845,11 +840,11 @@ export const overworld: Plugin = {
         w.set(cameraEntity, Camera, {
           tonemap: TONEMAP_ACES_FILMIC,
           antialias: ANTIALIAS_FXAA,
-          exposure: 1.05,
+          exposure: 0.98,
           bloom: BLOOM_ENABLED,
-          bloomThreshold: 1.0,
-          bloomIntensity: 0.34,
-          clearColor: [0.024, 0.02, 0.036, 1],
+          bloomThreshold: 1.05,
+          bloomIntensity: 0.26,
+          clearColor: [0.018, 0.015, 0.030, 1],
         });
         controller.enablePostEffects();
         controller.snapToCurrent();
@@ -860,6 +855,7 @@ export const overworld: Plugin = {
       const unsubExit = addOnExit(GameScreenState, 'overworld3d', (w) => {
         overworldVisible = false;
         setEntityVisibility(w, overworldRoot, VisibilityStateValue.hidden);
+        setEntityVisibility(w, starter.tableBoard, VisibilityStateValue.inherited);
         setEntityVisibility(w, starter.tableFelt, VisibilityStateValue.inherited);
         setEntityVisibility(w, starter.tableTrim, VisibilityStateValue.inherited);
         if (starter.tableBoard !== undefined && origTableTransform !== null) {

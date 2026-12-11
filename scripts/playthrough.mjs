@@ -1,77 +1,120 @@
-// Run: pnpm exec forgeax project play scripts/playthrough.mjs --require-ui --json
-// Verifies all 6 latest upgrades:
-// 1. Main Menu -> 双人对战 Room Code Lobby
-// 2. Main Menu -> 设置 -> 规则书 (Curated Detailed Rulebook)
-// 3. PvE Battle -> Peek Board Toggle (查看战场 / 返回决策), Cutout House Logos, Drag-and-Drop, In-Battle Rulebook
+// Run: FORGEAX_HISTORY_DIR=.forgeax/history ./node_modules/.bin/forgeax project play scripts/playthrough.mjs --require-ui --json
+// End-to-end Story Mode + 3D Miniature Diorama Overworld + Ch1 Tutorial + Lore Codex + PvE verification.
 import assert from 'node:assert/strict';
 
 /** @param {import('@forgeax/engine/devkit').PlayContext} play */
 export default async function playthrough(play) {
   const button = (label) => play.page.getByRole('button', { name: new RegExp(label) });
 
-  await play.step('menu-pvp-and-settings-rulebook', async () => {
-    await play.page.getByRole('heading', { name: 'CrownForge' }).waitFor({ timeout: 20_000 });
-    await button('双人对战').waitFor({ timeout: 20_000 });
+  await play.step('menu-to-3d-overworld', async () => {
+    await play.page.getByRole('heading', { name: 'CrownForge' }).waitFor({ timeout: 25_000 });
+    await button('剧情模式').waitFor({ timeout: 20_000 });
+    await button('剧情模式').click();
 
-    // Open 双人对战 Room Code Lobby
-    await button('双人对战').click();
-    await play.page.getByRole('heading', { name: /双人对战/ }).waitFor();
-    await play.screenshot('pvp-lobby');
-    await button('返回主菜单').click();
+    await play.page.locator('[data-screen="overworld"]:not([hidden])').waitFor({ timeout: 15_000 });
+    // Wait for 3D overworld engine state to settle into overworld3d
+    await play.waitFor(
+      (s) => s?.screen === 'overworld3d' || s?.['crownforge.overworld']?.screen === 'overworld3d',
+      { timeout: 15_000 },
+    );
+    await play.wait(1200);
+    await play.screenshot('overworld-3d-overview');
 
-    // Open 设置 -> 规则书
-    await button('设置').click();
-    await button('规则书').click();
-    await play.page.locator('[data-ui-part="rulebook-modal"]:not([hidden])').waitFor();
-    await play.screenshot('rulebook-modal');
-    await play.page.locator('[data-ui-action="rulebook-close"]').click();
-    await button('返回').click();
+    // Focus Chapter 7 (Floating Sanctum Islands) and verify camera flight
+    const ch7Btn = play.page.locator('[data-ui-part="ow-chapter-ribbon"] button', { hasText: /圣堂/ }).first();
+    if (await ch7Btn.count()) {
+      await ch7Btn.click();
+      await play.wait(1300);
+      await play.screenshot('overworld-3d-sanctum');
+    }
+
+    // Focus Chapter 8 (Central Forgespire)
+    const ch8Btn = play.page.locator('[data-ui-part="ow-chapter-ribbon"] button', { hasText: /尖塔/ }).first();
+    if (await ch8Btn.count()) {
+      await ch8Btn.click();
+      await play.wait(1300);
+      await play.screenshot('overworld-3d-spire');
+    }
+
+    // Return to Chapter 1 (Untamed Basin) & open 1-1 briefing drawer
+    const ch1Btn = play.page.locator('[data-ui-part="ow-chapter-ribbon"] button', { hasText: /狂兽/ }).first();
+    await ch1Btn.click();
+    await play.wait(900);
   });
 
-  await play.step('pve-peek-toggle-cutout-logos-and-inbattle-rulebook', async () => {
-    await button('人机对战').click();
-    await button('开始对局').click();
-    await button('保留起始手牌').waitFor({ timeout: 10_000 });
-    await button('保留起始手牌').click();
+  await play.step('overworld-modals-and-lore-codex', async () => {
+    // Open Pod Library modal
+    await play.page.locator('[data-ui-action="ow-open-pods"]').click();
+    await play.page.locator('[data-ui-part="ow-pods-modal"]:not([hidden])').waitFor({ timeout: 8_000 });
+    await play.screenshot('overworld-pods-modal');
+    await play.page.locator('[data-ui-part="ow-pods-modal"] [data-ui-action="ow-modal-close"]').click();
 
-    // Test Hide / Show Peek Toggle during Choose House!
-    await play.page.locator('.house-orb-btn').first().waitFor({ timeout: 10_000 });
-    await play.page.locator('[data-ui-action="decision-hide"]').click();
-    await play.page.locator('[data-ui-part="decision-restore-pill"]:not([hidden])').waitFor();
-    await play.screenshot('peek-board-hidden-decision');
-    await play.page.locator('[data-ui-action="decision-show"]').click();
-    await play.page.locator('.house-orb-btn').first().click();
-    await play.wait(1250);
+    // Open Crucible Lore Codex from Overworld and switch to 七族风物志 tab
+    await play.page.locator('[data-ui-action="ow-open-lore"]').click();
+    await play.page.locator('[data-screen="codex"]:not([hidden])').waitFor({ timeout: 8_000 });
+    const loreTab = play.page.locator('[data-screen="codex"] button', { hasText: /七族风物志/ }).first();
+    if (await loreTab.count()) {
+      await loreTab.click();
+      await play.wait(400);
+    }
+    await play.screenshot('codex-lore-encyclopedia');
+    await play.page.locator('[data-screen="codex"] [data-ui-action="codex-back"]').click();
+    await play.page.locator('[data-screen="overworld"]:not([hidden])').waitFor({ timeout: 8_000 });
+  });
 
-    // Drag a playable card onto the battlefield
+  await play.step('stage-1-1-dialogue-and-tutorial-battle', async () => {
+    // Select stage 1-1 from quick-select strip
+    const stage11Btn = play.page.locator('[data-ui-part="ow-stage-strip"] [data-stage-id="1-1"]').first();
+    await stage11Btn.waitFor({ timeout: 8_000 });
+    await stage11Btn.click();
+    await play.page.locator('[data-ui-part="ow-stage-drawer"]:not([hidden])').waitFor({ timeout: 8_000 });
+    await play.screenshot('overworld-stage-1-1-drawer');
+
+    // Launch Stage 1-1 -> Pre-Battle Visual Novel Dialogue Theater
+    await play.page.locator('[data-ui-action="ow-launch-stage"]').click();
+    await play.page.locator('[data-ui-part="ow-dialogue-modal"]:not([hidden])').waitFor({ timeout: 8_000 });
+    await play.screenshot('story-dialogue-1-1');
+
+    // Advance one line then skip to battle
+    await play.page.locator('[data-ui-action="ow-dlg-next"]').click();
+    await play.wait(300);
+    await play.page.locator('[data-ui-action="ow-dlg-skip"]').click();
+
+    // Enter Stage 1-1 Battle with Spotlight Tutorial Coach!
+    await play.page.locator('[data-screen="battle"]:not([hidden])').waitFor({ timeout: 12_000 });
+    await play.wait(700);
+    await play.screenshot('story-battle-1-1-tutorial');
+
+    // Verify spotlight playable card exists and play 1 card
     const playable = play.page.locator('.b-hand-card.playable').first();
-    const cardBox = await playable.boundingBox();
-    const fieldBox = await play.page.locator('[data-ui-part="battlefield"]').boundingBox();
-    assert.ok(cardBox && fieldBox);
-    await play.page.mouse.move(cardBox.x + cardBox.width / 2, cardBox.y + cardBox.height / 2);
-    await play.page.mouse.down();
-    await play.page.mouse.move(fieldBox.x + fieldBox.width * 0.5, fieldBox.y + fieldBox.height * 0.65, { steps: 12 });
-    await play.page.mouse.up();
-    await play.wait(1350);
+    assert.ok((await playable.count()) > 0, 'Stage 1-1 should have playable Logos scout cards immediately');
+    await playable.click();
+    await play.wait(300);
+    const playBtn = play.page.locator('[data-battle-cmd="play"]').first();
+    if (await playBtn.count()) {
+      await playBtn.click();
+      await play.wait(600);
+    }
+    // Resolve any target choice if Dual Bolt #124 was played
+    for (let i = 0; i < 3; i++) {
+      const target = play.page.locator('.b-creature.targetable').first();
+      if (await target.count()) {
+        await target.click();
+        await play.wait(350);
+      } else break;
+    }
+    await play.screenshot('story-battle-1-1-after-play');
 
-    const targetCr = play.page.locator('.b-creature.targetable').first();
-    if (await targetCr.count()) await targetCr.click();
-    const archivePick = play.page.locator('.b-hand-card.archive-pick').first();
-    if (await archivePick.count()) await archivePick.click();
-    const binPick = play.page.locator('[data-battle-cmd="pending"][data-battle-val="0"]').first();
-    if (await binPick.count()) await binPick.click();
-
-    await play.screenshot('battle-cutout-logos');
-
-    // Verify In-Battle 规则 -> 详细规则 opens the same shared Rulebook modal!
-    await button('规则').click();
-    await button('详细规则').click();
-    await play.page.locator('[data-ui-part="rulebook-modal"]:not([hidden])').waitFor();
-    await play.page.locator('[data-ui-action="rulebook-close"]').click();
-
+    // Exit back to Overworld / Menu cleanly
     await button('退出').click();
-    await button('剧情模式').waitFor();
+    await play.wait(500);
   });
 
-  return { allSixUpgradesVerified: true };
+  const owState = await play.state();
+  assert.ok(owState && (owState.screen || owState['crownforge.overworld']), 'crownforge.overworld projection should be registered');
+
+  return {
+    storyModeVerified: true,
+    overworldProjection: owState,
+  };
 }

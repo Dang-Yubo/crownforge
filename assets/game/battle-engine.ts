@@ -1427,12 +1427,10 @@ export function createBattleState(
       ? `率先熔铸${playerTarget}枚王冠碎片者获胜！`
       : `我方目标熔铸${playerTarget}枚王冠碎片，敌方目标${aiTarget}枚！`;
 
-  addLog(
-    state,
-    'system',
-    `${mode === 'pvp' ? '双人对战开始！' : '对局开始！'}${firstPlayer === 'player' ? '{{P1_FIRST}}' : '{{P2_FIRST}}'}。${goalText}`,
-    'forge',
-  );
+  const startHeader = matchConfig?.disableFirstTurnRule
+    ? `教学试炼开始！${firstPlayer === 'player' ? '你为先手（首回合无出牌上限）' : '敌方为先手'}。${goalText}`
+    : `${mode === 'pvp' ? '双人对战开始！' : '对局开始！'}${firstPlayer === 'player' ? '{{P1_FIRST}}' : '{{P2_FIRST}}'}。${goalText}`;
+  addLog(state, 'system', startHeader, 'forge');
 
   for (const hook of getActiveHooks(state)) {
     if (hook.onMatchStart) hook.onMatchStart(engineApi, state);

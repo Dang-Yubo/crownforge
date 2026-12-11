@@ -245,9 +245,9 @@ export default definePack({
 
       /* ==================== Ch7: Sanctum Floating Islands ==================== */
       'material/sanctum-marble': Materials.standard({
-        baseColor: rgba(0xf2eee6),
-        metallic: 0.04,
-        roughness: 0.34,
+        baseColor: rgba(0xc8bfb0),
+        metallic: 0.05,
+        roughness: 0.48,
       }),
       'material/sanctum-gold': Materials.standard({
         baseColor: rgba(0xf4c752),
