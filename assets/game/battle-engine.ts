@@ -1,14 +1,20 @@
+import type { BattleMatchConfig, InitialSideSetup } from '../shared/campaign-contracts.ts';
 import { KEYFORGE_HOUSES, type HouseId, type KeyforgeCard } from '../shared/keyforge-cards.ts';
 import { getCardHandler, type CardEngineApi, type PromptOptions } from './cards/index.ts';
 import {
+  type AiPromptContext,
+  type AiPromptResolver,
   type ArtifactInPlay,
   type BattleState,
   type BattleVisualEvent,
+  type CampaignHookRunner,
   type CardInstance,
   type CreatureInPlay,
   type PendingChoice,
   type PlayerSide,
   type PlayerState,
+  type ScenarioHook,
+  type ScenarioRuntimeHooks,
 } from './battle-types.ts';
 import { getCardByNumber, type ArchonDeck } from './decks.ts';
 
@@ -22,8 +28,126 @@ export const SHARD_LABEL: Record<1 | 2 | 3, string> = {
   3: '中央核心（王冠圆满！）',
 };
 
-/** Maximum creatures allowed on one player's battleline at a time. */
+/** Maximum creatures allowed on one player's battleline at a time (default). */
 export const MAX_BATTLELINE_CREATURES = 9;
+
+/** Target Crown Shards required for `side` to win (defaults to 3). */
+export function getCrownsToWin(state: BattleState, side: PlayerSide): number {
+  return state.matchConfig?.crownsToWin?.[side] ?? 3;
+}
+
+/** Maximum creatures allowed on `side`'s battleline (defaults to MAX_BATTLELINE_CREATURES). */
+export function getBattlelineLimit(state: BattleState, side: PlayerSide): number {
+  return state.matchConfig?.battlelineLimit?.[side] ?? MAX_BATTLELINE_CREATURES;
+}
+
+/** Whether `house` is currently active (supports `dualHousePerTurn`). */
+export function isHouseActive(state: BattleState, house: HouseId | null | undefined): boolean {
+  if (!house) return false;
+  if (state.activeHouse === house) return true;
+  if (state.matchConfig?.dualHousePerTurn && state.secondaryActiveHouse === house) return true;
+  return false;
+}
+
+/** All currently active houses this turn (1 normally, up to 2 under `dualHousePerTurn`). */
+export function getActiveHouses(state: BattleState): HouseId[] {
+  const out: HouseId[] = [];
+  if (state.activeHouse) out.push(state.activeHouse);
+  if (state.matchConfig?.dualHousePerTurn && state.secondaryActiveHouse && state.secondaryActiveHouse !== state.activeHouse) {
+    out.push(state.secondaryActiveHouse);
+  }
+  return out;
+}
+
+/* ==================== Scenario Hook Registry & AI Prompt Resolver ==================== */
+
+let registeredScenarioHooks: ScenarioHook[] = [];
+let campaignHookRunner: CampaignHookRunner | null = null;
+let aiPromptResolver: AiPromptResolver | null = null;
+let isCheckingCustomOutcome = false;
+
+/** Register one or more ScenarioHooks active for the current match/session. */
+export function registerScenarioHooks(hooks: ScenarioHook | ScenarioRuntimeHooks): void {
+  const list: readonly ScenarioHook[] = Array.isArray(hooks) ? hooks : [hooks];
+  for (const h of list) {
+    if (h.id) {
+      registeredScenarioHooks = registeredScenarioHooks.filter((existing) => existing.id !== h.id);
+    }
+    registeredScenarioHooks.push(h);
+  }
+}
+
+/** Clear all manually registered ScenarioHooks (does not unset `campaignHookRunner`). */
+export function clearScenarioHooks(): void {
+  registeredScenarioHooks = [];
+}
+
+/** Install a dynamic hook resolver (used by M3 campaign runtime for relics/environments/minigames/bosses/tutorials). */
+export function registerCampaignHookRunner(runner: CampaignHookRunner | null): void {
+  campaignHookRunner = runner;
+}
+
+/** Install a smart AI targeting resolver for all 7 `engineApi.prompt*` calls (owned by `ai-player.ts`). */
+export function setAiPromptResolver(resolver: AiPromptResolver | null): void {
+  aiPromptResolver = resolver;
+}
+
+/** Access the internal `CardEngineApi` so external campaign modules can trigger engine primitives cleanly. */
+export function getEngineApi(): CardEngineApi {
+  return engineApi;
+}
+
+function getActiveHooks(state: BattleState): ScenarioHook[] {
+  const hooks: ScenarioHook[] = [];
+  if (registeredScenarioHooks.length > 0) hooks.push(...registeredScenarioHooks);
+  if (campaignHookRunner) {
+    const dynamic = campaignHookRunner(state);
+    if (dynamic.length > 0) hooks.push(...dynamic);
+  }
+  return hooks;
+}
+
+/** Check whether any registered ScenarioHook blocks a player/AI action attempt. */
+export function checkActionAttempt(
+  state: BattleState,
+  side: PlayerSide,
+  cmd: string,
+  val?: string,
+): { blocked: boolean; reason?: string } {
+  for (const hook of getActiveHooks(state)) {
+    if (!hook.onActionAttempt) continue;
+    const res = hook.onActionAttempt(state, side, cmd, val);
+    if (res?.blocked) {
+      return { blocked: true, reason: res.reason };
+    }
+  }
+  return { blocked: false };
+}
+
+/** Evaluate all active `checkCustomOutcome` hooks; terminates the match immediately if one triggers. */
+export function evaluateCustomOutcome(state: BattleState): boolean {
+  if (state.phase === 'game-over' || state.winner !== null) return true;
+  if (isCheckingCustomOutcome) return false;
+  const hooks = getActiveHooks(state);
+  if (hooks.length === 0) return false;
+  isCheckingCustomOutcome = true;
+  try {
+    for (const hook of hooks) {
+      if (!hook.checkCustomOutcome) continue;
+      const outcome = hook.checkCustomOutcome(state);
+      if (outcome) {
+        state.winner = outcome.winner;
+        state.phase = 'game-over';
+        state.customOutcomeReason = outcome.reason;
+        addLog(state, 'system', outcome.reason, 'forge');
+        return true;
+      }
+    }
+    return false;
+  } finally {
+    isCheckingCustomOutcome = false;
+  }
+}
 
 export function otherSide(side: PlayerSide): PlayerSide {
   return side === 'player' ? 'ai' : 'player';
@@ -84,7 +208,7 @@ export function renderPerspectiveText(text: string, viewerSide: PlayerSide): str
 }
 
 export function isBattlelineFull(state: BattleState, side: PlayerSide): boolean {
-  return state.players[side].battleline.length >= MAX_BATTLELINE_CREATURES;
+  return state.players[side].battleline.length >= getBattlelineLimit(state, side);
 }
 
 /** Chain penalty table from KeyForge Master Rulebook v17.1 */
@@ -137,10 +261,10 @@ function spendForgeAmberWithSplit(state: BattleState, side: PlayerSide, cost: nu
   return { fromPool, fromSafe: chosenSafe };
 }
 
-/** Effective Crown Shard forge cost for `side` (default 6 + all continuous modifiers). */
+/** Effective Crown Shard forge cost for `side` (default 6 + all continuous modifiers + scenario hooks). */
 export function getForgeCost(state: BattleState, side: PlayerSide): number {
   const opp = state.players[otherSide(side)];
-  let cost = 6 + state.players[side].extraForgeCostNextTurn;
+  let cost = (state.matchConfig?.baseForgeCost?.[side] ?? 6) + state.players[side].extraForgeCostNextTurn;
 
   // Opponent continuous cost increases
   for (const cr of opp.battleline) {
@@ -165,13 +289,19 @@ export function getForgeCost(state: BattleState, side: PlayerSide): number {
     });
   }
 
+  for (const hook of getActiveHooks(state)) {
+    if (hook.modifyForgeCost) {
+      cost = hook.modifyForgeCost(state, side, cost);
+    }
+  }
+
   return Math.max(0, cost);
 }
 
 /** Whether `side` currently has enough Æmber to forge a Crown Shard on their next Step 1 ("报将 / Check!"). */
 export function isInCheck(state: BattleState, side: PlayerSide): boolean {
   const p = state.players[side];
-  if (p.crowns >= 3 || p.skipForgeNextTurn) return false;
+  if (p.crowns >= getCrownsToWin(state, side) || p.skipForgeNextTurn) return false;
   if (p.artifacts.some((a) => a.card.number === '295')) return false; // 295 毒刺号 skips forge step
   return getSpendableForgeAmber(state, side) >= getForgeCost(state, side);
 }
@@ -255,7 +385,7 @@ export function getCreaturePower(state: BattleState, side: PlayerSide, cr: Creat
   // 259 坚毅骑士: +2 power while on flank
   if (cr.card.number === '259' && onFlank) power += 2;
   // 362 蘑菇人: +3 power per unforged key
-  if (cr.card.number === '362') power += Math.max(0, 3 - p.crowns) * 3;
+  if (cr.card.number === '362') power += Math.max(0, getCrownsToWin(state, side) - p.crowns) * 3;
   // 364 尼弗女王: each other friendly Beast +1, each other friendly Niffle +1
   for (const ally of p.battleline) {
     if (ally.uid !== cr.uid && ally.card.number === '364') {
@@ -272,6 +402,12 @@ export function getCreaturePower(state: BattleState, side: PlayerSide, cr: Creat
     else {
       const m = up.card.effect.match(/\+(\d+)\s*力量/);
       if (m) power += Number(m[1]);
+    }
+  }
+
+  for (const hook of getActiveHooks(state)) {
+    if (hook.modifyCreaturePower) {
+      power = hook.modifyCreaturePower(state, side, cr, power);
     }
   }
 
@@ -305,6 +441,13 @@ export function getCreatureArmor(state: BattleState, side: PlayerSide, cr: Creat
       if (m) armor += Number(m[1]);
     }
   }
+
+  for (const hook of getActiveHooks(state)) {
+    if (hook.modifyCreatureArmor) {
+      armor = hook.modifyCreatureArmor(state, side, cr, armor);
+    }
+  }
+
   return Math.max(0, armor);
 }
 
@@ -388,9 +531,23 @@ function creatureBelongsToHouse(cr: CreatureInPlay, house: HouseId | null): bool
   return cr.card.houseId === house;
 }
 
+function creatureBelongsToActiveHouse(state: BattleState, cr: CreatureInPlay): boolean {
+  if (state.matchConfig?.ignoreHouseRestriction) return true;
+  if (creatureBelongsToHouse(cr, state.activeHouse)) return true;
+  if (state.matchConfig?.dualHousePerTurn && creatureBelongsToHouse(cr, state.secondaryActiveHouse ?? null)) return true;
+  return false;
+}
+
 function artifactBelongsToHouse(art: ArtifactInPlay, house: HouseId | null): boolean {
   if (!house) return false;
   return (art.effectiveHouse ?? art.card.houseId) === house;
+}
+
+function artifactBelongsToActiveHouse(state: BattleState, art: ArtifactInPlay): boolean {
+  if (state.matchConfig?.ignoreHouseRestriction) return true;
+  if (artifactBelongsToHouse(art, state.activeHouse)) return true;
+  if (state.matchConfig?.dualHousePerTurn && artifactBelongsToHouse(art, state.secondaryActiveHouse ?? null)) return true;
+  return false;
 }
 
 /** Valid enemy creatures that can be targeted for a Fight (enforcing Taunt, 346 粗枝, 363 尼弗猿猴!). */
@@ -470,26 +627,33 @@ function gainAmber(
   reason?: string,
   fxOpts?: { fromKind?: 'card-play' | 'reap' | 'steal' | 'effect'; sourceUid?: string },
 ): number {
-  if (amount <= 0) return 0;
+  let adjusted = amount;
+  const source = fxOpts?.fromKind ?? reason ?? 'effect';
+  for (const hook of getActiveHooks(state)) {
+    if (hook.modifyAmberGain) {
+      adjusted = hook.modifyAmberGain(state, side, adjusted, source);
+    }
+  }
+  if (adjusted <= 0) return 0;
   // 192 以太蜘蛛 on OPPONENT'S board: any Æmber that would be added to your pool is instead captured by Ether Spider!
   const oppSide = otherSide(side);
   const spider = state.players[oppSide].battleline.find((c) => c.card.number === '192');
   if (spider) {
-    spider.capturedAmber += amount;
-    state.fxQueue.push({ kind: 'amber-capture', fromSide: side, toSide: oppSide, targetUid: spider.uid, amount });
-    addLog(state, oppSide, `「以太蜘蛛」截获了本应属于${sideLabel(side)}的 ${amount} 琥珀！`, 'amber');
+    spider.capturedAmber += adjusted;
+    state.fxQueue.push({ kind: 'amber-capture', fromSide: side, toSide: oppSide, targetUid: spider.uid, amount: adjusted });
+    addLog(state, oppSide, `「以太蜘蛛」截获了本应属于${sideLabel(side)}的 ${adjusted} 琥珀！`, 'amber');
     return 0;
   }
-  state.players[side].amber += amount;
+  state.players[side].amber += adjusted;
   state.fxQueue.push({
     kind: 'amber-gain',
     toSide: side,
-    amount,
+    amount: adjusted,
     fromKind: fxOpts?.fromKind ?? 'effect',
     sourceUid: fxOpts?.sourceUid,
   });
-  if (reason) addLog(state, side, `${sideLabel(side)}${reason}，获得 ${amount} 琥珀。`, 'amber');
-  return amount;
+  if (reason) addLog(state, side, `${sideLabel(side)}${reason}，获得 ${adjusted} 琥珀。`, 'amber');
+  return adjusted;
 }
 
 function loseAmber(state: BattleState, side: PlayerSide, amount: number): number {
@@ -567,7 +731,13 @@ function discardRandomHandCard(state: BattleState, side: PlayerSide): CardInstan
   return removed;
 }
 
-function notifyAnyCreatureDestroyed(state: BattleState, ownerSide: PlayerSide, killerSide?: PlayerSide, inFight?: boolean): void {
+function notifyAnyCreatureDestroyed(
+  state: BattleState,
+  ownerSide: PlayerSide,
+  cr: CreatureInPlay,
+  killerSide?: PlayerSide,
+  inFight?: boolean,
+): void {
   const oppOfDead = otherSide(ownerSide);
   // 080 攫魂车 (either player controls): owner of destroyed creature gains 1 Æmber
   for (const s of ['player', 'ai'] as const) {
@@ -596,6 +766,12 @@ function notifyAnyCreatureDestroyed(state: BattleState, ownerSide: PlayerSide, k
       activeP.enemyCreaturesDestroyedInFightThisTurn += 1;
     }
   }
+  for (const hook of getActiveHooks(state)) {
+    if (hook.onCreatureDestroyed) {
+      hook.onCreatureDestroyed(engineApi, state, ownerSide, cr, killerSide);
+    }
+  }
+  evaluateCustomOutcome(state);
 }
 
 function removeCreatureFromPlay(
@@ -618,7 +794,7 @@ function removeCreatureFromPlay(
         const replaced = uh.onDestroyed(engineApi, state, targetSide, cr);
         if (replaced) {
           if (!state.players[targetSide].battleline.includes(cr)) {
-            notifyAnyCreatureDestroyed(state, targetSide, options?.killerSide, options?.inFight);
+            notifyAnyCreatureDestroyed(state, targetSide, cr, options?.killerSide, options?.inFight);
           }
           return;
         }
@@ -628,7 +804,7 @@ function removeCreatureFromPlay(
     if (ch?.onDestroyed) {
       const replaced = ch.onDestroyed(engineApi, state, targetSide, cr);
       if (replaced) {
-        notifyAnyCreatureDestroyed(state, targetSide, options?.killerSide, options?.inFight);
+        notifyAnyCreatureDestroyed(state, targetSide, cr, options?.killerSide, options?.inFight);
         return;
       }
     }
@@ -717,7 +893,7 @@ function removeCreatureFromPlay(
   if (lh?.onLeavesPlay) lh.onLeavesPlay(engineApi, state, targetSide, cr.uid);
 
   if (destination === 'discard' || destination === 'purge') {
-    notifyAnyCreatureDestroyed(state, targetSide, options?.killerSide, options?.inFight);
+    notifyAnyCreatureDestroyed(state, targetSide, cr, options?.killerSide, options?.inFight);
   }
 }
 
@@ -834,6 +1010,11 @@ function healCreature(cr: CreatureInPlay, maxAmount: number, state?: BattleState
   cr.damage -= healed;
   if (healed > 0 && state && side) {
     state.fxQueue.push({ kind: 'heal', targetUid: cr.uid, targetSide: side, amount: healed });
+    for (const hook of getActiveHooks(state)) {
+      if (hook.onCreatureHealed) {
+        hook.onCreatureHealed(engineApi, state, side, cr, healed);
+      }
+    }
   }
   return healed;
 }
@@ -847,6 +1028,7 @@ function recordRuleOfSix(state: BattleState, cardName: string): void {
 }
 
 export function isBlockedByFirstTurnRule(state: BattleState): boolean {
+  if (state.matchConfig?.disableFirstTurnRule) return false;
   return state.turn === 1 && state.activeSide === state.firstPlayer && state.turn1CardsPlayedOrDiscarded >= 1;
 }
 
@@ -863,11 +1045,11 @@ export function canPlayHandCard(state: BattleState, side: PlayerSide, cardInst: 
   // 085 余烬小鬼 on opponent's board: cannot play > 2 cards per turn
   if (opp.battleline.some((c) => c.card.number === '085') && p.cardsPlayedThisTurn >= 2) return false;
 
-  // House check (including 117 相位变换 & 347 荒野森巫 off-house exceptions!)
-  const matchesHouse = state.activeHouse === cardInst.card.houseId;
+  // House check (including ignoreHouseRestriction, dualHousePerTurn, 117 相位变换 & 347 荒野森巫 off-house exceptions!)
+  const matchesHouse = Boolean(state.matchConfig?.ignoreHouseRestriction) || isHouseActive(state, cardInst.card.houseId);
   const canPhaseShift = p.phaseShiftRemaining > 0 && cardInst.card.houseId !== 'logos';
   const canWildsWitch =
-    state.activeHouse !== 'untamed' &&
+    !isHouseActive(state, 'untamed') &&
     cardInst.card.houseId === 'untamed' &&
     !p.witchOfWildsUsedThisTurn &&
     p.battleline.some((c) => c.card.number === '347');
@@ -877,7 +1059,9 @@ export function canPlayHandCard(state: BattleState, side: PlayerSide, cardInst: 
   if (cardInst.card.type === '生物') {
     if (p.cantPlayCreaturesThisTurn) return false; // 077 生灵结界
     if (p.battleline.some((c) => c.card.number === '194')) return false; // 194 格罗米德
-    if (p.battleline.length >= MAX_BATTLELINE_CREATURES) return false;
+    const blLimit = getBattlelineLimit(state, side);
+    if (blLimit <= 0) return false;
+    if (p.battleline.length >= blLimit && !state.matchConfig?.overflowBounceFlank) return false;
   }
   if (cardInst.card.type === '神器') {
     // 285 海关 on opponent's board: must pay 1 Æmber to play an artifact
@@ -897,7 +1081,7 @@ export function canPlayHandCard(state: BattleState, side: PlayerSide, cardInst: 
 
 export function canDiscardHandCard(state: BattleState, side: PlayerSide, cardInst: CardInstance): boolean {
   if (state.phase !== 'main' || state.activeSide !== side || state.pending !== null) return false;
-  if (state.activeHouse !== cardInst.card.houseId) return false;
+  if (!state.matchConfig?.ignoreHouseRestriction && !isHouseActive(state, cardInst.card.houseId)) return false;
   if (isBlockedByFirstTurnRule(state)) return false;
   return true;
 }
@@ -915,9 +1099,9 @@ export function canUseCreature(state: BattleState, side: PlayerSide, cr: Creatur
   // Omni abilities can be used on ANY house (e.g. 299 餐会间谍大师)!
   if (creatureHasOmni(cr)) return true;
 
-  // Off-house usability exceptions
+  // Active house & off-house usability exceptions
   if (
-    creatureBelongsToHouse(cr, state.activeHouse) ||
+    creatureBelongsToActiveHouse(state, cr) ||
     cr.tempUsableThisTurn ||
     cr.card.number === '047' || // 不倦的克罗凯格
     cr.card.number === '302' || // 小刀麦克
@@ -943,7 +1127,7 @@ export function canCreatureReapOrAction(state: BattleState, side: PlayerSide, cr
   const p = state.players[side];
   if (creatureHasOmni(cr)) return true;
   return (
-    creatureBelongsToHouse(cr, state.activeHouse) ||
+    creatureBelongsToActiveHouse(state, cr) ||
     Boolean(cr.tempUsableThisTurn) ||
     cr.card.number === '302' ||
     cr.upgrades.some((u) => u.card.number === '264') ||
@@ -972,7 +1156,7 @@ export function canUseArtifact(state: BattleState, side: PlayerSide, art: Artifa
   if (opp.battleline.some((c) => c.card.number === '100') && p.amber < 1) return false;
 
   if (artifactHasOmni(art)) return true;
-  if (artifactBelongsToHouse(art, state.activeHouse)) return true;
+  if (artifactBelongsToActiveHouse(state, art)) return true;
   if (art.card.houseId === 'mars' && p.marsUsableRemaining > 0) return true;
   return false;
 }
@@ -1039,21 +1223,151 @@ function makeEmptyPlayerState(side: PlayerSide, deck: ArchonDeck): PlayerState {
   };
 }
 
-/** Create a brand new PvE or PvP match adhering strictly to KeyForge Setup rules. */
+function hydrateSideDeckAndZones(
+  state: BattleState,
+  side: PlayerSide,
+  preset: ArchonDeck,
+  firstPlayer: PlayerSide,
+  matchConfig?: BattleMatchConfig,
+): void {
+  const p = state.players[side];
+  const setup: InitialSideSetup | undefined = matchConfig?.initialSetup?.[side];
+  const makeInst = (num: string): CardInstance => ({
+    uid: nextUid(state, 'c'),
+    card: getCardByNumber(num),
+    owner: side,
+  });
+
+  if (!setup) {
+    const deckCards: CardInstance[] = preset.cards.map(makeInst);
+    if (matchConfig?.preserveDeckOrder?.[side]) {
+      // drawCards draws via deck.pop(), so reverse to pop index 0 first
+      deckCards.reverse();
+    } else {
+      shuffle(deckCards);
+    }
+    p.deck = deckCards;
+    const openSize = matchConfig?.openingHandSize?.[side] ?? (side === firstPlayer ? 7 : 6);
+    drawCards(state, side, openSize);
+    return;
+  }
+
+  if (setup.crowns !== undefined) p.crowns = setup.crowns;
+  if (setup.amber !== undefined) p.amber = setup.amber;
+  if (setup.chains !== undefined) p.chains = setup.chains;
+
+  // Track cards explicitly placed in non-deck zones so fallback deck excludes duplicates
+  const placedCounts = new Map<string, number>();
+  const trackPlaced = (num: string) => placedCounts.set(num, (placedCounts.get(num) ?? 0) + 1);
+
+  if (setup.battleline) {
+    for (const cs of setup.battleline) {
+      const inst = makeInst(cs.cardNumber);
+      trackPlaced(cs.cardNumber);
+      const upgrades = (cs.upgrades ?? []).map((uNum) => {
+        trackPlaced(uNum);
+        return { uid: nextUid(state, 'c'), card: getCardByNumber(uNum), owner: side };
+      });
+      p.battleline.push({
+        uid: inst.uid,
+        card: inst.card,
+        owner: side,
+        exhausted: cs.exhausted ?? false,
+        damage: cs.damage ?? 0,
+        armorUsed: 0,
+        capturedAmber: cs.capturedAmber ?? 0,
+        stunned: cs.stunned ?? false,
+        powerCounters: cs.powerCounters ?? 0,
+        elusiveUsedThisTurn: false,
+        upgrades,
+      });
+    }
+  }
+
+  if (setup.artifacts) {
+    for (const as of setup.artifacts) {
+      const inst = makeInst(as.cardNumber);
+      trackPlaced(as.cardNumber);
+      p.artifacts.push({
+        uid: inst.uid,
+        card: inst.card,
+        owner: side,
+        exhausted: as.exhausted ?? false,
+        amberOnCard: as.amberOnCard,
+      });
+    }
+  }
+
+  if (setup.hand !== undefined) {
+    p.hand = setup.hand.map((num) => {
+      trackPlaced(num);
+      return makeInst(num);
+    });
+  }
+  if (setup.archive !== undefined) {
+    p.archive = setup.archive.map((num) => {
+      trackPlaced(num);
+      return makeInst(num);
+    });
+  }
+  if (setup.discard !== undefined) {
+    p.discard = setup.discard.map((num) => {
+      trackPlaced(num);
+      return makeInst(num);
+    });
+  }
+
+  if (setup.deckOrder !== undefined) {
+    // Explicit top-first draw order: index 0 = next card drawn via deck.pop()
+    p.deck = [...setup.deckOrder].reverse().map(makeInst);
+  } else {
+    const remainingNums: string[] = [];
+    for (const num of preset.cards) {
+      const used = placedCounts.get(num) ?? 0;
+      if (used > 0) {
+        placedCounts.set(num, used - 1);
+      } else {
+        remainingNums.push(num);
+      }
+    }
+    const deckCards = remainingNums.map(makeInst);
+    if (matchConfig?.preserveDeckOrder?.[side]) {
+      deckCards.reverse();
+    } else {
+      shuffle(deckCards);
+    }
+    p.deck = deckCards;
+  }
+
+  if (setup.hand === undefined) {
+    const openSize = matchConfig?.openingHandSize?.[side] ?? (side === firstPlayer ? 7 : 6);
+    drawCards(state, side, openSize);
+  }
+}
+
+/** Create a brand new PvE, PvP, or Campaign match adhering strictly to KeyForge Setup rules (and optional `matchConfig`). */
 export function createBattleState(
   playerDeckPreset: ArchonDeck,
   aiDeckPreset: ArchonDeck,
   firstPlayer: PlayerSide = 'player',
   mode: 'pve' | 'pvp' = 'pve',
+  matchConfig?: BattleMatchConfig,
 ): BattleState {
+  const startPhase = matchConfig?.initialSetup?.startPhase;
+  const shouldSkipMulligan = Boolean(matchConfig?.skipMulligan) || (startPhase !== undefined && startPhase !== 'mulligan');
+
   const state: BattleState = {
     mode,
     turn: 1,
     activeSide: firstPlayer,
     firstPlayer,
     phase: 'mulligan',
-    mulliganDone: { player: false, ai: mode === 'pve' },
+    mulliganDone: {
+      player: shouldSkipMulligan,
+      ai: mode === 'pve' || shouldSkipMulligan,
+    },
     activeHouse: null,
+    secondaryActiveHouse: null,
     turn1CardsPlayedOrDiscarded: 0,
     ruleOfSixCounts: {},
     players: {
@@ -1069,21 +1383,28 @@ export function createBattleState(
     log: [],
     nextLogId: 1,
     nextUid: 1,
+    ...(matchConfig ? { matchConfig, customState: {}, customOutcomeReason: null } : {}),
   };
 
   for (const side of ['player', 'ai'] as const) {
     const preset = side === 'player' ? playerDeckPreset : aiDeckPreset;
-    const deckCards: CardInstance[] = preset.cards.map((num) => ({
-      uid: nextUid(state, 'c'),
-      card: getCardByNumber(num),
-      owner: side,
-    }));
-    shuffle(deckCards);
-    state.players[side].deck = deckCards;
-    drawCards(state, side, side === firstPlayer ? 7 : 6);
+    hydrateSideDeckAndZones(state, side, preset, firstPlayer, matchConfig);
   }
 
-  if (mode === 'pve') {
+  if (matchConfig?.boss) {
+    const initialPhase = matchConfig.boss.phases
+      .filter((ph) => ph.triggerPlayerCrowns <= state.players.player.crowns)
+      .reduce((max, ph) => Math.max(max, ph.phase), 1);
+    state.bossPhase = initialPhase;
+  }
+
+  const allowAiAutoMulligan =
+    mode === 'pve' &&
+    !shouldSkipMulligan &&
+    !matchConfig?.preserveDeckOrder?.ai &&
+    !matchConfig?.initialSetup?.ai;
+
+  if (allowAiAutoMulligan) {
     const aiHandHouses = new Map<HouseId, number>();
     for (const c of state.players.ai.hand) {
       aiHandHouses.set(c.card.houseId, (aiHandHouses.get(c.card.houseId) ?? 0) + 1);
@@ -1099,12 +1420,48 @@ export function createBattleState(
     }
   }
 
+  const playerTarget = getCrownsToWin(state, 'player');
+  const aiTarget = getCrownsToWin(state, 'ai');
+  const goalText =
+    playerTarget === aiTarget
+      ? `率先熔铸${playerTarget}枚王冠碎片者获胜！`
+      : `我方目标熔铸${playerTarget}枚王冠碎片，敌方目标${aiTarget}枚！`;
+
   addLog(
     state,
     'system',
-    `${mode === 'pvp' ? '双人对战开始！' : '对局开始！'}${firstPlayer === 'player' ? '{{P1_FIRST}}' : '{{P2_FIRST}}'}。率先熔铸3枚王冠碎片者获胜！`,
+    `${mode === 'pvp' ? '双人对战开始！' : '对局开始！'}${firstPlayer === 'player' ? '{{P1_FIRST}}' : '{{P2_FIRST}}'}。${goalText}`,
     'forge',
   );
+
+  for (const hook of getActiveHooks(state)) {
+    if (hook.onMatchStart) hook.onMatchStart(engineApi, state);
+  }
+  if (evaluateCustomOutcome(state)) return state;
+
+  if (startPhase && startPhase !== 'mulligan') {
+    if (startPhase === 'main' || startPhase === 'archive-choice') {
+      state.activeHouse =
+        matchConfig?.initialSetup?.activeHouse ??
+        (matchConfig?.ignoreHouseRestriction ? null : state.players[state.activeSide].houses[0] ?? null);
+      state.phase = startPhase;
+      for (const hook of getActiveHooks(state)) {
+        if (hook.onTurnStart) hook.onTurnStart(engineApi, state, state.activeSide);
+      }
+      evaluateCustomOutcome(state);
+    } else {
+      // startPhase === 'choose-house': bypass Step 1 auto-forge for scripted setups
+      for (const hook of getActiveHooks(state)) {
+        if (hook.onTurnStart) hook.onTurnStart(engineApi, state, state.activeSide);
+      }
+      if (!evaluateCustomOutcome(state)) {
+        enterPostForgePhase(state);
+      }
+    }
+  } else if (shouldSkipMulligan) {
+    beginTurnStep1(state);
+  }
+
   return state;
 }
 
@@ -1139,7 +1496,8 @@ function forgeKeyNow(
   const p = state.players[side];
   const oppSide = otherSide(side);
   const opp = state.players[oppSide];
-  if (p.crowns >= 3) return false;
+  const targetCrowns = getCrownsToWin(state, side);
+  if (p.crowns >= targetCrowns) return false;
   if (getSpendableForgeAmber(state, side) < cost) return false;
 
   // If player has BOTH Pool Æmber and Safe Artifact Æmber (袋中宇宙 / 安全场所) with >1 legal split, let them choose!
@@ -1178,7 +1536,7 @@ function forgeKeyNow(
   const split = spendForgeAmberWithSplit(state, side, cost, opts?.forcedSafeSpend);
   p.crowns += 1;
   p.forgedKeyThisTurn = true;
-  const shard = p.crowns as 1 | 2 | 3;
+  const shard = Math.min(3, Math.max(1, p.crowns)) as 1 | 2 | 3;
   state.lastForgedEvent = { side, shard, turn: state.turn };
   state.fxQueue.push({ kind: 'forge-shard', side, shard, cost });
   const splitDesc = split.fromSafe > 0 ? `（池中 ${split.fromPool} + 神器存珀 ${split.fromSafe}）` : '';
@@ -1186,13 +1544,13 @@ function forgeKeyNow(
     kind: 'forge',
     side,
     shard,
-    title: `${sideLabel(side)}熔铸第 ${shard} 枚王冠碎片`,
+    title: `${sideLabel(side)}熔铸第 ${p.crowns} 枚王冠碎片`,
     subtitle: `${reason ? `${reason} · ` : ''}消耗 ${cost} 琥珀${splitDesc} · 点亮【${SHARD_LABEL[shard]}】`,
   });
   addLog(
     state,
     side,
-    `★ ${sideLabel(side)}${reason ? `通过${reason}` : ''}消耗 ${cost} 琥珀${splitDesc}，成功熔铸第 ${shard} 枚王冠碎片——【${SHARD_LABEL[shard]}】！`,
+    `★ ${sideLabel(side)}${reason ? `通过${reason}` : ''}消耗 ${cost} 琥珀${splitDesc}，成功熔铸第 ${p.crowns} 枚王冠碎片——【${SHARD_LABEL[shard]}】！`,
     'forge',
   );
 
@@ -1226,12 +1584,49 @@ function forgeKeyNow(
     }
   }
 
-  if (p.crowns >= 3) {
+  // Advance boss encounter phase as player forges crowns
+  if (side === 'player' && state.matchConfig?.boss && p.crowns < targetCrowns) {
+    const nextPhase = state.matchConfig.boss.phases
+      .filter((ph) => ph.triggerPlayerCrowns <= p.crowns)
+      .reduce((max, ph) => Math.max(max, ph.phase), state.bossPhase ?? 1);
+    if (nextPhase > (state.bossPhase ?? 1)) {
+      state.bossPhase = nextPhase;
+    }
+  }
+
+  if (p.crowns >= targetCrowns) {
     state.winner = side;
     state.phase = 'game-over';
     addLog(state, 'system', side === 'player' ? '{{P1_WIN}}' : '{{P2_WIN}}', 'forge');
   }
+
+  for (const hook of getActiveHooks(state)) {
+    if (hook.onAfterForge) {
+      hook.onAfterForge(engineApi, state, side, p.crowns, cost);
+    }
+  }
+  evaluateCustomOutcome(state);
   return true;
+}
+
+/** Transitions from Step 1 into Step 2 (or directly into archive-choice/main under campaign rules). */
+function enterPostForgePhase(state: BattleState): void {
+  if ((state.phase as string) === 'game-over') return;
+  const side = state.activeSide;
+  const p = state.players[side];
+
+  if (state.matchConfig?.ignoreHouseRestriction) {
+    state.phase = p.archive.length > 0 ? 'archive-choice' : 'main';
+    return;
+  }
+
+  state.phase = 'choose-house';
+  if (state.matchConfig?.autoChooseSingleHouse) {
+    const eligible = getEligibleHousesToChoose(state, side);
+    if (eligible.length === 1) {
+      chooseHouse(state, eligible[0]!);
+    }
+  }
 }
 
 /** Step 1: Promote next-turn locks, reset per-turn counters, and forge a Crown Shard if able. */
@@ -1239,6 +1634,7 @@ export function beginTurnStep1(state: BattleState): void {
   const side = state.activeSide;
   const p = state.players[side];
   state.activeHouse = null;
+  state.secondaryActiveHouse = null;
   state.pending = null;
   state.ruleOfSixCounts = {};
   state.lastForgedEvent = null;
@@ -1282,6 +1678,11 @@ export function beginTurnStep1(state: BattleState): void {
     }
   }
 
+  for (const hook of getActiveHooks(state)) {
+    if (hook.onTurnStart) hook.onTurnStart(engineApi, state, side);
+  }
+  if (evaluateCustomOutcome(state) || (state.phase as string) === 'game-over') return;
+
   // Step 1: Forge Crown Shard
   if (p.artifacts.some((a) => a.card.number === '295')) {
     addLog(state, side, `${sideLabel(side)}因「毒刺号」跳过本回合熔铸王冠阶段！`, 'forge');
@@ -1294,7 +1695,7 @@ export function beginTurnStep1(state: BattleState): void {
   } else {
     const cost = getForgeCost(state, side);
     p.extraForgeCostNextTurn = 0;
-    if (getSpendableForgeAmber(state, side) >= cost && p.crowns < 3) {
+    if (getSpendableForgeAmber(state, side) >= cost && p.crowns < getCrownsToWin(state, side)) {
       forgeKeyNow(state, side, cost, undefined, { fromStep1: true });
       if ((state.phase as string) === 'game-over') return;
       if (state.pending !== null) {
@@ -1304,13 +1705,18 @@ export function beginTurnStep1(state: BattleState): void {
     }
   }
 
-  state.phase = 'choose-house';
+  enterPostForgePhase(state);
 }
 
-/** Step 2: Choose active house (enforcing 055/093/094 + triggering 250 官僚耶胡). */
+/** Step 2: Choose active house (enforcing 055/093/094 + triggering 250 官僚耶胡 + scenario hooks). */
 export function chooseHouse(state: BattleState, house: HouseId): void {
   if (state.phase !== 'choose-house') return;
   const side = state.activeSide;
+  const attempt = checkActionAttempt(state, side, 'choose-house', house);
+  if (attempt.blocked) {
+    if (attempt.reason) addLog(state, side, attempt.reason, 'info');
+    return;
+  }
   const p = state.players[side];
   const eligible = getEligibleHousesToChoose(state, side);
   if (!eligible.includes(house)) return;
@@ -1335,12 +1741,65 @@ export function chooseHouse(state: BattleState, house: HouseId): void {
   } else {
     state.phase = 'main';
   }
+
+  for (const hook of getActiveHooks(state)) {
+    if (hook.onHouseChosen) hook.onHouseChosen(engineApi, state, side, house);
+  }
+  evaluateCustomOutcome(state);
+}
+
+/** Eligible secondary houses for Twin-House Gravity Anomaly (`matchConfig.dualHousePerTurn`). */
+export function getEligibleSecondaryHouses(state: BattleState, side: PlayerSide): HouseId[] {
+  if (!state.matchConfig?.dualHousePerTurn) return [];
+  if (!state.activeHouse || state.secondaryActiveHouse) return [];
+  return getEligibleHousesToChoose(state, side).filter((h) => h !== state.activeHouse);
+}
+
+/** Pick a 2nd active house when `matchConfig.dualHousePerTurn` is enabled; both houses act as active this turn. */
+export function chooseSecondaryHouse(state: BattleState, house: HouseId): boolean {
+  if (!state.matchConfig?.dualHousePerTurn) return false;
+  if (state.phase !== 'main' && state.phase !== 'archive-choice') return false;
+  if (!state.activeHouse || state.secondaryActiveHouse) return false;
+  const side = state.activeSide;
+  const attempt = checkActionAttempt(state, side, 'choose-secondary-house', house);
+  if (attempt.blocked) {
+    if (attempt.reason) addLog(state, side, attempt.reason, 'info');
+    return false;
+  }
+  const eligible = getEligibleSecondaryHouses(state, side);
+  if (!eligible.includes(house)) return false;
+
+  state.secondaryActiveHouse = house;
+  emitVisualEvent(state, {
+    kind: 'house',
+    side,
+    houseId: house,
+    title: `${sideLabel(side)}双势超载 · 副势力 ${HOUSE_NAMES_ZH[house]}`,
+    subtitle: `【${HOUSE_NAMES_ZH[state.activeHouse]}】与【${HOUSE_NAMES_ZH[house]}】本回合同时激活`,
+  });
+  addLog(state, side, `⚡ 双势超载：${sideLabel(side)}额外激活了第二势力【${HOUSE_NAMES_ZH[house]}】！`, 'info');
+
+  if (house === 'sanctum') {
+    const jehus = state.players[side].battleline.filter((c) => c.card.number === '250').length;
+    if (jehus > 0) gainAmber(state, side, jehus * 2, '「官僚耶胡」选择圣堂奖励');
+  }
+
+  for (const hook of getActiveHooks(state)) {
+    if (hook.onHouseChosen) hook.onHouseChosen(engineApi, state, side, house);
+  }
+  evaluateCustomOutcome(state);
+  return true;
 }
 
 /** Step 2b: Decide whether to take all archived cards into hand (returning foreign abducted cards to their owners!). */
 export function resolveArchiveChoice(state: BattleState, takeAll: boolean): void {
   if (state.phase !== 'archive-choice') return;
   const side = state.activeSide;
+  const attempt = checkActionAttempt(state, side, 'archive-choice', takeAll ? 'take' : 'keep');
+  if (attempt.blocked) {
+    if (attempt.reason) addLog(state, side, attempt.reason, 'info');
+    return;
+  }
   const p = state.players[side];
   if (takeAll && p.archive.length > 0) {
     const foreignMap = p.archiveForeignOwners ?? {};
@@ -1366,6 +1825,11 @@ export function resolveArchiveChoice(state: BattleState, takeAll: boolean): void
 
 /** Discard a card from hand (triggers 044 抛石巨人 & 354 巨型树懒 tracking!). */
 export function discardHandCard(state: BattleState, side: PlayerSide, uid: string): boolean {
+  const attempt = checkActionAttempt(state, side, 'discard-hand', uid);
+  if (attempt.blocked) {
+    if (attempt.reason) addLog(state, side, attempt.reason, 'info');
+    return false;
+  }
   const p = state.players[side];
   const idx = p.hand.findIndex((c) => c.uid === uid);
   if (idx < 0) return false;
@@ -1384,11 +1848,17 @@ export function discardHandCard(state: BattleState, side: PlayerSide, uid: strin
       engineApi.promptCreature(state, side, '044', '抛石巨人', all, '044', 'rock-hurler', '「抛石巨人」响应弃置蛮族牌：可选择造成 4 点伤害的生物（或跳过）', { optional: true, skipLabel: '跳过不发动' });
     }
   }
+  evaluateCustomOutcome(state);
   return true;
 }
 
 /** Play an active-house (or off-house exception) card from hand. */
 export function playHandCard(state: BattleState, side: PlayerSide, uid: string, autoFlank?: 'left' | 'right'): boolean {
+  const attempt = checkActionAttempt(state, side, 'play-hand', uid);
+  if (attempt.blocked) {
+    if (attempt.reason) addLog(state, side, attempt.reason, 'info');
+    return false;
+  }
   const p = state.players[side];
   const idx = p.hand.findIndex((c) => c.uid === uid);
   if (idx < 0) return false;
@@ -1409,6 +1879,13 @@ export function playHandCard(state: BattleState, side: PlayerSide, uid: string, 
   return commitPlayHandCard(state, side, inst, autoFlank ?? 'right', false);
 }
 
+function notifyCardPlayedHooks(state: BattleState, side: PlayerSide, inst: CardInstance): void {
+  for (const hook of getActiveHooks(state)) {
+    if (hook.onCardPlayed) hook.onCardPlayed(engineApi, state, side, inst);
+  }
+  evaluateCustomOutcome(state);
+}
+
 function commitPlayHandCard(
   state: BattleState,
   side: PlayerSide,
@@ -1420,16 +1897,20 @@ function commitPlayHandCard(
   const oppSide = otherSide(side);
   const opp = state.players[oppSide];
 
-  if (inst.card.type === '生物' && p.battleline.length >= MAX_BATTLELINE_CREATURES) return false;
+  if (inst.card.type === '生物') {
+    const blLimit = getBattlelineLimit(state, side);
+    if (blLimit <= 0) return false;
+    if (p.battleline.length >= blLimit && !state.matchConfig?.overflowBounceFlank) return false;
+  }
 
   if (!freePlay) {
     const idx = p.hand.findIndex((c) => c.uid === inst.uid);
     if (idx < 0) return false;
     p.hand.splice(idx, 1);
 
-    // Consume off-house play allowance if played outside active house
-    if (state.activeHouse !== inst.card.houseId) {
-      if (state.activeHouse !== 'untamed' && inst.card.houseId === 'untamed' && !p.witchOfWildsUsedThisTurn && p.battleline.some((c) => c.card.number === '347')) {
+    // Consume off-house play allowance if played outside active house(s)
+    if (!state.matchConfig?.ignoreHouseRestriction && !isHouseActive(state, inst.card.houseId)) {
+      if (!isHouseActive(state, 'untamed') && inst.card.houseId === 'untamed' && !p.witchOfWildsUsedThisTurn && p.battleline.some((c) => c.card.number === '347')) {
         p.witchOfWildsUsedThisTurn = true;
       } else if (p.phaseShiftRemaining > 0) {
         p.phaseShiftRemaining -= 1;
@@ -1471,12 +1952,24 @@ function commitPlayHandCard(
   }
 
   if (card.type === '生物') {
+    const blLimit = getBattlelineLimit(state, side);
+    if (state.matchConfig?.overflowBounceFlank && p.battleline.length >= blLimit && p.battleline.length > 0) {
+      const opposite = flank === 'left' ? p.battleline[p.battleline.length - 1]! : p.battleline[0]!;
+      addLog(state, side, `战线已达上限（${blLimit}），对侧侧翼「${opposite.card.name}」被挤回所有者手牌！`, 'info');
+      removeCreatureFromPlay(state, side, opposite, 'hand');
+    }
+
     const readyByMars = card.houseId === 'mars' && p.nextMarsReady;
     if (readyByMars) p.nextMarsReady = false;
     const readyBySpeedSigil =
       p.creaturesPlayedThisTurn === 0 &&
       (p.artifacts.some((a) => a.card.number === '293') || opp.artifacts.some((a) => a.card.number === '293'));
-    const enterReady = p.softLandingActive || readyByMars || readyBySpeedSigil || card.number === '311';
+    const enterReady =
+      Boolean(state.matchConfig?.creaturesEnterReady) ||
+      p.softLandingActive ||
+      readyByMars ||
+      readyBySpeedSigil ||
+      card.number === '311';
     if (p.softLandingActive) p.softLandingActive = false;
 
     const entersStunned = card.number === '191' || card.number === '205' || card.number === '206';
@@ -1545,6 +2038,7 @@ function commitPlayHandCard(
       finalizeActionFx(state, side, card.houseId, creature.uid, stunBefore, fxStart);
     }
     checkBoardStateEffects(state);
+    notifyCardPlayedHooks(state, side, inst);
     return true;
   }
 
@@ -1569,6 +2063,7 @@ function commitPlayHandCard(
     const h = getCardHandler(card.number);
     if (h?.onPlay) h.onPlay(engineApi, state, side, { card, sourceUid: art.uid, artifact: art });
     checkBoardStateEffects(state);
+    notifyCardPlayedHooks(state, side, inst);
     return true;
   }
 
@@ -1576,6 +2071,7 @@ function commitPlayHandCard(
     const targets = allCreatures(state);
     if (targets.length === 0) {
       p.discard.push(inst);
+      notifyCardPlayedHooks(state, side, inst);
       return true;
     }
     // For 105 从属项圈, prefer enemy creatures; for beneficial upgrades, prefer friendly
@@ -1585,7 +2081,12 @@ function commitPlayHandCard(
         : (p.battleline.length > 0 ? p.battleline : targets);
 
     if (isAutomatedSide(state, side) || preferred.length === 1) {
-      const target = preferred[0]!;
+      let target = preferred[0]!;
+      if (isAutomatedSide(state, side) && aiPromptResolver?.pickUpgradeTarget) {
+        const pickedUid = aiPromptResolver.pickUpgradeTarget(state, side, card.number, targets);
+        const matched = pickedUid ? targets.find((c) => c.uid === pickedUid) : undefined;
+        if (matched) target = matched;
+      }
       const tf = findCreature(state, target.uid);
       if (tf) {
         tf.creature.upgrades.push({ uid: inst.uid, card, owner: inst.owner });
@@ -1593,6 +2094,7 @@ function commitPlayHandCard(
         const h = getCardHandler(card.number);
         if (h?.onPlay) h.onPlay(engineApi, state, side, { card, sourceUid: inst.uid, attachedTo: { side: tf.side, creature: tf.creature } });
       }
+      notifyCardPlayedHooks(state, side, inst);
       return true;
     }
 
@@ -1604,6 +2106,7 @@ function commitPlayHandCard(
       validCreatureUids: targets.map((c) => c.uid),
       effectKey: `attach-upgrade:${card.number}`,
     };
+    notifyCardPlayedHooks(state, side, inst);
     return true;
   }
 
@@ -1621,6 +2124,7 @@ function commitPlayHandCard(
   }
   checkBoardStateEffects(state);
   finalizeActionFx(state, side, card.houseId, inst.uid, stunBefore, fxStart);
+  notifyCardPlayedHooks(state, side, inst);
   return true;
 }
 
@@ -1720,13 +2224,18 @@ function checkBoardStateEffects(state: BattleState): void {
 
 function consumeOffHouseUseAllowance(state: BattleState, side: PlayerSide, houseId: HouseId): void {
   const p = state.players[side];
-  if (state.activeHouse !== houseId && houseId === 'mars' && p.marsUsableRemaining > 0) {
+  if (!state.matchConfig?.ignoreHouseRestriction && !isHouseActive(state, houseId) && houseId === 'mars' && p.marsUsableRemaining > 0) {
     p.marsUsableRemaining -= 1;
   }
 }
 
 /** Reap with a ready creature (or un-stun if stunned). */
 export function reapWithCreature(state: BattleState, side: PlayerSide, uid: string): boolean {
+  const attempt = checkActionAttempt(state, side, 'reap', uid);
+  if (attempt.blocked) {
+    if (attempt.reason) addLog(state, side, attempt.reason, 'info');
+    return false;
+  }
   const p = state.players[side];
   const cr = p.battleline.find((c) => c.uid === uid);
   if (!cr) return false;
@@ -1741,6 +2250,7 @@ export function reapWithCreature(state: BattleState, side: PlayerSide, uid: stri
     cr.stunned = false;
     state.fxQueue.push({ kind: 'stun-fx', side, targetUid: cr.uid, mode: 'remove' });
     addLog(state, side, `「${cr.card.name}」横置并解除了击晕状态。`, 'info');
+    evaluateCustomOutcome(state);
     return true;
   }
   if (!canCreatureReapOrAction(state, side, cr)) return false;
@@ -1784,6 +2294,7 @@ export function reapWithCreature(state: BattleState, side: PlayerSide, uid: stri
   }
 
   checkBoardStateEffects(state);
+  evaluateCustomOutcome(state);
   return true;
 }
 
@@ -1798,6 +2309,11 @@ function triggerReapEffects(state: BattleState, side: PlayerSide, cr: CreatureIn
 
 /** Initiate a Fight with a ready friendly creature. */
 export function fightWithCreature(state: BattleState, side: PlayerSide, attackerUid: string, targetUid?: string): boolean {
+  const attempt = checkActionAttempt(state, side, 'fight', attackerUid);
+  if (attempt.blocked) {
+    if (attempt.reason) addLog(state, side, attempt.reason, 'info');
+    return false;
+  }
   const p = state.players[side];
   const cr = p.battleline.find((c) => c.uid === attackerUid);
   if (!cr || !canUseCreature(state, side, cr)) return false;
@@ -1807,6 +2323,7 @@ export function fightWithCreature(state: BattleState, side: PlayerSide, attacker
     cr.stunned = false;
     recordRuleOfSix(state, cr.card.name);
     addLog(state, side, `「${cr.card.name}」横置并解除了击晕状态。`, 'info');
+    evaluateCustomOutcome(state);
     return true;
   }
 
@@ -1849,7 +2366,7 @@ function resolveFight(state: BattleState, attackerSide: PlayerSide, attacker: Cr
     if (top) {
       p.discard.push(top);
       state.fxQueue.push({ kind: 'deck-top-fx', side: attackerSide, cardNumber: top.card.number, cardName: top.card.name, mode: 'discard' });
-      if (top.card.houseId === state.activeHouse) {
+      if (isHouseActive(state, top.card.houseId)) {
         attacker.exhausted = true;
         addLog(state, attackerSide, `「闪避法印」触发！弃掉牌库顶「${top.card.name}」属于当前势力，「${attacker.card.name}」战斗被取消！`, 'info');
         return;
@@ -1981,10 +2498,16 @@ function resolveFight(state: BattleState, attackerSide: PlayerSide, attacker: Cr
     }
   }
   checkBoardStateEffects(state);
+  evaluateCustomOutcome(state);
 }
 
 /** Use a creature's Action: or Omni: ability (including upgrade-granted Actions like 159 易位便鞋!). */
 export function useCreatureAction(state: BattleState, side: PlayerSide, uid: string): boolean {
+  const attempt = checkActionAttempt(state, side, 'creature-action', uid);
+  if (attempt.blocked) {
+    if (attempt.reason) addLog(state, side, attempt.reason, 'info');
+    return false;
+  }
   const p = state.players[side];
   const cr = p.battleline.find((c) => c.uid === uid);
   if (!cr || !canCreatureReapOrAction(state, side, cr) || !creatureHasActionAbility(cr)) return false;
@@ -1998,6 +2521,7 @@ export function useCreatureAction(state: BattleState, side: PlayerSide, uid: str
   if (cr.stunned) {
     cr.stunned = false;
     addLog(state, side, `「${cr.card.name}」横置并解除了击晕状态。`, 'info');
+    evaluateCustomOutcome(state);
     return true;
   }
 
@@ -2021,11 +2545,17 @@ export function useCreatureAction(state: BattleState, side: PlayerSide, uid: str
   }
   checkBoardStateEffects(state);
   finalizeActionFx(state, side, cr.card.houseId, cr.uid, stunBefore, fxStart);
+  evaluateCustomOutcome(state);
   return true;
 }
 
 /** Use a ready artifact's Action: or Omni: ability. */
 export function useArtifactAction(state: BattleState, side: PlayerSide, uid: string): boolean {
+  const attempt = checkActionAttempt(state, side, 'artifact-action', uid);
+  if (attempt.blocked) {
+    if (attempt.reason) addLog(state, side, attempt.reason, 'info');
+    return false;
+  }
   const p = state.players[side];
   const oppSide = otherSide(side);
   const art = p.artifacts.find((a) => a.uid === uid);
@@ -2061,6 +2591,7 @@ export function useArtifactAction(state: BattleState, side: PlayerSide, uid: str
   if (h?.onArtifactAction) h.onArtifactAction(engineApi, state, side, art);
   checkBoardStateEffects(state);
   finalizeActionFx(state, side, art.card.houseId, art.uid, stunBefore, fxStart);
+  evaluateCustomOutcome(state);
   return true;
 }
 
@@ -2090,7 +2621,7 @@ export function resolvePendingChoice(state: BattleState, choiceValue: string): v
     const safeSpend = Number(choiceValue);
     forgeKeyNow(state, side, cost, reason || undefined, { fromStep1, forcedSafeSpend: Number.isFinite(safeSpend) ? safeSpend : 0 });
     if (fromStep1 && (state.phase as string) !== 'game-over') {
-      state.phase = 'choose-house';
+      enterPostForgePhase(state);
     }
     return;
   }
@@ -2181,12 +2712,18 @@ export function resolvePendingChoice(state: BattleState, choiceValue: string): v
     finalizeActionFx(state, side, srcHouse, pending.sourceUid, stunBefore, fxStart);
   }
   checkBoardStateEffects(state);
+  evaluateCustomOutcome(state);
 }
 
-/** End of Step 3 -> Step 4 (Ready Cards) -> Step 5 (Draw to 6 + modifiers + chains) -> Next Turn! */
+/** End of Step 3 -> Step 4 (Ready Cards) -> Step 5 (Draw to hand limit + modifiers + chains) -> Next Turn! */
 export function endTurn(state: BattleState): void {
   if (state.phase !== 'main' || state.pending !== null) return;
   const side = state.activeSide;
+  const attempt = checkActionAttempt(state, side, 'end-turn', '');
+  if (attempt.blocked) {
+    if (attempt.reason) addLog(state, side, attempt.reason, 'info');
+    return;
+  }
   const oppSide = otherSide(side);
   const p = state.players[side];
   const opp = state.players[oppSide];
@@ -2233,13 +2770,14 @@ export function endTurn(state: BattleState): void {
   for (const cr of p.battleline) cr.exhausted = false;
   for (const art of p.artifacts) art.exhausted = false;
 
-  // Step 5: Draw cards up to hand limit (6 + 145 母机 + 135 嚎叫的坑洞 - 099 魅魔 - chain penalty)
+  // Step 5: Draw cards up to hand limit (default 6 + 145 母机 + 135 嚎叫的坑洞 - 099 魅魔 - chain penalty)
   const motherBonus = p.battleline.filter((c) => c.card.number === '145').length;
   const pitBonus =
     state.players.player.artifacts.filter((a) => a.card.number === '135').length +
     state.players.ai.artifacts.filter((a) => a.card.number === '135').length;
   const succubusPenalty = opp.battleline.filter((c) => c.card.number === '099').length;
-  const baseLimit = Math.max(0, 6 + motherBonus + pitBonus - succubusPenalty);
+  const configuredBaseHand = state.matchConfig?.baseHandLimit?.[side] ?? 6;
+  const baseLimit = Math.max(0, configuredBaseHand + motherBonus + pitBonus - succubusPenalty);
   const penalty = chainDrawPenalty(p.chains);
   const effectiveLimit = Math.max(0, baseLimit - penalty);
   const wouldDrawWithoutChains = Math.max(0, baseLimit - p.hand.length);
@@ -2256,6 +2794,25 @@ export function endTurn(state: BattleState): void {
     p.chains -= 1;
     state.fxQueue.push({ kind: 'chain-fx', side, delta: -1 });
     addLog(state, side, `${sideLabel(side)}因枷锁少抽牌，卸除了 1 层枷锁（剩余 ${p.chains} 层）。`, 'info');
+  }
+
+  // Scenario end-of-turn hooks & custom outcome checks (before Check alert & puzzle turnLimit)
+  for (const hook of getActiveHooks(state)) {
+    if (hook.onTurnEnd) hook.onTurnEnd(engineApi, state, side);
+  }
+  if (evaluateCustomOutcome(state) || (state.phase as string) === 'game-over') return;
+
+  // Puzzle / timed scenario turn limit: if player finishes `turnLimit` player turns without winning, AI wins
+  const turnLimit = state.matchConfig?.initialSetup?.turnLimit;
+  if (turnLimit !== undefined && turnLimit > 0 && side === 'player' && state.winner === null) {
+    const playerTurnsCompleted = Math.ceil(state.turn / 2);
+    if (playerTurnsCompleted >= turnLimit) {
+      state.winner = 'ai';
+      state.phase = 'game-over';
+      state.customOutcomeReason = `未能在限定 ${turnLimit} 回合内达成胜利目标，残局挑战失败。`;
+      addLog(state, 'system', state.customOutcomeReason, 'forge');
+      return;
+    }
   }
 
   if (isInCheck(state, side)) {
@@ -2300,6 +2857,8 @@ const engineApi: CardEngineApi = {
   getCreaturePower,
   getCreatureArmor,
   getForgeCost,
+  getCrownsToWin,
+  getBattlelineLimit,
   creatureKeywords: (state, side, cr) => creatureKeywords(cr, state, side),
   allCreatures,
   allArtifacts,
@@ -2365,7 +2924,8 @@ const engineApi: CardEngineApi = {
     const oldBl = state.players[oldController].battleline;
     const idx = oldBl.indexOf(cr);
     if (idx < 0) return;
-    if (state.players[newController].battleline.length >= MAX_BATTLELINE_CREATURES) return;
+    const limit = getBattlelineLimit(state, newController);
+    if (state.players[newController].battleline.length >= limit) return;
     oldBl.splice(idx, 1);
     cr.exhausted = true;
     if (stolenByUid !== undefined) cr.stolenByUid = stolenByUid;
@@ -2404,7 +2964,13 @@ const engineApi: CardEngineApi = {
     const targets = getEligibleFightTargets(state, side, cr);
     if (targets.length === 0) return;
     if (isAutomatedSide(state, side)) {
-      resolveFight(state, side, cr, targets[0]!);
+      let chosen = targets[0]!;
+      if (aiPromptResolver?.pickReadyAndFightTarget) {
+        const pickedUid = aiPromptResolver.pickReadyAndFightTarget(state, side, cr, targets);
+        const matched = pickedUid ? targets.find((t) => t.uid === pickedUid) : undefined;
+        if (matched) chosen = matched;
+      }
+      resolveFight(state, side, cr, chosen);
       return;
     }
     state.pending = {
@@ -2433,12 +2999,21 @@ const engineApi: CardEngineApi = {
   },
   putCreatureIntoPlay(state, side, inst, options) {
     const p = state.players[side];
-    if (p.battleline.length >= MAX_BATTLELINE_CREATURES) return null;
+    const limit = getBattlelineLimit(state, side);
+    if (limit <= 0) return null;
+    const flank = options?.flank ?? 'right';
+    if (p.battleline.length >= limit) {
+      if (!state.matchConfig?.overflowBounceFlank || p.battleline.length === 0) return null;
+      const opposite = flank === 'left' ? p.battleline[p.battleline.length - 1]! : p.battleline[0]!;
+      addLog(state, side, `战线已达上限（${limit}），对侧侧翼「${opposite.card.name}」被挤回所有者手牌！`, 'info');
+      removeCreatureFromPlay(state, side, opposite, 'hand');
+    }
+    const enterReady = Boolean(options?.ready || state.matchConfig?.creaturesEnterReady);
     const cr: CreatureInPlay = {
       uid: inst.uid,
       card: inst.card,
       owner: inst.owner,
-      exhausted: !options?.ready,
+      exhausted: !enterReady,
       damage: 0,
       armorUsed: 0,
       capturedAmber: 0,
@@ -2447,7 +3022,7 @@ const engineApi: CardEngineApi = {
       elusiveUsedThisTurn: false,
       upgrades: [],
     };
-    if (options?.flank === 'left') p.battleline.unshift(cr);
+    if (flank === 'left') p.battleline.unshift(cr);
     else p.battleline.push(cr);
     state.fxQueue.push({ kind: 'summon', uid: cr.uid, side, cardType: '生物' });
     return cr;
@@ -2468,7 +3043,7 @@ const engineApi: CardEngineApi = {
     if (opp.crowns <= 0) return false;
     opp.crowns -= 1;
     state.fxQueue.push({ kind: 'unforge-shard', side: oppSide, remainingCrowns: opp.crowns });
-    addLog(state, otherSide(oppSide), `${reason}熔毁了${sideLabel(oppSide)}的 1 枚王冠碎片（剩余 ${opp.crowns}/3）！`, 'forge');
+    addLog(state, otherSide(oppSide), `${reason}熔毁了${sideLabel(oppSide)}的 1 枚王冠碎片（剩余 ${opp.crowns}/${getCrownsToWin(state, oppSide)}）！`, 'forge');
     return true;
   },
   triggerReapEffect: triggerReapEffects,
@@ -2489,14 +3064,23 @@ const engineApi: CardEngineApi = {
     if (candidates.length === 0) return;
     const { optional, skipLabel, extra } = unpackPromptOpts(extraOrOpts);
     if (isAutomatedSide(state, side)) {
-      const oppSide = otherSide(side);
-      const isPositive = /heal|ready|cap|inspire|buff|terix|smith|ulik|remiel|spymaster|bauble|slippers|hounds|tunneler|swap/i.test(effectKey);
-      const preferred = candidates.filter((c) => {
-        const f = findCreature(state, c.uid);
-        return f ? (isPositive ? f.side === side : f.side === oppSide) : false;
-      });
-      if (optional && preferred.length === 0) return;
-      const pick = preferred[0] ?? candidates[0]!;
+      const ctx: AiPromptContext = { sourceUid, sourceName, handlerCardNumber, effectKey, prompt, optional, extra };
+      let pick: CreatureInPlay | undefined;
+      if (aiPromptResolver?.pickCreature) {
+        const pickedUid = aiPromptResolver.pickCreature(state, side, candidates, ctx);
+        if (pickedUid === null && optional) return;
+        if (pickedUid) pick = candidates.find((c) => c.uid === pickedUid);
+      }
+      if (!pick) {
+        const oppSide = otherSide(side);
+        const isPositive = /heal|ready|cap|inspire|buff|terix|smith|ulik|remiel|spymaster|bauble|slippers|hounds|tunneler|swap/i.test(effectKey);
+        const preferred = candidates.filter((c) => {
+          const f = findCreature(state, c.uid);
+          return f ? (isPositive ? f.side === side : f.side === oppSide) : false;
+        });
+        if (optional && preferred.length === 0) return;
+        pick = preferred[0] ?? candidates[0]!;
+      }
       const h = getCardHandler(handlerCardNumber);
       if (h?.onResolvePending) {
         h.onResolvePending(engineApi, state, side, {
@@ -2522,10 +3106,19 @@ const engineApi: CardEngineApi = {
     if (candidates.length === 0) return;
     const { optional, skipLabel, extra } = unpackPromptOpts(extraOrOpts);
     if (isAutomatedSide(state, side)) {
-      const oppSide = otherSide(side);
-      const oppPick = candidates.find((a) => findArtifact(state, a.uid)?.side === oppSide);
-      if (optional && !oppPick) return;
-      const pick = oppPick ?? candidates[0]!;
+      const ctx: AiPromptContext = { sourceUid, sourceName, handlerCardNumber, effectKey, prompt, optional, extra };
+      let pick: ArtifactInPlay | undefined;
+      if (aiPromptResolver?.pickArtifact) {
+        const pickedUid = aiPromptResolver.pickArtifact(state, side, candidates, ctx);
+        if (pickedUid === null && optional) return;
+        if (pickedUid) pick = candidates.find((a) => a.uid === pickedUid);
+      }
+      if (!pick) {
+        const oppSide = otherSide(side);
+        const oppPick = candidates.find((a) => findArtifact(state, a.uid)?.side === oppSide);
+        if (optional && !oppPick) return;
+        pick = oppPick ?? candidates[0]!;
+      }
       const h = getCardHandler(handlerCardNumber);
       if (h?.onResolvePending) {
         h.onResolvePending(engineApi, state, side, {
@@ -2551,7 +3144,16 @@ const engineApi: CardEngineApi = {
     if (candidates.length === 0) return;
     const { optional, skipLabel, extra } = unpackPromptOpts(extraOrOpts);
     if (isAutomatedSide(state, side)) {
-      const pick = candidates.find((c) => c.card.houseId !== state.activeHouse) ?? candidates[0]!;
+      const ctx: AiPromptContext = { sourceUid, sourceName, handlerCardNumber, effectKey, prompt, optional, extra };
+      let pick: CardInstance | undefined;
+      if (aiPromptResolver?.pickHand) {
+        const pickedUid = aiPromptResolver.pickHand(state, side, candidates, ctx);
+        if (pickedUid === null && optional) return;
+        if (pickedUid) pick = candidates.find((c) => c.uid === pickedUid);
+      }
+      if (!pick) {
+        pick = candidates.find((c) => !isHouseActive(state, c.card.houseId)) ?? candidates[0]!;
+      }
       const h = getCardHandler(handlerCardNumber);
       if (h?.onResolvePending) {
         h.onResolvePending(engineApi, state, side, {
@@ -2577,8 +3179,17 @@ const engineApi: CardEngineApi = {
     if (candidates.length === 0) return;
     const { optional, skipLabel, extra } = unpackPromptOpts(extraOrOpts);
     if (isAutomatedSide(state, side)) {
-      const sorted = [...candidates].sort((a, b) => (b.card.power ?? b.card.amber * 3) - (a.card.power ?? a.card.amber * 3));
-      const pick = sorted[0]!;
+      const ctx: AiPromptContext = { sourceUid, sourceName, handlerCardNumber, effectKey, prompt, optional, extra };
+      let pick: CardInstance | undefined;
+      if (aiPromptResolver?.pickDiscard) {
+        const pickedUid = aiPromptResolver.pickDiscard(state, side, discardOwnerSide, candidates, ctx);
+        if (pickedUid === null && optional) return;
+        if (pickedUid) pick = candidates.find((c) => c.uid === pickedUid);
+      }
+      if (!pick) {
+        const sorted = [...candidates].sort((a, b) => (b.card.power ?? b.card.amber * 3) - (a.card.power ?? a.card.amber * 3));
+        pick = sorted[0]!;
+      }
       const h = getCardHandler(handlerCardNumber);
       if (h?.onResolvePending) {
         h.onResolvePending(engineApi, state, side, {
@@ -2605,7 +3216,14 @@ const engineApi: CardEngineApi = {
     if (houses.length === 0) return;
     const { optional, skipLabel, extra } = unpackPromptOpts(extraOrOpts);
     if (isAutomatedSide(state, side)) {
-      const pick = houses[0]!;
+      const ctx: AiPromptContext = { sourceUid, sourceName, handlerCardNumber, effectKey, prompt, optional, extra };
+      let pick: HouseId | undefined;
+      if (aiPromptResolver?.pickHouse) {
+        const pickedHouse = aiPromptResolver.pickHouse(state, side, houses, ctx);
+        if (pickedHouse === null && optional) return;
+        if (pickedHouse && houses.includes(pickedHouse)) pick = pickedHouse;
+      }
+      if (!pick) pick = houses[0]!;
       const h = getCardHandler(handlerCardNumber);
       if (h?.onResolvePending) {
         h.onResolvePending(engineApi, state, side, {
@@ -2631,7 +3249,14 @@ const engineApi: CardEngineApi = {
     if (numbers.length === 0) return;
     const { optional, skipLabel, extra } = unpackPromptOpts(extraOrOpts);
     if (isAutomatedSide(state, side)) {
-      const pick = String(numbers[numbers.length - 1]!);
+      const ctx: AiPromptContext = { sourceUid, sourceName, handlerCardNumber, effectKey, prompt, optional, extra };
+      let chosenNum: number | undefined;
+      if (aiPromptResolver?.pickNumber) {
+        const picked = aiPromptResolver.pickNumber(state, side, numbers, ctx);
+        if (picked === null && optional) return;
+        if (picked !== null && numbers.includes(picked)) chosenNum = picked;
+      }
+      const pick = String(chosenNum !== undefined ? chosenNum : numbers[numbers.length - 1]!);
       const h = getCardHandler(handlerCardNumber);
       if (h?.onResolvePending) {
         h.onResolvePending(engineApi, state, side, {
@@ -2655,11 +3280,15 @@ const engineApi: CardEngineApi = {
   },
   promptBinary(state, side, sourceUid, sourceName, options, handlerCardNumber, effectKey, prompt, extra) {
     if (isAutomatedSide(state, side)) {
+      const ctx: AiPromptContext = { sourceUid, sourceName, handlerCardNumber, effectKey, prompt, extra };
+      const pick: '0' | '1' = aiPromptResolver?.pickBinary
+        ? aiPromptResolver.pickBinary(state, side, options, ctx)
+        : '0';
       const h = getCardHandler(handlerCardNumber);
       if (h?.onResolvePending) {
         h.onResolvePending(engineApi, state, side, {
           kind: 'choice-binary', prompt, sourceUid, sourceName, options, effectKey, handlerCardNumber, extra,
-        }, '0');
+        }, pick);
       }
       return;
     }

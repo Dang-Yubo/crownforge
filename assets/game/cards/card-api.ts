@@ -34,6 +34,8 @@ export interface CardEngineApi {
   getCreaturePower(state: BattleState, side: PlayerSide, cr: CreatureInPlay): number;
   getCreatureArmor(state: BattleState, side: PlayerSide, cr: CreatureInPlay): number;
   getForgeCost(state: BattleState, side: PlayerSide): number;
+  getCrownsToWin(state: BattleState, side: PlayerSide): number;
+  getBattlelineLimit(state: BattleState, side: PlayerSide): number;
   creatureKeywords(state: BattleState, side: PlayerSide, cr: CreatureInPlay): {
     taunt: boolean;
     elusive: boolean;

@@ -1,4 +1,6 @@
+import type { BattleMatchConfig } from '../shared/campaign-contracts.ts';
 import type { HouseId, KeyforgeCard, RarityZh } from '../shared/keyforge-cards.ts';
+import type { CardEngineApi } from './cards/card-api.ts';
 import type { ArchonDeck } from './decks.ts';
 
 export type PlayerSide = 'player' | 'ai';
@@ -65,8 +67,8 @@ export interface PlayerState {
   readonly side: PlayerSide;
   readonly deckName: string;
   readonly deckRecord: ArchonDeck;
-  readonly houses: readonly [HouseId, HouseId, HouseId];
-  /** 0..3 forged Crown Shards (1=Left Wing, 2=Right Wing, 3=Central Core -> Win!) */
+  readonly houses: readonly HouseId[];
+  /** Forged Crown Shards (default 0..3; target configurable via matchConfig.crownsToWin) */
   crowns: number;
   amber: number;
   chains: number;
@@ -358,6 +360,8 @@ export interface BattleState {
   phase: TurnPhase;
   mulliganDone: Record<PlayerSide, boolean>;
   activeHouse: HouseId | null;
+  /** Optional 2nd active house for Twin-House Gravity Anomaly (`matchConfig.dualHousePerTurn`). */
+  secondaryActiveHouse?: HouseId | null;
   /** First Turn Rule: Turn 1 starting player may only play or discard 1 card */
   turn1CardsPlayedOrDiscarded: number;
   /** Rule of Six: count per card name played/used this turn */
@@ -372,4 +376,118 @@ export interface BattleState {
   log: BattleLogEntry[];
   nextLogId: number;
   nextUid: number;
+  /** Optional campaign / minigame / puzzle / boss match configuration. */
+  matchConfig?: BattleMatchConfig;
+  /** Current boss encounter phase (starts at 1, advances to 2 / 3 as player forges crowns). */
+  bossPhase?: number;
+  /** Serializable state bag for minigames, relics, environments, and tutorial progression. */
+  customState?: Record<string, unknown>;
+  /** Optional custom win/loss explanation populated by scenario hooks or puzzle turnLimit. */
+  customOutcomeReason?: string | null;
+}
+
+export interface ScenarioHook {
+  readonly id?: string;
+  onMatchStart?(api: CardEngineApi, state: BattleState): void;
+  onTurnStart?(api: CardEngineApi, state: BattleState, side: PlayerSide): void;
+  onHouseChosen?(api: CardEngineApi, state: BattleState, side: PlayerSide, house: HouseId): void;
+  onCardPlayed?(api: CardEngineApi, state: BattleState, side: PlayerSide, inst: CardInstance): void;
+  onAfterForge?(api: CardEngineApi, state: BattleState, side: PlayerSide, shard: number, cost: number): void;
+  onCreatureDestroyed?(
+    api: CardEngineApi,
+    state: BattleState,
+    ownerSide: PlayerSide,
+    cr: CreatureInPlay,
+    killerSide?: PlayerSide,
+  ): void;
+  onCreatureHealed?(
+    api: CardEngineApi,
+    state: BattleState,
+    side: PlayerSide,
+    cr: CreatureInPlay,
+    amount: number,
+  ): void;
+  onTurnEnd?(api: CardEngineApi, state: BattleState, side: PlayerSide): void;
+  modifyForgeCost?(state: BattleState, side: PlayerSide, baseCost: number): number;
+  modifyCreaturePower?(state: BattleState, side: PlayerSide, cr: CreatureInPlay, basePower: number): number;
+  modifyCreatureArmor?(state: BattleState, side: PlayerSide, cr: CreatureInPlay, baseArmor: number): number;
+  modifyAmberGain?(state: BattleState, side: PlayerSide, amount: number, source?: string): number;
+  checkCustomOutcome?(state: BattleState): { winner: PlayerSide; reason: string } | null;
+  onActionAttempt?(
+    state: BattleState,
+    side: PlayerSide,
+    cmd: string,
+    val?: string,
+  ): { blocked?: boolean; reason?: string } | void;
+}
+
+export type ScenarioRuntimeHooks = readonly ScenarioHook[];
+export type CampaignHookRunner = (state: BattleState) => ScenarioRuntimeHooks;
+
+export interface AiPromptContext {
+  readonly sourceUid: string;
+  readonly sourceName: string;
+  readonly handlerCardNumber: string;
+  readonly effectKey: string;
+  readonly prompt: string;
+  readonly optional?: boolean;
+  readonly extra?: Readonly<Record<string, string | number | boolean>>;
+}
+
+export interface AiPromptResolver {
+  pickCreature?(
+    state: BattleState,
+    side: PlayerSide,
+    candidates: readonly CreatureInPlay[],
+    ctx: AiPromptContext,
+  ): string | null;
+  pickArtifact?(
+    state: BattleState,
+    side: PlayerSide,
+    candidates: readonly ArtifactInPlay[],
+    ctx: AiPromptContext,
+  ): string | null;
+  pickHand?(
+    state: BattleState,
+    side: PlayerSide,
+    candidates: readonly CardInstance[],
+    ctx: AiPromptContext,
+  ): string | null;
+  pickDiscard?(
+    state: BattleState,
+    side: PlayerSide,
+    discardOwnerSide: PlayerSide,
+    candidates: readonly CardInstance[],
+    ctx: AiPromptContext,
+  ): string | null;
+  pickHouse?(
+    state: BattleState,
+    side: PlayerSide,
+    houses: readonly HouseId[],
+    ctx: AiPromptContext,
+  ): HouseId | null;
+  pickNumber?(
+    state: BattleState,
+    side: PlayerSide,
+    numbers: readonly number[],
+    ctx: AiPromptContext,
+  ): number | null;
+  pickBinary?(
+    state: BattleState,
+    side: PlayerSide,
+    options: readonly [string, string],
+    ctx: AiPromptContext,
+  ): '0' | '1';
+  pickUpgradeTarget?(
+    state: BattleState,
+    side: PlayerSide,
+    upgradeCardNumber: string,
+    candidates: readonly CreatureInPlay[],
+  ): string | null;
+  pickReadyAndFightTarget?(
+    state: BattleState,
+    side: PlayerSide,
+    attacker: CreatureInPlay,
+    targets: readonly CreatureInPlay[],
+  ): string | null;
 }

@@ -274,7 +274,7 @@ export const SANCTUM_HANDLERS: Record<string, CardHandler> = {
     },
     onArtifactAction(api, state, side, art) {
       const p = state.players[side];
-      if (p.sanctumCardsPlayedThisTurn >= 7 && p.crowns < 3) {
+      if (p.sanctumCardsPlayedThisTurn >= 7 && p.crowns < api.getCrownsToWin(state, side)) {
         api.removeArtifact(state, side, art, 'discard');
         api.forgeKeyNow(state, side, 0, '「史诗任务」免费熔铸');
       } else {

@@ -92,7 +92,7 @@ export const UNTAMED_HANDLERS: Record<string, CardHandler> = {
       if (p.amber >= 1) {
         api.loseAmber(state, side, 1);
         const cost = api.getForgeCost(state, side);
-        if (p.amber >= cost && p.crowns < 3) {
+        if (p.amber >= cost && p.crowns < api.getCrownsToWin(state, side)) {
           api.promptBinary(state, side, ctx.sourceUid, ctx.card.name, [`消耗 ${cost} 琥珀立即熔铸`, '暂不熔铸'], '325', 'key-charge', `「钥匙充电」已支付 1 琥珀：是否立刻消耗 ${cost} 琥珀熔铸王冠碎片？`, { cost });
         } else {
           api.addLog(state, side, `「钥匙充电」失去 1 琥珀（剩余 ${p.amber}，不足熔铸费 ${cost}）。`, 'info');
@@ -506,7 +506,7 @@ export const UNTAMED_HANDLERS: Record<string, CardHandler> = {
       if (p.amber >= 1) {
         api.loseAmber(state, side, 1);
         const cost = api.getForgeCost(state, side);
-        if (p.amber >= cost && p.crowns < 3) {
+        if (p.amber >= cost && p.crowns < api.getCrownsToWin(state, side)) {
           api.promptBinary(state, side, ctx.sourceUid, ctx.card.name, [`消耗 ${cost} 琥珀立即熔铸`, '暂不熔铸'], '349', 'chota', `「乔塔·哈兹利」已支付 1 琥珀：是否立刻消耗 ${cost} 琥珀熔铸王冠碎片？`, { cost });
         }
       }

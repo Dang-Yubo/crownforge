@@ -31,8 +31,8 @@ export interface ArchonDeck {
   readonly id: string;
   name: string;
   readonly subtitle: string;
-  readonly houses: readonly [HouseId, HouseId, HouseId];
-  /** Exact 36 card numbers (12 per house), preserving duplicates & sorted per house. */
+  readonly houses: readonly HouseId[];
+  /** Card numbers (36 for standard 3-house decks; 12 or 24 for early campaign decks), preserving duplicates. */
   readonly cards: readonly string[];
   readonly source: 'preset' | 'random' | 'custom';
   favorite?: boolean;

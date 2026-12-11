@@ -106,7 +106,7 @@ export const MARS_HANDLERS: Record<string, CardHandler> = {
       }
       const p = state.players[side];
       const cost = Math.max(0, api.getForgeCost(state, side) + 9 - p.hand.length);
-      if (p.amber >= cost && p.crowns < 3) {
+      if (p.amber >= cost && p.crowns < api.getCrownsToWin(state, side)) {
         api.promptBinary(state, side, ctx.sourceUid, ctx.card.name, [`消耗 ${cost} 琥珀立即熔铸`, '暂不熔铸'], '166', 'k-abduct', `「定向诱拐」已收回火星生物：是否消耗 ${cost} 琥珀立即熔铸 1 枚王冠碎片？`, { cost });
       } else {
         api.addLog(state, side, `「定向诱拐」收回全部火星生物（此时熔铸需 ${cost} 琥珀，当前 ${p.amber}）。`, 'info');

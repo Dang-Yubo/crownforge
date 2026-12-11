@@ -112,7 +112,7 @@ export const SHADOWS_HANDLERS: Record<string, CardHandler> = {
       const p = state.players[side];
       const opp = state.players[api.otherSide(side)];
       const cost = api.getForgeCost(state, side) + (opp.amber === 0 ? 2 : 6);
-      if (p.amber >= cost && p.crowns < 3) {
+      if (p.amber >= cost && p.crowns < api.getCrownsToWin(state, side)) {
         api.forgeKeyNow(state, side, cost, '「黑暗钥匙」');
       } else {
         api.addLog(state, side, `「黑暗钥匙」需要 ${cost} 琥珀才能立刻熔铸（当前 ${p.amber}）。`, 'info');
