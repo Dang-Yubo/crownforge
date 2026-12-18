@@ -338,6 +338,7 @@
       </div>
 
       <div class="battle-top-controls">
+        <div class="battle-star-goals" data-ui-part="battle-star-goals" hidden aria-label="本关三星目标实时进度"></div>
         <button type="button" class="mini-ctrl-btn battle-speed-btn" data-ui-action="battle-speed-toggle" data-ui-part="battle-speed-btn" title="切换敌方行动速度" hidden>1x</button>
         <button type="button" class="mini-ctrl-btn" data-ui-action="battle-sfx-toggle" data-ui-part="battle-sfx-btn" title="切换战斗音效">音效:开</button>
         <button type="button" class="mini-ctrl-btn" data-ui-action="battle-rules">规则</button>
@@ -349,7 +350,7 @@
     <!-- Middle Arena: Wide Battlefield + Dedicated Right Activity Feed -->
     <div class="battle-main">
       <div class="battlefield" data-ui-part="battlefield">
-        <!-- Mid-Battle PvZ Crazy-Dave Mini Comic Guide (auto-hidden outside tutorials) -->
+        <!-- Mid-Battle Compact Reminder Strip (shown AFTER acknowledging the center-screen modal) -->
         <div class="tutorial-banner" data-ui-part="tutorial-banner" hidden>
           <div class="tut-comic-bust-wrap">
             <img class="tut-comic-bust" data-ui-part="tutorial-bust-img" src="images/story/bust-bookton.webp" alt="引导伙伴" />
@@ -359,7 +360,8 @@
             <span class="tut-comic-emotion" data-ui-part="tutorial-emotion" hidden>!</span>
             <div class="tut-comic-head">
               <span class="tut-comic-speaker" data-ui-part="tutorial-speaker-name">书顿博士</span>
-              <span class="tutorial-step-pill" data-ui-part="tutorial-step-pill">引导 1/5</span>
+              <span class="tutorial-step-pill" data-ui-part="tutorial-step-pill">引导 1/10</span>
+              <button type="button" class="tutorial-reopen-btn" data-ui-action="tutorial-modal-reopen">重看讲解</button>
               <button type="button" class="tutorial-dismiss-btn" data-ui-action="tutorial-dismiss">隐藏</button>
             </div>
             <strong class="tutorial-banner-title" data-ui-part="tutorial-banner-title"></strong>
@@ -538,6 +540,73 @@
 
   <!-- Dynamic Animated Golden Gauntlet Guide Cursor Layer (Tutorial Mode Only) -->
   <div class="tutorial-cursor-layer" data-ui-part="tutorial-cursor-layer" hidden aria-hidden="true"></div>
+
+  <!-- Stage 1-4 Center-Screen Ancient Pottery Jar Stone Altar (6-Choose-3 Turn-Start Vault Cracker!) -->
+  <div class="vault-altar-overlay" data-ui-part="vault-picker-modal" hidden inert aria-hidden="true">
+    <div class="vault-altar-panel" role="dialog" aria-modal="true" aria-label="翡翠藏库古代陶罐石台">
+      <div class="vault-altar-head">
+        <div class="vault-altar-titles">
+          <span class="vault-altar-tag" data-ui-part="vault-altar-round">第 1 轮藏库 · 替代抽牌</span>
+          <h3 class="vault-altar-title">翡翠藏库古石台 · 敲碎 3 个古代陶罐！</h3>
+          <p class="vault-altar-sub" data-ui-part="vault-altar-sub">本关不从牌库抽牌——直接点击任意 3 个陶罐砸开，获取跨势力免费卡牌与琥珀（小心藏有伏兵的暗罐）！</p>
+        </div>
+        <div class="vault-altar-counter">
+          <span class="vault-counter-lbl">本轮已敲开</span>
+          <strong class="vault-counter-val" data-ui-part="vault-altar-count">0 / 3</strong>
+        </div>
+      </div>
+
+      <div class="vault-altar-grid" data-ui-part="vault-altar-grid"></div>
+
+      <div class="vault-altar-footer">
+        <p class="vault-altar-log" data-ui-part="vault-altar-log">点击上方任意完整陶罐将其砸碎！金光闪烁的古坛必出珍稀秘宝！</p>
+        <button type="button" class="vault-altar-done-btn" data-ui-action="vault-altar-done" data-ui-part="vault-altar-done-btn" disabled>还需再敲 3 个陶罐</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Center-Screen Blocking Tutorial Briefing Modal (impossible to miss; pauses board until acknowledged) -->
+  <div class="tutorial-modal-overlay" data-ui-part="tutorial-modal" hidden inert aria-hidden="true">
+    <div class="tutorial-modal-card" role="dialog" aria-modal="true" aria-label="新手教学指引">
+      <div class="tut-modal-left">
+        <div class="tut-modal-bust-frame">
+          <img class="tut-modal-bust" data-ui-part="tutorial-modal-bust" src="images/story/bust-bookton.webp" alt="教学向导" />
+        </div>
+        <strong class="tut-modal-speaker" data-ui-part="tutorial-modal-speaker">书顿博士</strong>
+        <span class="tut-modal-step-pill" data-ui-part="tutorial-modal-step">引导 1 / 10</span>
+      </div>
+
+      <div class="tut-modal-right">
+        <div class="tut-modal-head">
+          <span class="tut-modal-tag" data-ui-part="tutorial-modal-tag">手把手教学</span>
+          <h3 class="tut-modal-title" data-ui-part="tutorial-modal-title"></h3>
+        </div>
+
+        <div class="tut-modal-body-row">
+          <div class="tut-modal-card-preview" data-ui-part="tutorial-modal-card-box" hidden>
+            <img class="tut-modal-card-img" data-ui-part="tutorial-modal-card-img" src="images/cards/139.webp" alt="" />
+            <div class="tut-modal-card-pills" data-ui-part="tutorial-modal-card-pills"></div>
+          </div>
+
+          <div class="tut-modal-sections">
+            <div class="tut-modal-sec tut-modal-sec-why">
+              <span class="tut-modal-sec-lbl">💡 规则与原因（为什么要做？）</span>
+              <p class="tut-modal-sec-txt" data-ui-part="tutorial-modal-why"></p>
+            </div>
+            <div class="tut-modal-sec tut-modal-sec-how" data-ui-part="tutorial-modal-how-box">
+              <span class="tut-modal-sec-lbl">👆 接下来怎么做？</span>
+              <p class="tut-modal-sec-txt" data-ui-part="tutorial-modal-how"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="tut-modal-footer">
+          <button type="button" class="tut-modal-skip-btn" data-ui-action="tutorial-dismiss" data-ui-part="tutorial-modal-skip-btn">跳过本关教学</button>
+          <button type="button" class="tut-modal-cta-btn" data-ui-action="tutorial-modal-ack" data-ui-part="tutorial-modal-cta">明白了，去操作 ▸</button>
+        </div>
+      </div>
+    </div>
+  </div>
   </div><!-- /.battle-stage-viewport -->
 
   <!-- Discard Pile Viewer & Interactive Discard Creature Selector Modal -->
@@ -586,6 +655,7 @@
         <img class="gameover-crown" src="images/crown-3.svg" alt="完整王冠" />
         <h2 class="gameover-title" data-ui-part="gameover-title">王冠圆满 · 胜利！</h2>
         <p class="gameover-summary" data-ui-part="gameover-summary"></p>
+        <div class="gameover-stars-breakdown" data-ui-part="gameover-stars-breakdown" hidden></div>
         <div class="gameover-actions" data-ui-part="gameover-pve-actions">
           <button type="button" class="utility utility-deck" data-ui-action="battle-restart">
             <span class="utility-title">再来一局</span>
@@ -890,11 +960,12 @@
         <span class="ow-pill-label">晶化琥珀</span>
         <strong class="ow-pill-val" data-ui-part="ow-amber-val">0</strong>
       </div>
-      <div class="ow-stat-pill ow-progress-pill">
+      <button type="button" class="ow-stat-pill ow-progress-pill ow-starroad-trigger" data-ui-action="ow-open-starroad" data-ui-part="ow-starroad-btn" title="点击打开【星冕之路】领取总星数里程碑与章节满星秘匣">
         <img class="ow-pill-ico" src="images/crown-3.svg" alt="" aria-hidden="true" />
         <strong class="ow-pill-val" data-ui-part="ow-progress-text">0/52 关 · 0/8 章</strong>
         <span class="ow-pill-sub" data-ui-part="ow-stars-text">★ 0/156</span>
-      </div>
+        <span class="ow-starroad-badge" data-ui-part="ow-starroad-badge" hidden>可领奖</span>
+      </button>
     </div>
 
     <div class="ow-top-actions">
@@ -960,6 +1031,14 @@
 
       <div class="ow-clear-record" data-ui-part="ow-drawer-record" hidden></div>
 
+      <div class="ow-stars-box" data-ui-part="ow-drawer-stars-box">
+        <div class="ow-stars-box-head">
+          <span class="ow-box-label">三星小目标与递进赏金</span>
+          <span class="ow-stars-box-hint">重玩只需补做未亮目标即可合并满星</span>
+        </div>
+        <div class="ow-stars-goal-list" data-ui-part="ow-drawer-star-goals"></div>
+      </div>
+
       <div class="ow-rewards-box">
         <span class="ow-box-label">试炼战利品</span>
         <div class="ow-rewards-list" data-ui-part="ow-drawer-rewards"></div>
@@ -1000,7 +1079,7 @@
   <!-- Illustrated Cinematic Storyboard Cutscene Player -->
   <div class="battle-overlay ow-cutscene-overlay" data-ui-part="ow-cutscene-modal" hidden inert aria-hidden="true">
     <div class="ow-cutscene-stage" data-ui-part="ow-cutscene-stage">
-      <img class="ow-cutscene-img" data-ui-part="ow-cutscene-img" src="images/story/cutscene-starfall.webp" alt="剧情过场绘卷" />
+      <img class="ow-cutscene-img" data-ui-part="ow-cutscene-img" src="images/story/cutscene-prologue-rift.webp" alt="剧情过场绘卷" />
       <div class="ow-cutscene-vignette" aria-hidden="true"></div>
       <div class="ow-cutscene-fx" data-ui-part="ow-cutscene-fx" aria-hidden="true">
         <span class="cs-mote m1"></span>
@@ -1203,10 +1282,50 @@
         </header>
 
         <div class="ow-meta-body ow-arcade-body">
+          <div class="lore-section-head">★ 星冕宗师试炼（总星数解锁 · 60★ / 95★ / 130★）</div>
+          <div class="ow-arcade-grid" data-ui-part="ow-arcade-trials"></div>
           <div class="lore-section-head">破框趣味玩法（Minigames）</div>
           <div class="ow-arcade-grid" data-ui-part="ow-arcade-minigames"></div>
           <div class="lore-section-head">建筑师残局秘锁（Lethal Puzzles）</div>
           <div class="ow-arcade-grid" data-ui-part="ow-arcade-puzzles"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 4: 星冕之路与章节满星秘匣 (Star Road Milestones & Chapter Chests) -->
+  <div class="battle-overlay ow-meta-overlay" data-ui-part="ow-starroad-modal" hidden inert aria-hidden="true">
+    <div class="chest ow-meta-box">
+      <img class="corner tl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner tr" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner bl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner br" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <div class="chest-well ow-meta-well">
+        <header class="dl-header">
+          <img class="modal-crown-icon" src="images/crown-3.svg" alt="" aria-hidden="true" />
+          <div class="dl-head-titles">
+            <h3 class="dl-title">星冕之路 · 总星数里程碑与满星秘匣</h3>
+            <span class="dl-meta" data-ui-part="ow-starroad-subtitle">完成各关三星小目标积攒星辉，免费领取远古圣物、传奇势力舱与双圣物觉醒特权</span>
+          </div>
+          <button type="button" class="mini-ctrl-btn" data-ui-action="ow-modal-close">关闭</button>
+        </header>
+
+        <div class="ow-meta-body ow-starroad-body">
+          <div class="ow-starroad-hero">
+            <div class="ow-starroad-meter-head">
+              <strong data-ui-part="ow-starroad-total">★ 0 / 156</strong>
+              <span data-ui-part="ow-starroad-next">下一阶段奖励：8 ★</span>
+            </div>
+            <div class="ow-starroad-bar">
+              <div class="ow-starroad-bar-fill" data-ui-part="ow-starroad-fill"></div>
+            </div>
+          </div>
+
+          <div class="lore-section-head">十阶星冕里程碑（8 ★ → 156 ★）</div>
+          <div class="ow-starroad-grid" data-ui-part="ow-starroad-milestones"></div>
+
+          <div class="lore-section-head">八章全三星满星秘匣</div>
+          <div class="ow-starroad-grid" data-ui-part="ow-starroad-chests"></div>
         </div>
       </div>
     </div>

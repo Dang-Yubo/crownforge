@@ -8,6 +8,7 @@ import type {
 import {
   addLog,
   chainDrawPenalty,
+  ensureMatchStats,
   evaluateCustomOutcome,
   getCrownsToWin,
   getEngineApi,
@@ -38,13 +39,16 @@ import {
  * Serializable State Contracts (stored under `state.customState`)
  * ============================================================================ */
 
-export type VaultCrateKind = 'green' | 'gold' | 'black';
+export type VaultCrateKind = 'green' | 'gold' | 'blessing' | 'black';
 
 export interface VaultCrateSlot {
   readonly index: number;
   readonly kind: VaultCrateKind;
+  /** Visual appearance on the stone altar BEFORE cracking ('gold' gilded urn vs 'mystery' mossy rune urn). */
+  readonly appearance: 'mystery' | 'gold';
   opened: boolean;
   readonly cardNumber?: string;
+  readonly rewardAmber?: number;
   readonly rewardLabel: string;
 }
 
@@ -304,7 +308,11 @@ function hasRelic(state: BattleState, relicId: string): boolean {
 }
 
 function isRelicAwakened(state: BattleState, relicId: string): boolean {
-  return hasRelic(state, relicId) && state.matchConfig?.awakenedRelicId === relicId;
+  return (
+    hasRelic(state, relicId) &&
+    (state.matchConfig?.awakenedRelicId === relicId ||
+      Boolean(state.matchConfig?.awakenedRelicIds?.includes(relicId)))
+  );
 }
 
 function syncRelicFx(state: BattleState): void {
@@ -737,6 +745,7 @@ function buildEnvironmentHook(state: BattleState): ScenarioHook | null {
         env.quantumSurgeUsedThisTurn = true;
         const drawn = api.drawCards(st, side, 1);
         if (drawn > 0) {
+          if (side === 'player') ensureMatchStats(st).quantumSurgeDraws += 1;
           addLog(st, side, `⚡ 环境「量子涌动」触发：${api.sideLabel(side)}首个行动牌额外抽 1 牌！`, 'info');
         }
       }
@@ -754,6 +763,7 @@ function buildEnvironmentHook(state: BattleState): ScenarioHook | null {
           const found = api.findCreature(st, inst.uid);
           if (found && found.side === side) {
             found.creature.exhausted = false;
+            if (side === 'player') ensureMatchStats(st).orbitalScanReadies += 1;
             addLog(
               st,
               side,
@@ -771,7 +781,8 @@ function buildEnvironmentHook(state: BattleState): ScenarioHook | null {
       if (envId === 'soul-tax' && !env.soulTaxUsedThisTurn) {
         env.soulTaxUsedThisTurn = true;
         const opp = otherSide(ownerSide);
-        api.loseAmber(st, ownerSide, 1);
+        const lost = api.loseAmber(st, ownerSide, 1);
+        if (ownerSide === 'player' && lost > 0) ensureMatchStats(st).soulTaxLosses += lost;
         api.gainAmber(st, opp, 1, '环境「灵魂税」征收');
       }
     },
@@ -781,14 +792,16 @@ function buildEnvironmentHook(state: BattleState): ScenarioHook | null {
       // 6. holy-blessing: first creature healed each turn gains +1 Æmber
       if (envId === 'holy-blessing' && amount > 0 && !env.holyBlessingUsedThisTurn) {
         env.holyBlessingUsedThisTurn = true;
-        api.gainAmber(st, side, 1, '环境「圣光赐福」治疗奖赏');
+        const gained = api.gainAmber(st, side, 1, '环境「圣光赐福」治疗奖赏');
+        if (side === 'player' && gained > 0) ensureMatchStats(st).holyBlessingGains += 1;
       }
     },
 
     onTurnEnd(api, st, side) {
       // 2. blackmarket-tax: end of turn >=8 Æmber leaks 1 to opponent
       if (envId === 'blackmarket-tax' && st.players[side].amber >= 8) {
-        api.loseAmber(st, side, 1);
+        const lost = api.loseAmber(st, side, 1);
+        if (side === 'player' && lost > 0) ensureMatchStats(st).blackmarketTaxLeaks += 1;
         api.gainAmber(st, otherSide(side), 1, '环境「黑市暗税」琥珀渗漏');
       }
     },
@@ -1162,92 +1175,192 @@ function buildBossHook(state: BattleState): ScenarioHook | null {
  * LAYER D — All 12 Off-Framework PvZ Minigames (`minigameId`)
  * ============================================================================ */
 
-/* ---------- 1. vault-cracker ---------- */
+/* ---------- 1. vault-cracker (Turn-Start 6-Choose-3 Ancient Pottery Jars) ---------- */
 
-function initVaultCrates(state: BattleState): VaultCrateSlot[] {
+const DEFAULT_VAULT_TREASURE_POOL: readonly string[] = [
+  '351', '360', '345', '350', '338', '139', '124', '144', '323', '347',
+];
+const DEFAULT_VAULT_AMBUSH_POOL: readonly string[] = [
+  '358', '363', '350', '348',
+];
+
+function shuffleIndices(n: number): number[] {
+  const arr = Array.from({ length: n }, (_, i) => i);
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j]!, arr[i]!];
+  }
+  return arr;
+}
+
+/**
+ * Generates a fresh wave of 6 ancient pottery jars on the stone altar (4 treasures + 2 ambushes),
+ * shuffled in order. Player chooses 3 jars at the start of every player turn (replacing traditional draw!).
+ */
+export function refreshVaultWave(state: BattleState): VaultCrateSlot[] {
   const bag = ensureCustomState(state);
   const params = state.matchConfig?.minigameParams ?? {};
-  const treasurePool = Array.isArray(params.treasureCards) && params.treasureCards.length > 0
-    ? (params.treasureCards as string[])
-    : ['351', '338', '124', '360'];
-  const ambushPool = Array.isArray(params.ambushCards) && params.ambushCards.length > 0
-    ? (params.ambushCards as string[])
-    : ['350', '358', '363'];
+  const treasurePool =
+    Array.isArray(params.treasureCards) && params.treasureCards.length > 0
+      ? (params.treasureCards as string[])
+      : DEFAULT_VAULT_TREASURE_POOL;
+  const ambushPool =
+    Array.isArray(params.ambushCards) && params.ambushCards.length > 0
+      ? (params.ambushCards as string[])
+      : DEFAULT_VAULT_AMBUSH_POOL;
 
-  // Exact 9 crates: 4 green, 2 gold, 3 black
-  const kinds: readonly VaultCrateKind[] = [
-    'green', 'gold', 'green',
-    'black', 'green', 'gold',
-    'black', 'green', 'black',
+  const waveNum = Number(bag.vaultWave ?? 0) + 1;
+  const picksPerTurn = Math.max(1, Math.min(6, Number(params.picksPerTurn ?? 3)));
+  const rewardAmberPerVault = Number(params.rewardAmberPerVault ?? 1);
+
+  // Balanced 6-jar wave: 2 green treasure, 1 gilded gold treasure, 1 amber blessing, 2 dark-iron ambushes
+  const baseKinds: readonly VaultCrateKind[] = [
+    'green',
+    'green',
+    'gold',
+    'blessing',
+    'black',
+    'black',
   ];
+  const order = shuffleIndices(baseKinds.length);
 
-  let greenIdx = 0;
-  let ambushIdx = 0;
-  const crates: VaultCrateSlot[] = kinds.map((kind, index) => {
+  let tCursor = Number(bag.vaultTreasureCursor ?? 0);
+  let aCursor = Number(bag.vaultAmbushCursor ?? 0);
+
+  const crates: VaultCrateSlot[] = order.map((srcIdx, slotIndex) => {
+    const kind = baseKinds[srcIdx]!;
     if (kind === 'green') {
-      const cardNumber = treasurePool[greenIdx % treasurePool.length]!;
-      greenIdx += 1;
-      return { index, kind, opened: false, cardNumber, rewardLabel: `秘宝「${getCardByNumber(cardNumber).name}」+1琥珀` };
+      const cardNumber = treasurePool[tCursor % treasurePool.length]!;
+      tCursor += 1;
+      return {
+        index: slotIndex,
+        kind,
+        appearance: 'mystery',
+        opened: false,
+        cardNumber,
+        rewardAmber: rewardAmberPerVault,
+        rewardLabel: `秘宝「${getCardByNumber(cardNumber).name}」+${rewardAmberPerVault} 琥珀`,
+      };
     }
     if (kind === 'gold') {
-      const cardNumber = treasurePool[greenIdx % treasurePool.length]!;
-      greenIdx += 1;
-      return { index, kind, opened: false, cardNumber, rewardLabel: `黄金秘匣 +2琥珀 &「${getCardByNumber(cardNumber).name}」` };
+      const cardNumber = treasurePool[tCursor % treasurePool.length]!;
+      tCursor += 1;
+      return {
+        index: slotIndex,
+        kind,
+        appearance: 'gold',
+        opened: false,
+        cardNumber,
+        rewardAmber: 2,
+        rewardLabel: `黄金秘藏 +2 琥珀 &「${getCardByNumber(cardNumber).name}」`,
+      };
     }
-    const cardNumber = ambushPool[ambushIdx % ambushPool.length]!;
-    ambushIdx += 1;
-    return { index, kind, opened: false, cardNumber, rewardLabel: `伏兵「${getCardByNumber(cardNumber).name}」` };
+    if (kind === 'blessing') {
+      const cardNumber = '350';
+      return {
+        index: slotIndex,
+        kind,
+        appearance: 'mystery',
+        opened: false,
+        cardNumber,
+        rewardAmber: 2,
+        rewardLabel: '灵珀祝福 +2 琥珀（全员回满血或赠「露珠妖精」）',
+      };
+    }
+    const cardNumber = ambushPool[aCursor % ambushPool.length]!;
+    aCursor += 1;
+    return {
+      index: slotIndex,
+      kind,
+      appearance: 'mystery',
+      opened: false,
+      cardNumber,
+      rewardAmber: 1,
+      rewardLabel: `伏兵「${getCardByNumber(cardNumber).name}」跳出（掉落 +1 战利品琥珀）`,
+    };
   });
 
   bag.crates = crates;
-  bag.vaultTurnLimit = 3;
-  bag.vaultCratesOpened = 0;
+  bag.vaultWave = waveNum;
+  bag.vaultTreasureCursor = tCursor;
+  bag.vaultAmbushCursor = aCursor;
+  bag.vaultTurnLimit = Number(params.vaultTurnLimit ?? 6);
+  bag.vaultPicksPerTurn = picksPerTurn;
+  bag.vaultPicksThisTurn = 0;
+  bag.vaultModalDismissed = false;
+  if (typeof bag.vaultCratesOpened !== 'number') bag.vaultCratesOpened = 0;
   return crates;
 }
 
-/** Open crate `idx` (0..8) in `vault-cracker` minigame (Stage 1-4). */
+/** Open jar `idx` (0..5) in the current turn's 6-choose-3 `vault-cracker` altar (Stage 1-4). */
 export function crackVaultCrate(
   state: BattleState,
   idx: number,
-): { ok: boolean; kind?: VaultCrateKind; cardNumber?: string; message: string } {
+): { ok: boolean; kind?: VaultCrateKind; cardNumber?: string; rewardAmber?: number; picksLeft?: number; message: string } {
   if (state.phase === 'game-over' || state.winner !== null) {
-    return { ok: false, message: '对局已结束，无法继续敲破秘匣。' };
+    return { ok: false, message: '对局已结束，无法继续敲破陶罐。' };
   }
   const bag = ensureCustomState(state);
-  const crates = Array.isArray(bag.crates) ? (bag.crates as VaultCrateSlot[]) : initVaultCrates(state);
+  const crates = Array.isArray(bag.crates) ? (bag.crates as VaultCrateSlot[]) : refreshVaultWave(state);
+  const picksPerTurn = Number(bag.vaultPicksPerTurn ?? 3);
+  const picksUsed = Number(bag.vaultPicksThisTurn ?? 0);
+  if (picksUsed >= picksPerTurn) {
+    return { ok: false, picksLeft: 0, message: `本回合已敲满 ${picksPerTurn} 个陶罐，请收起石台开始出牌！` };
+  }
   const crate = crates[idx];
-  if (!crate) return { ok: false, message: `无效的秘匣编号：${idx}` };
-  if (crate.opened) return { ok: false, message: '该秘匣已被敲开！' };
+  if (!crate) return { ok: false, message: `无效的陶罐位置：${idx}` };
+  if (crate.opened) return { ok: false, message: '该陶罐已经被敲碎啦！' };
 
   const api = getEngineApi();
   crate.opened = true;
+  bag.vaultPicksThisTurn = picksUsed + 1;
   bag.vaultCratesOpened = Number(bag.vaultCratesOpened ?? 0) + 1;
+  const picksLeft = Math.max(0, picksPerTurn - (picksUsed + 1));
 
   let message = '';
+  let rewardAmber = crate.rewardAmber ?? 1;
   if (crate.kind === 'green') {
     const cardNum = crate.cardNumber ?? '351';
     if (state.players.player.hand.length < 10) {
       state.players.player.hand.push(makeCardInstance(state, cardNum, 'player', 'vault'));
     }
-    const rewardAmber = Number(state.matchConfig?.minigameParams?.rewardAmberPerVault ?? 1);
-    api.gainAmber(state, 'player', rewardAmber, '翠绿秘匣收获');
-    message = `敲开翠绿秘匣：获得「${getCardByNumber(cardNum).name}」与 +${rewardAmber} 琥珀！`;
+    api.gainAmber(state, 'player', rewardAmber, '翡翠秘罐收获');
+    message = `敲碎翡翠秘罐：获得「${getCardByNumber(cardNum).name}」与 +${rewardAmber} 琥珀！`;
   } else if (crate.kind === 'gold') {
     const cardNum = crate.cardNumber ?? '360';
     if (state.players.player.hand.length < 10) {
       state.players.player.hand.push(makeCardInstance(state, cardNum, 'player', 'vault'));
     }
-    api.gainAmber(state, 'player', 2, '黄金秘匣暴富');
-    message = `敲开黄金秘匣：获得 +2 琥珀与「${getCardByNumber(cardNum).name}」！`;
+    rewardAmber = 2;
+    api.gainAmber(state, 'player', 2, '黄金古坛暴富');
+    message = `敲碎黄金古坛：暴富 +2 琥珀，并获得「${getCardByNumber(cardNum).name}」！`;
+  } else if (crate.kind === 'blessing') {
+    rewardAmber = 2;
+    api.gainAmber(state, 'player', 2, '灵珀古罐赐福');
+    let healedAny = false;
+    for (const cr of state.players.player.battleline) {
+      if (cr.damage > 0) {
+        api.healCreature(cr, 999, state, 'player');
+        healedAny = true;
+      }
+    }
+    if (!healedAny && state.players.player.hand.length < 10) {
+      state.players.player.hand.push(makeCardInstance(state, '350', 'player', 'vault'));
+      message = '敲碎灵珀祝福罐：+2 琥珀，并额外获赠「露珠妖精」！';
+    } else {
+      message = '敲碎灵珀祝福罐：+2 琥珀，并让我方受伤伙伴全员满血复活！';
+    }
   } else {
     const cardNum = crate.cardNumber ?? '358';
+    rewardAmber = 1;
     spawnCreatureForSide(api, state, 'ai', cardNum, { prefix: 'vault-guard' });
-    message = `敲开黑铁伏兵匣：敌方守卫「${getCardByNumber(cardNum).name}」跳出阻拦！`;
+    api.gainAmber(state, 'player', 1, '伏兵罐碎落战利品');
+    message = `伏兵罐炸裂！敌方「${getCardByNumber(cardNum).name}」跳出阻拦，但你趁乱捡到 +1 琥珀！`;
   }
 
-  addLog(state, 'player', `📦 ${message}`, crate.kind === 'black' ? 'combat' : 'amber');
+  addLog(state, 'player', `🏺 ${message}`, crate.kind === 'black' ? 'combat' : 'amber');
   evaluateCustomOutcome(state);
-  return { ok: true, kind: crate.kind, cardNumber: crate.cardNumber, message };
+  return { ok: true, kind: crate.kind, cardNumber: crate.cardNumber, rewardAmber, picksLeft, message };
 }
 
 /* ---------- 3. boulder-bowling ---------- */
@@ -1353,6 +1466,9 @@ export function useBoulderThrow(
   }
 
   bag.bowlingTotalKills = Number(bag.bowlingTotalKills ?? 0) + kills;
+  if (kills >= 3) {
+    bag.bowlingTripleKills = Number(bag.bowlingTripleKills ?? 0) + 1;
+  }
 
   if (kills >= 2) {
     const tripleBonus = Number(state.matchConfig?.minigameParams?.bonusAmberOnTripleKill ?? 2);
@@ -1394,6 +1510,14 @@ export function revealFogAroundCreature(state: BattleState, targetUid: string): 
   for (const uid of toAdd) {
     if (!revealed.includes(uid)) revealed.push(uid);
   }
+  const bag = ensureCustomState(state);
+  const ever = Array.isArray(bag.fogTotalEverRevealedUids)
+    ? (bag.fogTotalEverRevealedUids as string[])
+    : [];
+  for (const uid of toAdd) {
+    if (!ever.includes(uid)) ever.push(uid);
+  }
+  bag.fogTotalEverRevealedUids = ever;
 }
 
 function syncFogFx(state: BattleState): void {
@@ -1472,6 +1596,7 @@ export function pushMinecart(
   const api = getEngineApi();
   if (nextPos >= 6) {
     bag.cartPos = 0;
+    bag.minecartPlayerJackpots = Number(bag.minecartPlayerJackpots ?? 0) + 1;
     api.forgeKeyNow(state, 'player', 0, '琥珀矿车冲线（+6）免费锻冠');
   } else if (nextPos <= -6) {
     bag.cartPos = 0;
@@ -1554,6 +1679,7 @@ function resetTimeLoopBoard(api: CardEngineApi, state: BattleState): void {
   state.lastForgedEvent = null;
 
   bag.loopCount = Number(bag.loopCount ?? 0) + 1;
+  bag.timeLoopArchivedSurvived = Number(bag.timeLoopArchivedSurvived ?? 0) + savedPlayerArchive.length;
   bag.loopTurn = 1;
 
   addLog(
@@ -1675,6 +1801,7 @@ export function resolveDevilBargain(
     }
     if (offer.playerChains > 0) {
       api.gainChains(state, 'player', offer.playerChains);
+      bag.auctionChainsAcceptedTotal = Number(bag.auctionChainsAcceptedTotal ?? 0) + offer.playerChains;
     }
     message = `你签下「${offer.title}」：+${offer.playerAmber} 琥珀、抽 ${offer.playerDraw} 牌，并背负 ${offer.playerChains} 层枷锁！`;
   } else {
@@ -1751,7 +1878,10 @@ function buildMinigameHook(state: BattleState): ScenarioHook | null {
 
       switch (minigameId) {
         case 'vault-cracker': {
-          initVaultCrates(st);
+          bag.vaultWave = 0;
+          bag.vaultCratesOpened = 0;
+          bag.vaultTreasureCursor = 0;
+          bag.vaultAmbushCursor = 0;
           break;
         }
         case 'conveyor-blitz': {
@@ -1839,6 +1969,18 @@ function buildMinigameHook(state: BattleState): ScenarioHook | null {
       const params = st.matchConfig?.minigameParams ?? {};
 
       switch (minigameId) {
+        case 'vault-cracker': {
+          if (side === 'player') {
+            refreshVaultWave(st);
+            addLog(
+              st,
+              'player',
+              `🏺 翡翠藏库第 ${bag.vaultWave} 轮石台开启：请从 6 个古代陶罐中任选 ${bag.vaultPicksPerTurn} 个敲碎获取手牌与琥珀！`,
+              'amber',
+            );
+          }
+          break;
+        }
         case 'conveyor-blitz': {
           if (side !== 'player') break;
           const pool: readonly string[] =
@@ -2098,6 +2240,8 @@ function syncTutorialFx(state: BattleState): void {
     } else if (evt.kind === 'fight-clash' && evt.attackerSide === 'player') {
       const cardNumber = lookupPlayerCardNumber(state, evt.attackerUid);
       advanceTutorialOnAction(state, 'fight', cardNumber);
+    } else if (evt.kind === 'card-activate' && evt.side === 'player') {
+      advanceTutorialOnAction(state, 'use-artifact', evt.cardNumber);
     } else if (
       evt.kind === 'zone-fly' &&
       evt.fromSide === 'player' &&

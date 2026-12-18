@@ -1,12 +1,17 @@
 import type { HouseId } from '../../shared/keyforge-cards.ts';
 import type {
+  BattleMatchStats,
   CampaignChapterId,
   CampaignSaveState,
   ChapterMeta,
+  ChapterStarChestDef,
   HousePod,
   RelicDef,
   StageClearRecord,
   StageConfig,
+  StageStarObjective,
+  StarMilestoneDef,
+  StarObjectiveRule,
   SystemUnlockId,
 } from '../../shared/campaign-contracts.ts';
 import {
@@ -22,6 +27,7 @@ import { getRelicById } from './campaign-relics.ts';
 const STORAGE_KEY = 'crownforge:campaign:v1';
 
 export const VAULT_CRATE_PRICE = 60;
+export const MAX_MAIN_CAMPAIGN_STARS = 156; // 52 stages × 3 stars
 
 /** Canonical 8-chapter campaign order: 7 Houses ascending + Chapter 8 Central Forgespire. */
 export const CHAPTER_META: readonly ChapterMeta[] = [
@@ -99,6 +105,112 @@ export const CHAPTER_META: readonly ChapterMeta[] = [
   },
 ];
 
+/** 10-Tier Star Road Milestones (0 -> 156 ★). */
+export const STAR_MILESTONES: readonly StarMilestoneDef[] = [
+  {
+    id: 'ms-8',
+    requiredStars: 8,
+    title: '初鸣行者',
+    subtitle: '林海初捷 · 先遣补给',
+    rewardAmber: 60,
+    grantCards: ['350', '360', '144'],
+  },
+  {
+    id: 'ms-18',
+    requiredStars: 18,
+    title: '翡翠挚友',
+    subtitle: '免费获赠圣物「巨熊露瓶」',
+    rewardAmber: 80,
+    grantRelicId: 'relic-bear-flute-charm',
+    relicFallbackAmber: 90,
+  },
+  {
+    id: 'ms-32',
+    requiredStars: 32,
+    title: '碎岩战狂',
+    subtitle: '解锁工坊首批传说舱资格（狂兽 / 蛮族）',
+    rewardAmber: 120,
+    grantCards: ['009', '033', '347'],
+    unlockedPodNote: '已解锁工坊「原初古树舱」「凯里菲龙巢舱」购买资格',
+  },
+  {
+    id: 'ms-48',
+    requiredStars: 48,
+    title: '雾港潜影',
+    subtitle: '免费获赠圣物「走私账本」+ 盲匣抽卡 ×3',
+    rewardAmber: 100,
+    grantRelicId: 'relic-smuggler-ledger',
+    relicFallbackAmber: 140,
+    randomVaultDraws: 3,
+  },
+  {
+    id: 'ms-65',
+    requiredStars: 65,
+    title: '量子先驱',
+    subtitle: '解锁工坊二批传说舱资格（暗影 / 逻机）',
+    rewardAmber: 160,
+    grantCards: ['115', '117', '154'],
+    unlockedPodNote: '已解锁工坊「布鲁诺黑市舱」「疯狂实验室舱」购买资格',
+  },
+  {
+    id: 'ms-85',
+    requiredStars: 85,
+    title: '星轨破壁者',
+    subtitle: '免费获赠圣物「赤星稳压器」（首生物重整入场）',
+    rewardAmber: 200,
+    grantRelicId: 'relic-mars-stabilizer',
+    relicFallbackAmber: 160,
+  },
+  {
+    id: 'ms-105',
+    requiredStars: 105,
+    title: '深渊断链者',
+    subtitle: '开启终章尖塔星门 · 解锁火星/冥府传说舱资格',
+    rewardAmber: 240,
+    randomVaultDraws: 6,
+    unlockedPodNote: '已解锁工坊「佐格母舰舱」「深渊领主舱」购买资格',
+  },
+  {
+    id: 'ms-125',
+    requiredStars: 125,
+    title: '圣堂赎罪人',
+    subtitle: '获赠「原初共鸣印」+ 开启【双圣物同时觉醒】特权！',
+    rewardAmber: 260,
+    grantRelicId: 'relic-sovereign-seal',
+    relicFallbackAmber: 240,
+    unlockDualRelicAwaken: true,
+  },
+  {
+    id: 'ms-140',
+    requiredStars: 140,
+    title: '七势统御者',
+    subtitle: '免费直领传奇「圣堂 · 天启四骑舱」',
+    rewardAmber: 300,
+    grantPodId: 'pod-sanctum-horsemen',
+    podFallbackAmber: 320,
+  },
+  {
+    id: 'ms-156',
+    requiredStars: 156,
+    title: '万象真冠宗师',
+    subtitle: '全 52 关三星大满贯 · 解锁全图鉴秘藏金标与宗师礼金',
+    rewardAmber: 500,
+    unlockSandboxTuner: true,
+  },
+];
+
+/** Per-chapter Full-Star (3★ × all stages in chapter) bonus chests. */
+export const CHAPTER_STAR_CHESTS: readonly ChapterStarChestDef[] = [
+  { chapter: 1, requiredChapterStars: 21, title: '翡翠林海 · 满星秘匣', rewardAmber: 100, grantCards: ['347', '349', '362'] },
+  { chapter: 2, requiredChapterStars: 21, title: '碎岩熔谷 · 满星秘匣', rewardAmber: 110, grantCards: ['037', '038', '051'] },
+  { chapter: 3, requiredChapterStars: 21, title: '雾港黑市 · 满星秘匣', rewardAmber: 120, grantCards: ['273', '302', '307'] },
+  { chapter: 4, requiredChapterStars: 21, title: '量子学院 · 满星秘匣', rewardAmber: 130, grantCards: ['115', '146', '159'] },
+  { chapter: 5, requiredChapterStars: 21, title: '赤星停泊港 · 满星秘匣', rewardAmber: 140, grantCards: ['166', '182', '206'] },
+  { chapter: 6, requiredChapterStars: 21, title: '冥火断崖 · 满星秘匣', rewardAmber: 150, grantCards: ['066', '087', '093'] },
+  { chapter: 7, requiredChapterStars: 21, title: '云端圣殿 · 满星秘匣', rewardAmber: 160, grantCards: ['230', '231', '261'] },
+  { chapter: 8, requiredChapterStars: 9, title: '熔炉尖塔 · 宗师秘匣', rewardAmber: 200, grantCards: ['131', '289', '325'] },
+];
+
 const CHAPTER_HOUSE_MAP: Readonly<Partial<Record<CampaignChapterId, HouseId>>> = {
   1: 'untamed',
   2: 'brobnar',
@@ -125,15 +237,35 @@ export function createDefaultCampaignSave(): CampaignSaveState {
     ownedRelicIds: [],
     equippedRelicIds: [],
     awakenedRelicId: null,
+    awakenedRelicIds: [],
     unlockedSystems: [],
     activeLoadoutPodIds: ['pod-logos-scout'],
     loreStamps: [],
     battleSpeed: 1,
+    claimedStarMilestoneIds: [],
+    claimedChapterChestIds: [],
+    sandboxTunerUnlocked: false,
   };
 }
 
 function isStringArray(val: unknown): val is string[] {
   return Array.isArray(val) && val.every((x) => typeof x === 'string');
+}
+
+function inferObjectiveMaskFromStars(
+  stars: 1 | 2 | 3,
+  rawMask?: unknown,
+): readonly [boolean, boolean, boolean] {
+  if (
+    Array.isArray(rawMask) &&
+    rawMask.length === 3 &&
+    rawMask.every((x) => typeof x === 'boolean')
+  ) {
+    return [true, Boolean(rawMask[1]), Boolean(rawMask[2])];
+  }
+  if (stars === 3) return [true, true, true];
+  if (stars === 2) return [true, true, false];
+  return [true, false, false];
 }
 
 export function loadCampaignSave(): CampaignSaveState {
@@ -148,9 +280,20 @@ export function loadCampaignSave(): CampaignSaveState {
     if (parsed.clearedStages && typeof parsed.clearedStages === 'object') {
       for (const [k, v] of Object.entries(parsed.clearedStages)) {
         if (v && typeof v === 'object') {
-          const stars = v.stars === 3 ? 3 : v.stars === 2 ? 2 : 1;
+          const rawStars = v.stars === 3 ? 3 : v.stars === 2 ? 2 : 1;
+          const mask = inferObjectiveMaskFromStars(rawStars, v.objectiveMask);
+          const stars = Math.max(
+            rawStars,
+            1 + (mask[1] ? 1 : 0) + (mask[2] ? 1 : 0),
+          ) as 1 | 2 | 3;
+          const claimedStars =
+            v.claimedStars === 3 || v.claimedStars === 2 || v.claimedStars === 1
+              ? (Math.max(v.claimedStars, stars) as 1 | 2 | 3)
+              : stars;
           clearedStages[k] = {
             stars,
+            objectiveMask: mask,
+            claimedStars,
             bestTurns: typeof v.bestTurns === 'number' && v.bestTurns > 0 ? v.bestTurns : 1,
             clears: typeof v.clears === 'number' && v.clears > 0 ? v.clears : 1,
           };
@@ -172,6 +315,23 @@ export function loadCampaignSave(): CampaignSaveState {
       ? [...parsed.activeLoadoutPodIds]
       : ['pod-logos-scout'];
 
+    const ownedRelicIds = isStringArray(parsed.ownedRelicIds) ? [...new Set(parsed.ownedRelicIds)] : [];
+    const rawAwakenedList = isStringArray(parsed.awakenedRelicIds)
+      ? parsed.awakenedRelicIds.filter((id) => ownedRelicIds.includes(id))
+      : [];
+    if (
+      typeof parsed.awakenedRelicId === 'string' &&
+      ownedRelicIds.includes(parsed.awakenedRelicId) &&
+      !rawAwakenedList.includes(parsed.awakenedRelicId)
+    ) {
+      rawAwakenedList.unshift(parsed.awakenedRelicId);
+    }
+    const awakenedRelicIds = [...new Set(rawAwakenedList)];
+
+    const claimedChapterChestIds = Array.isArray(parsed.claimedChapterChestIds)
+      ? ([...new Set(parsed.claimedChapterChestIds.filter((n) => typeof n === 'number' && n >= 1 && n <= 8))] as CampaignChapterId[])
+      : [];
+
     return {
       version: 1,
       crystalAmber: typeof parsed.crystalAmber === 'number' && Number.isFinite(parsed.crystalAmber)
@@ -181,15 +341,21 @@ export function loadCampaignSave(): CampaignSaveState {
       unlockedPodIds,
       customPodCards,
       ownedBonusCards: isStringArray(parsed.ownedBonusCards) ? [...parsed.ownedBonusCards] : [],
-      ownedRelicIds: isStringArray(parsed.ownedRelicIds) ? [...new Set(parsed.ownedRelicIds)] : [],
+      ownedRelicIds,
       equippedRelicIds: isStringArray(parsed.equippedRelicIds) ? [...new Set(parsed.equippedRelicIds)] : [],
-      awakenedRelicId: typeof parsed.awakenedRelicId === 'string' ? parsed.awakenedRelicId : null,
+      awakenedRelicId: awakenedRelicIds[0] ?? null,
+      awakenedRelicIds,
       unlockedSystems: isStringArray(parsed.unlockedSystems)
         ? ([...new Set(parsed.unlockedSystems)] as SystemUnlockId[])
         : [],
       activeLoadoutPodIds,
       loreStamps: isStringArray(parsed.loreStamps) ? [...new Set(parsed.loreStamps)] : [],
       battleSpeed: parsed.battleSpeed === 2 ? 2 : 1,
+      claimedStarMilestoneIds: isStringArray(parsed.claimedStarMilestoneIds)
+        ? [...new Set(parsed.claimedStarMilestoneIds)]
+        : [],
+      claimedChapterChestIds,
+      sandboxTunerUnlocked: Boolean(parsed.sandboxTunerUnlocked),
     };
   } catch {
     return base;
@@ -217,44 +383,646 @@ export function getMaxRelicSlots(save: CampaignSaveState): number {
   return 0;
 }
 
+export function getMaxAwakenedRelics(save: CampaignSaveState): number {
+  if (!save.unlockedSystems.includes('relic-awaken')) return 0;
+  if (save.claimedStarMilestoneIds?.includes('ms-125')) return 2;
+  return 1;
+}
+
+export function getAwakenedRelicIds(save: CampaignSaveState): string[] {
+  const list = save.awakenedRelicIds ? [...save.awakenedRelicIds] : [];
+  if (save.awakenedRelicId && !list.includes(save.awakenedRelicId)) {
+    list.unshift(save.awakenedRelicId);
+  }
+  return list.slice(0, Math.max(1, getMaxAwakenedRelics(save)));
+}
+
+/* ==================== Total Stars, Objectives & Progressive Rewards ==================== */
+
+/** Sums stars earned across the 52 main campaign stages (`1-1`..`8-3`), capped at 156. */
+export function getTotalCampaignStars(save: CampaignSaveState): number {
+  let total = 0;
+  for (const [stageId, rec] of Object.entries(save.clearedStages)) {
+    if (/^[1-8]-[1-7]$/.test(stageId)) {
+      total += rec.stars;
+    }
+  }
+  return Math.min(MAX_MAIN_CAMPAIGN_STARS, total);
+}
+
+/** Sums stars earned within a specific chapter (`1..8`). */
+export function getChapterEarnedStars(save: CampaignSaveState, chapter: CampaignChapterId): number {
+  const prefix = `${chapter}-`;
+  let total = 0;
+  for (const [stageId, rec] of Object.entries(save.clearedStages)) {
+    if (stageId.startsWith(prefix)) total += rec.stars;
+  }
+  return total;
+}
+
+export interface StageStarRewardsSpec {
+  readonly star1Amber: number;
+  readonly star2Amber: number;
+  readonly star3Amber: number;
+  readonly total3StarAmber: number;
+  readonly star3BonusCard?: string;
+}
+
+export function getStageStarRewards(stage: StageConfig): StageStarRewardsSpec {
+  const star1Amber = stage.firstRewardAmber;
+  const star2Amber =
+    stage.star2RewardAmber ?? Math.max(10, Math.round((stage.firstRewardAmber * 0.4) / 5) * 5);
+  const star3Amber =
+    stage.star3RewardAmber ?? Math.max(15, Math.round((stage.firstRewardAmber * 0.6) / 5) * 5);
+  return {
+    star1Amber,
+    star2Amber,
+    star3Amber,
+    total3StarAmber: star1Amber + star2Amber + star3Amber,
+    star3BonusCard: stage.star3BonusCard,
+  };
+}
+
+export function getStageStarObjectives(
+  stage: StageConfig,
+): readonly [StageStarObjective, StageStarObjective, StageStarObjective] {
+  if (stage.starObjectives) return stage.starObjectives;
+  if (stage.kind === 'puzzle') {
+    return [
+      { star: 1, label: '在限定回合内破解秘锁获胜', rule: { kind: 'win' } },
+      { star: 2, label: '单回合打出至少 3 张关键牌', rule: { kind: 'max-cards-in-turn-at-least', target: 3 } },
+      { star: 3, label: '未查看残局提示独立破解', rule: { kind: 'puzzle-no-hint' } },
+    ];
+  }
+  return [
+    { star: 1, label: '赢得本关试炼胜利', rule: { kind: 'win' } },
+    { star: 2, label: '获胜时敌方已铸王冠不超过 1 枚', rule: { kind: 'ai-crowns-at-most', target: 1 } },
+    { star: 3, label: '在第 15 回合内速战获胜', rule: { kind: 'win-within-turns', target: 15 } },
+  ];
+}
+
+export function createEmptyMatchStats(): BattleMatchStats {
+  return {
+    turns: 1,
+    playerCrowns: 0,
+    aiCrowns: 0,
+    playerAmber: 0,
+    aiAmber: 0,
+    playerChains: 0,
+    reapCount: 0,
+    fightCount: 0,
+    enemiesDestroyed: 0,
+    enemiesDestroyedInFight: 0,
+    enemyArmoredOrTauntDestroyed: 0,
+    enemyArtifactsDestroyed: 0,
+    friendlyCreaturesLost: 0,
+    actionCardsPlayed: 0,
+    creaturesPlayed: 0,
+    artifactsPlayed: 0,
+    upgradesPlayed: 0,
+    artifactActivations: 0,
+    creatureActionActivations: 0,
+    cardsDiscarded: 0,
+    distinctHousesDeclared: [],
+    distinctHousesPlayed: [],
+    amberGainedThisTurn: 0,
+    maxAmberInSingleTurn: 0,
+    maxCardsInSingleTurn: 0,
+    maxBattlelineCount: 0,
+    creatureBonusAmberTriggers: 0,
+    amberStolen: 0,
+    amberCaptured: 0,
+    capturedAmberRecovered: 0,
+    damageHealed: 0,
+    cardsArchived: 0,
+    enemyChecksDenied: 0,
+    maxChainsHeld: 0,
+    foreignCardsInAiArchiveAtEnd: 0,
+    blackmarketTaxLeaks: 0,
+    quantumSurgeDraws: 0,
+    orbitalScanReadies: 0,
+    soulTaxLosses: 0,
+    holyBlessingGains: 0,
+    vaultsOpened: 0,
+    bowlingKills: 0,
+    bowlingTripleKills: 0,
+    fogRevealedCount: 0,
+    minecartPlayerJackpots: 0,
+    minecartFinalPos: 0,
+    timeLoopArchivedSurvived: 0,
+    saucersWhacked: 0,
+    impEssenceLeft: 0,
+    chainsAuctionAcceptedMaxChains: 0,
+    lastStandInitialSurvivors: 0,
+    puzzleHintUsed: false,
+  };
+}
+
+export interface EvaluatedStarObjective {
+  readonly star: 1 | 2 | 3;
+  readonly label: string;
+  /** True when the objective rule is satisfied (for end-of-match, requires `won` for end-state conditions). */
+  readonly met: boolean;
+  /** True if an upper-bound condition has already been irreversibly violated mid-battle. */
+  readonly failedMidBattle?: boolean;
+  readonly progressText: string;
+}
+
+export function evaluateStarRule(
+  rule: StarObjectiveRule,
+  stats: BattleMatchStats,
+  won: boolean,
+  liveInProgress = false,
+): { met: boolean; failedMidBattle?: boolean; progressText: string } {
+  const winGate = liveInProgress ? true : won;
+
+  switch (rule.kind) {
+    case 'win':
+      return { met: won, progressText: won ? '已达成' : '获胜即得' };
+
+    case 'reap-at-least':
+      return {
+        met: winGate && stats.reapCount >= rule.target,
+        progressText: `${Math.min(stats.reapCount, rule.target)}/${rule.target}`,
+      };
+
+    case 'fight-at-least':
+      return {
+        met: winGate && stats.fightCount >= rule.target,
+        progressText: `${Math.min(stats.fightCount, rule.target)}/${rule.target}`,
+      };
+
+    case 'destroy-enemies-at-least':
+      return {
+        met: winGate && stats.enemiesDestroyed >= rule.target,
+        progressText: `${Math.min(stats.enemiesDestroyed, rule.target)}/${rule.target}`,
+      };
+
+    case 'destroy-enemies-in-fight-at-least':
+      return {
+        met: winGate && stats.enemiesDestroyedInFight >= rule.target,
+        progressText: `${Math.min(stats.enemiesDestroyedInFight, rule.target)}/${rule.target}`,
+      };
+
+    case 'destroy-armored-taunt-at-least':
+      return {
+        met: winGate && stats.enemyArmoredOrTauntDestroyed >= rule.target,
+        progressText: `${Math.min(stats.enemyArmoredOrTauntDestroyed, rule.target)}/${rule.target}`,
+      };
+
+    case 'destroy-artifacts-or-enemies': {
+      const okArt = stats.enemyArtifactsDestroyed >= rule.artifactTarget;
+      const okEn = stats.enemiesDestroyed >= rule.enemyTarget;
+      return {
+        met: winGate && (okArt || okEn),
+        progressText: `神器${stats.enemyArtifactsDestroyed}/${rule.artifactTarget} 或 击杀${Math.min(stats.enemiesDestroyed, rule.enemyTarget)}/${rule.enemyTarget}`,
+      };
+    }
+
+    case 'play-actions-at-least':
+      return {
+        met: winGate && stats.actionCardsPlayed >= rule.target,
+        progressText: `${Math.min(stats.actionCardsPlayed, rule.target)}/${rule.target}`,
+      };
+
+    case 'play-actions-and-fight-kills': {
+      const okAct = stats.actionCardsPlayed >= rule.actionTarget;
+      const okKill = stats.enemiesDestroyedInFight >= rule.killTarget;
+      return {
+        met: winGate && okAct && okKill,
+        progressText: `行动${Math.min(stats.actionCardsPlayed, rule.actionTarget)}/${rule.actionTarget} · 战杀${Math.min(stats.enemiesDestroyedInFight, rule.killTarget)}/${rule.killTarget}`,
+      };
+    }
+
+    case 'play-creatures-at-least':
+      return {
+        met: winGate && stats.creaturesPlayed >= rule.target,
+        progressText: `${Math.min(stats.creaturesPlayed, rule.target)}/${rule.target}`,
+      };
+
+    case 'play-upgrades-at-least':
+      return {
+        met: winGate && stats.upgradesPlayed >= rule.target,
+        progressText: `${Math.min(stats.upgradesPlayed, rule.target)}/${rule.target}`,
+      };
+
+    case 'use-artifacts-at-least':
+      return {
+        met: winGate && stats.artifactActivations >= rule.target,
+        progressText: `${Math.min(stats.artifactActivations, rule.target)}/${rule.target}`,
+      };
+
+    case 'use-abilities-at-least': {
+      const total = stats.artifactActivations + stats.creatureActionActivations;
+      return {
+        met: winGate && total >= rule.target,
+        progressText: `${Math.min(total, rule.target)}/${rule.target}`,
+      };
+    }
+
+    case 'use-creatures-total-at-least': {
+      const total = stats.reapCount + stats.fightCount + stats.creatureActionActivations;
+      return {
+        met: winGate && total >= rule.target,
+        progressText: `${Math.min(total, rule.target)}/${rule.target}`,
+      };
+    }
+
+    case 'discard-at-least':
+      return {
+        met: winGate && stats.cardsDiscarded >= rule.target,
+        progressText: `${Math.min(stats.cardsDiscarded, rule.target)}/${rule.target}`,
+      };
+
+    case 'discard-and-ai-crowns-at-most': {
+      const okDisc = stats.cardsDiscarded >= rule.discardTarget;
+      const okCrowns = stats.aiCrowns <= rule.maxAiCrowns;
+      return {
+        met: winGate && okDisc && okCrowns,
+        failedMidBattle: !okCrowns,
+        progressText: `弃牌${Math.min(stats.cardsDiscarded, rule.discardTarget)}/${rule.discardTarget} · 敌冠${stats.aiCrowns}/${rule.maxAiCrowns}`,
+      };
+    }
+
+    case 'heal-damage-at-least':
+      return {
+        met: winGate && stats.damageHealed >= rule.target,
+        progressText: `${Math.min(stats.damageHealed, rule.target)}/${rule.target}`,
+      };
+
+    case 'max-battleline-at-least':
+      return {
+        met: winGate && stats.maxBattlelineCount >= rule.target,
+        progressText: `${Math.min(stats.maxBattlelineCount, rule.target)}/${rule.target}`,
+      };
+
+    case 'max-battleline-or-recover-captured': {
+      const okBl = stats.maxBattlelineCount >= rule.battlelineTarget;
+      const okRec = stats.capturedAmberRecovered >= rule.recoverTarget;
+      return {
+        met: winGate && (okBl || okRec),
+        progressText: `战线${Math.min(stats.maxBattlelineCount, rule.battlelineTarget)}/${rule.battlelineTarget} 或 夺珀${Math.min(stats.capturedAmberRecovered, rule.recoverTarget)}/${rule.recoverTarget}`,
+      };
+    }
+
+    case 'recover-captured-amber-at-least':
+      return {
+        met: winGate && stats.capturedAmberRecovered >= rule.target,
+        progressText: `${Math.min(stats.capturedAmberRecovered, rule.target)}/${rule.target}`,
+      };
+
+    case 'steal-or-capture-at-least': {
+      const total = stats.amberStolen + stats.amberCaptured;
+      return {
+        met: winGate && total >= rule.target,
+        progressText: `${Math.min(total, rule.target)}/${rule.target}`,
+      };
+    }
+
+    case 'steal-amber-at-least':
+      return {
+        met: winGate && stats.amberStolen >= rule.target,
+        progressText: `${Math.min(stats.amberStolen, rule.target)}/${rule.target}`,
+      };
+
+    case 'archive-cards-at-least':
+      return {
+        met: winGate && stats.cardsArchived >= rule.target,
+        progressText: `${Math.min(stats.cardsArchived, rule.target)}/${rule.target}`,
+      };
+
+    case 'max-cards-in-turn-at-least':
+      return {
+        met: winGate && stats.maxCardsInSingleTurn >= rule.target,
+        progressText: `最高${Math.min(stats.maxCardsInSingleTurn, rule.target)}/${rule.target}`,
+      };
+
+    case 'max-amber-in-turn-at-least':
+      return {
+        met: winGate && stats.maxAmberInSingleTurn >= rule.target,
+        progressText: `最高${Math.min(stats.maxAmberInSingleTurn, rule.target)}/${rule.target}`,
+      };
+
+    case 'creature-bonus-amber-at-least':
+      return {
+        met: winGate && stats.creatureBonusAmberTriggers >= rule.target,
+        progressText: `${Math.min(stats.creatureBonusAmberTriggers, rule.target)}/${rule.target}`,
+      };
+
+    case 'distinct-houses-declared-at-least': {
+      const n = stats.distinctHousesDeclared.length;
+      return {
+        met: winGate && n >= rule.target,
+        progressText: `${Math.min(n, rule.target)}/${rule.target}势`,
+      };
+    }
+
+    case 'distinct-houses-played-at-least': {
+      const n = stats.distinctHousesPlayed.length;
+      return {
+        met: winGate && n >= rule.target,
+        progressText: `${Math.min(n, rule.target)}/${rule.target}势`,
+      };
+    }
+
+    case 'deny-enemy-check-or-kills': {
+      const okDeny = stats.enemyChecksDenied >= rule.denyTarget;
+      const okKills = stats.enemiesDestroyed >= rule.killTarget;
+      return {
+        met: winGate && (okDeny || okKills),
+        progressText: `破将${stats.enemyChecksDenied}/${rule.denyTarget} 或 击杀${Math.min(stats.enemiesDestroyed, rule.killTarget)}/${rule.killTarget}`,
+      };
+    }
+
+    case 'friendly-losses-at-most': {
+      const ok = stats.friendlyCreaturesLost <= rule.target;
+      return {
+        met: won && ok,
+        failedMidBattle: !ok,
+        progressText: ok ? `战损${stats.friendlyCreaturesLost}/${rule.target}` : `已超(${stats.friendlyCreaturesLost})`,
+      };
+    }
+
+    case 'ai-crowns-at-most': {
+      const ok = stats.aiCrowns <= rule.target;
+      return {
+        met: won && ok,
+        failedMidBattle: !ok,
+        progressText: ok ? `敌冠${stats.aiCrowns}/${rule.target}` : `已超(${stats.aiCrowns}冠)`,
+      };
+    }
+
+    case 'ai-amber-at-most': {
+      const ok = stats.aiAmber <= rule.target;
+      return {
+        met: won && ok,
+        progressText: `敌珀${stats.aiAmber}≤${rule.target}`,
+      };
+    }
+
+    case 'no-foreign-in-ai-archive-or-crowns': {
+      const ok = stats.foreignCardsInAiArchiveAtEnd === 0 || stats.aiCrowns <= rule.maxAiCrowns;
+      return {
+        met: won && ok,
+        progressText: `被囚${stats.foreignCardsInAiArchiveAtEnd} · 敌冠${stats.aiCrowns}/${rule.maxAiCrowns}`,
+      };
+    }
+
+    case 'win-within-turns': {
+      const ok = stats.turns <= rule.target;
+      return {
+        met: won && ok,
+        failedMidBattle: !ok,
+        progressText: ok ? `第${stats.turns}/${rule.target}回合` : `已超时(T${stats.turns})`,
+      };
+    }
+
+    case 'win-within-turns-or-ai-crowns': {
+      const okT = stats.turns <= rule.maxTurns;
+      const okC = stats.aiCrowns <= rule.maxAiCrowns;
+      return {
+        met: won && (okT || okC),
+        failedMidBattle: !okT && !okC,
+        progressText: `T${stats.turns}/${rule.maxTurns} 或 敌冠${stats.aiCrowns}/${rule.maxAiCrowns}`,
+      };
+    }
+
+    case 'env-zero-blackmarket-leak': {
+      const ok = stats.blackmarketTaxLeaks === 0;
+      return {
+        met: won && ok,
+        failedMidBattle: !ok,
+        progressText: ok ? '零渗漏 ✓' : `已渗漏${stats.blackmarketTaxLeaks}次`,
+      };
+    }
+
+    case 'env-quantum-surge-at-least':
+      return {
+        met: winGate && stats.quantumSurgeDraws >= rule.target,
+        progressText: `${Math.min(stats.quantumSurgeDraws, rule.target)}/${rule.target}`,
+      };
+
+    case 'env-orbital-scan-at-least':
+      return {
+        met: winGate && stats.orbitalScanReadies >= rule.target,
+        progressText: `${Math.min(stats.orbitalScanReadies, rule.target)}/${rule.target}`,
+      };
+
+    case 'env-soul-tax-loss-at-most': {
+      const ok = stats.soulTaxLosses <= rule.target;
+      return {
+        met: won && ok,
+        failedMidBattle: !ok,
+        progressText: ok ? `失珀${stats.soulTaxLosses}/${rule.target}` : `已超(${stats.soulTaxLosses})`,
+      };
+    }
+
+    case 'env-holy-blessing-at-least':
+      return {
+        met: winGate && stats.holyBlessingGains >= rule.target,
+        progressText: `${Math.min(stats.holyBlessingGains, rule.target)}/${rule.target}`,
+      };
+
+    case 'mg-vaults-opened-at-least':
+      return {
+        met: winGate && stats.vaultsOpened >= rule.target,
+        progressText: `${Math.min(stats.vaultsOpened, rule.target)}/${rule.target}匣`,
+      };
+
+    case 'mg-vaults-or-fast-win': {
+      const okV = stats.vaultsOpened >= rule.vaultTarget;
+      const okT = won && stats.turns <= rule.maxTurns;
+      return {
+        met: (winGate && okV) || okT,
+        progressText: `${Math.min(stats.vaultsOpened, rule.vaultTarget)}/${rule.vaultTarget}匣 或 T${stats.turns}/${rule.maxTurns}`,
+      };
+    }
+
+    case 'mg-bowling-kills-at-least':
+      return {
+        met: winGate && stats.bowlingKills >= rule.target,
+        progressText: `${Math.min(stats.bowlingKills, rule.target)}/${rule.target}`,
+      };
+
+    case 'mg-bowling-triple-at-least':
+      return {
+        met: winGate && stats.bowlingTripleKills >= rule.target,
+        progressText: `${Math.min(stats.bowlingTripleKills, rule.target)}/${rule.target}全中`,
+      };
+
+    case 'mg-fog-revealed-at-least':
+      return {
+        met: winGate && stats.fogRevealedCount >= rule.target,
+        progressText: `${Math.min(stats.fogRevealedCount, rule.target)}/${rule.target}`,
+      };
+
+    case 'mg-minecart-jackpot-at-least':
+      return {
+        met: winGate && stats.minecartPlayerJackpots >= rule.target,
+        progressText: `${Math.min(stats.minecartPlayerJackpots, rule.target)}/${rule.target}次冲线`,
+      };
+
+    case 'mg-minecart-favor-and-crowns': {
+      const okPos = stats.minecartFinalPos >= 0 || stats.minecartPlayerJackpots >= 1;
+      const okCr = stats.aiCrowns <= rule.maxAiCrowns;
+      return {
+        met: won && okPos && okCr,
+        failedMidBattle: !okCr,
+        progressText: `矿车${stats.minecartFinalPos >= 0 ? `+${stats.minecartFinalPos}` : stats.minecartFinalPos} · 敌冠${stats.aiCrowns}/${rule.maxAiCrowns}`,
+      };
+    }
+
+    case 'mg-timeloop-archive-kept-at-least':
+      return {
+        met: winGate && stats.timeLoopArchivedSurvived >= rule.target,
+        progressText: `${Math.min(stats.timeLoopArchivedSurvived, rule.target)}/${rule.target}张`,
+      };
+
+    case 'mg-saucers-whacked-at-least':
+      return {
+        met: winGate && stats.saucersWhacked >= rule.target,
+        progressText: `${Math.min(stats.saucersWhacked, rule.target)}/${rule.target}架`,
+      };
+
+    case 'mg-imp-essence-left-at-least':
+      return {
+        met: won && stats.impEssenceLeft >= rule.target,
+        failedMidBattle: stats.impEssenceLeft < rule.target,
+        progressText: `余${stats.impEssenceLeft}/${rule.target}精魄`,
+      };
+
+    case 'mg-auction-chains-accepted-at-least':
+      return {
+        met: winGate && stats.chainsAuctionAcceptedMaxChains >= rule.target,
+        progressText: `${Math.min(stats.chainsAuctionAcceptedMaxChains, rule.target)}/${rule.target}链`,
+      };
+
+    case 'mg-auction-end-chains-at-most':
+      return {
+        met: won && stats.playerChains <= rule.target,
+        progressText: `当前${stats.playerChains}≤${rule.target}链`,
+      };
+
+    case 'mg-last-stand-survivors-at-least':
+      return {
+        met: won && stats.lastStandInitialSurvivors >= rule.target,
+        failedMidBattle: liveInProgress && stats.lastStandInitialSurvivors < rule.target,
+        progressText: `守军${stats.lastStandInitialSurvivors}/${rule.target}`,
+      };
+
+    case 'mg-last-stand-survivors-and-zero-crowns': {
+      const okS = stats.lastStandInitialSurvivors >= rule.target;
+      const okC = stats.aiCrowns === 0;
+      return {
+        met: won && okS && okC,
+        failedMidBattle: (liveInProgress && !okS) || !okC,
+        progressText: `守军${stats.lastStandInitialSurvivors}/${rule.target} · 敌${stats.aiCrowns}冠`,
+      };
+    }
+
+    case 'puzzle-no-hint':
+      return {
+        met: winGate && !stats.puzzleHintUsed,
+        failedMidBattle: stats.puzzleHintUsed,
+        progressText: stats.puzzleHintUsed ? '已看提示' : '独立思考 ✓',
+      };
+
+    default: {
+      const _exhaustive: never = rule;
+      return _exhaustive;
+    }
+  }
+}
+
+export function evaluateStageObjectives(
+  stage: StageConfig,
+  stats: BattleMatchStats,
+  won: boolean,
+  liveInProgress = false,
+): readonly [EvaluatedStarObjective, EvaluatedStarObjective, EvaluatedStarObjective] {
+  const objs = getStageStarObjectives(stage);
+  const r0 = evaluateStarRule(objs[0].rule, stats, won, liveInProgress);
+  const r1 = evaluateStarRule(objs[1].rule, stats, won, liveInProgress);
+  const r2 = evaluateStarRule(objs[2].rule, stats, won, liveInProgress);
+  return [
+    { star: 1, label: objs[0].label, ...r0 },
+    { star: 2, label: objs[1].label, ...r1 },
+    { star: 3, label: objs[2].label, ...r2 },
+  ];
+}
+
+/* ==================== Stage Unlock & Star Gate Checks ==================== */
+
+export interface StageUnlockStatus {
+  readonly unlocked: boolean;
+  readonly prereqMet: boolean;
+  readonly starsMet: boolean;
+  readonly requiredStars: number;
+  readonly currentStars: number;
+  readonly reason?: string;
+}
+
+export function getStageUnlockStatus(
+  save: CampaignSaveState,
+  stage: StageConfig,
+  allStages?: readonly StageConfig[],
+): StageUnlockStatus {
+  const requiredStars = stage.requiredStars ?? 0;
+  const currentStars = getTotalCampaignStars(save);
+
+  if (Boolean(save.clearedStages[stage.id])) {
+    return { unlocked: true, prereqMet: true, starsMet: true, requiredStars, currentStars };
+  }
+
+  let prereqMet = true;
+  if (stage.prereqStageId !== null) {
+    const hasPrereqClear = Boolean(save.clearedStages[stage.prereqStageId]);
+    const prereqMissingFromCatalog = Boolean(
+      allStages && !allStages.some((s) => s.id === stage.prereqStageId),
+    );
+    prereqMet = hasPrereqClear || prereqMissingFromCatalog;
+  }
+
+  const starsMet = currentStars >= requiredStars;
+  const unlocked = prereqMet && starsMet;
+
+  let reason: string | undefined;
+  if (!prereqMet && !starsMet && stage.prereqStageId) {
+    reason = `🔒 需先通关「${stage.prereqStageId}」且累计达到 ${requiredStars} ★（当前 ${currentStars} ★，还差 ${requiredStars - currentStars} ★）。`;
+  } else if (!prereqMet && stage.prereqStageId) {
+    reason = `🔒 需先通关前置关卡「${stage.prereqStageId}」方可踏入此试炼。`;
+  } else if (!starsMet) {
+    reason = `★ 星珀共鸣不足：需累计获得 ${requiredStars} ★ 解锁（当前 ${currentStars} ★，还差 ${requiredStars - currentStars} ★）。可在已通关关卡完成三星小目标补星！`;
+  }
+
+  return { unlocked, prereqMet, starsMet, requiredStars, currentStars, reason };
+}
+
 export function isStageUnlocked(
   save: CampaignSaveState,
   stage: StageConfig,
   allStages?: readonly StageConfig[],
 ): boolean {
-  if (stage.prereqStageId === null) return true;
-  if (Boolean(save.clearedStages[stage.id])) return true;
-  if (Boolean(save.clearedStages[stage.prereqStageId])) return true;
-  if (allStages && !allStages.some((s) => s.id === stage.prereqStageId)) {
-    return true;
-  }
-  return false;
+  return getStageUnlockStatus(save, stage, allStages).unlocked;
 }
 
 export interface StageClearResult {
   readonly save: CampaignSaveState;
   readonly isFirstClear: boolean;
   readonly earnedAmber: number;
+  readonly baseAmber: number;
+  readonly star2BonusAmber: number;
+  readonly star3BonusAmber: number;
+  /** Cumulative stars stored on save after merging this run (`1..3`). */
   readonly stars: 1 | 2 | 3;
+  /** Stars earned strictly in this single battle run (`1..3`). */
+  readonly runStars: 1 | 2 | 3;
+  readonly previousStars: 0 | 1 | 2 | 3;
+  readonly objectiveMask: readonly [boolean, boolean, boolean];
+  readonly runMask: readonly [boolean, boolean, boolean];
   readonly newlyUnlockedPodId: string | null;
   readonly newlyUnlockedSystem: SystemUnlockId | null;
-}
-
-function computeStars(
-  stage: StageConfig,
-  turns: number,
-  playerCrowns: number,
-  aiCrowns: number,
-): 1 | 2 | 3 {
-  if (stage.kind === 'puzzle') {
-    const limit = stage.matchConfig.initialSetup?.turnLimit ?? 1;
-    return turns <= limit ? 3 : 2;
-  }
-  const targetCrowns = stage.matchConfig.crownsToWin?.player ?? 3;
-  if (playerCrowns >= targetCrowns && aiCrowns <= 0) return 3;
-  if (turns <= 6 && aiCrowns <= 1) return 3;
-  if (aiCrowns <= 1) return 2;
-  return 1;
+  readonly newlyGrantedBonusCard: string | null;
 }
 
 /** Auto-expands active loadout up to 3 distinct houses as early pods are unlocked. */
@@ -280,20 +1048,75 @@ export function recordStageClear(
   turns: number,
   playerCrowns: number,
   aiCrowns: number,
+  matchStats?: BattleMatchStats,
 ): StageClearResult {
   const save = loadCampaignSave();
   const prev = save.clearedStages[stage.id];
   const isFirstClear = !prev;
+  const previousStars: 0 | 1 | 2 | 3 = prev ? prev.stars : 0;
+  const prevClaimed: 0 | 1 | 2 | 3 = prev ? (prev.claimedStars ?? prev.stars) : 0;
   const safeTurns = Math.max(1, Math.floor(turns));
-  const stars = computeStars(stage, safeTurns, playerCrowns, aiCrowns);
+
+  let runMask: readonly [boolean, boolean, boolean];
+  if (matchStats) {
+    const effectiveStats: BattleMatchStats = {
+      ...matchStats,
+      turns: safeTurns,
+      playerCrowns,
+      aiCrowns,
+    };
+    const evaluated = evaluateStageObjectives(stage, effectiveStats, true, false);
+    runMask = [true, evaluated[1].met, evaluated[2].met];
+  } else {
+    // Fallback when called from headless tests without full telemetry: use classic crown/turn heuristic
+    if (stage.kind === 'puzzle') {
+      const limit = stage.matchConfig.initialSetup?.turnLimit ?? 1;
+      runMask = safeTurns <= limit ? [true, true, true] : [true, true, false];
+    } else {
+      const targetCrowns = stage.matchConfig.crownsToWin?.player ?? 3;
+      const is3 = (playerCrowns >= targetCrowns && aiCrowns <= 0) || (safeTurns <= 6 && aiCrowns <= 1);
+      const is2 = is3 || aiCrowns <= 1;
+      runMask = [true, is2, is3];
+    }
+  }
+
+  const prevMask: readonly [boolean, boolean, boolean] = prev
+    ? inferObjectiveMaskFromStars(prev.stars, prev.objectiveMask)
+    : [false, false, false];
+
+  // Cumulative objective completion across replays!
+  const objectiveMask: readonly [boolean, boolean, boolean] = [
+    true,
+    prevMask[1] || runMask[1],
+    prevMask[2] || runMask[2],
+  ];
+
+  const runStars = (1 + (runMask[1] ? 1 : 0) + (runMask[2] ? 1 : 0)) as 1 | 2 | 3;
+  const stars = Math.max(
+    previousStars,
+    1 + (objectiveMask[1] ? 1 : 0) + (objectiveMask[2] ? 1 : 0),
+  ) as 1 | 2 | 3;
+
+  const rewardSpec = getStageStarRewards(stage);
+  const baseAmber = isFirstClear ? rewardSpec.star1Amber : stage.repeatRewardAmber;
+  const star2BonusAmber = prevClaimed < 2 && stars >= 2 ? rewardSpec.star2Amber : 0;
+  const star3BonusAmber = prevClaimed < 3 && stars >= 3 ? rewardSpec.star3Amber : 0;
+  const earnedAmber = baseAmber + star2BonusAmber + star3BonusAmber;
+
+  let newlyGrantedBonusCard: string | null = null;
+  if (prevClaimed < 3 && stars >= 3 && rewardSpec.star3BonusCard) {
+    save.ownedBonusCards.push(rewardSpec.star3BonusCard);
+    newlyGrantedBonusCard = rewardSpec.star3BonusCard;
+  }
 
   save.clearedStages[stage.id] = {
-    stars: prev ? (Math.max(prev.stars, stars) as 1 | 2 | 3) : stars,
+    stars,
+    objectiveMask,
+    claimedStars: Math.max(prevClaimed, stars) as 1 | 2 | 3,
     bestTurns: prev ? Math.min(prev.bestTurns, safeTurns) : safeTurns,
     clears: (prev?.clears ?? 0) + 1,
   };
 
-  const earnedAmber = isFirstClear ? stage.firstRewardAmber : stage.repeatRewardAmber;
   save.crystalAmber += earnedAmber;
 
   let newlyUnlockedPodId: string | null = null;
@@ -309,7 +1132,11 @@ export function recordStageClear(
     newlyUnlockedSystem = stage.unlockSystem;
   }
 
-  if ((stage.indexInChapter === 3 || stage.indexInChapter === 7 || stage.chapter === 8) && !save.loreStamps.includes(stage.id)) {
+  if (
+    !stage.isMasterTrial &&
+    (stage.indexInChapter === 3 || stage.indexInChapter === 7 || stage.chapter === 8) &&
+    !save.loreStamps.includes(stage.id)
+  ) {
     save.loreStamps.push(stage.id);
   }
 
@@ -318,11 +1145,179 @@ export function recordStageClear(
     save,
     isFirstClear,
     earnedAmber,
+    baseAmber,
+    star2BonusAmber,
+    star3BonusAmber,
     stars,
+    runStars,
+    previousStars,
+    objectiveMask,
+    runMask,
     newlyUnlockedPodId,
     newlyUnlockedSystem,
+    newlyGrantedBonusCard,
   };
 }
+
+/* ==================== Star Road Milestones & Chapter Chests ==================== */
+
+function drawRandomVaultCardsForSave(save: CampaignSaveState, count: number): string[] {
+  const unlockedHouses = getUnlockedHousesForVault(save);
+  const pool: string[] = [];
+  for (const h of unlockedHouses) {
+    for (const num of PLAYABLE_HOUSE_POOL[h]) {
+      if (!BUNDLE_CARD_SET.has(num)) pool.push(num);
+    }
+  }
+  const granted: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    if (pick) granted.push(pick);
+  }
+  return granted;
+}
+
+export interface ClaimMilestoneResult {
+  readonly ok: boolean;
+  readonly reason?: string;
+  readonly milestone?: StarMilestoneDef;
+  readonly totalAmberGained: number;
+  readonly grantedRelicId: string | null;
+  readonly grantedPodId: string | null;
+  readonly grantedCards: readonly string[];
+  readonly save: CampaignSaveState;
+}
+
+export function claimStarMilestone(milestoneId: string): ClaimMilestoneResult {
+  const save = loadCampaignSave();
+  const ms = STAR_MILESTONES.find((m) => m.id === milestoneId);
+  if (!ms) {
+    return { ok: false, reason: '未知的星冕里程碑', totalAmberGained: 0, grantedRelicId: null, grantedPodId: null, grantedCards: [], save };
+  }
+  const claimed = save.claimedStarMilestoneIds ?? [];
+  if (claimed.includes(ms.id)) {
+    return { ok: false, reason: '该星冕里程碑奖励已领取', milestone: ms, totalAmberGained: 0, grantedRelicId: null, grantedPodId: null, grantedCards: [], save };
+  }
+  const totalStars = getTotalCampaignStars(save);
+  if (totalStars < ms.requiredStars) {
+    return {
+      ok: false,
+      reason: `星数不足（需要 ${ms.requiredStars} ★，当前 ${totalStars} ★）`,
+      milestone: ms,
+      totalAmberGained: 0,
+      grantedRelicId: null,
+      grantedPodId: null,
+      grantedCards: [],
+      save,
+    };
+  }
+
+  let totalAmberGained = ms.rewardAmber;
+  let grantedRelicId: string | null = null;
+  let grantedPodId: string | null = null;
+  const grantedCards: string[] = [];
+
+  if (ms.grantRelicId) {
+    if (save.ownedRelicIds.includes(ms.grantRelicId)) {
+      totalAmberGained += ms.relicFallbackAmber ?? 100;
+    } else {
+      save.ownedRelicIds.push(ms.grantRelicId);
+      grantedRelicId = ms.grantRelicId;
+      if (save.equippedRelicIds.length < getMaxRelicSlots(save) && !save.equippedRelicIds.includes(ms.grantRelicId)) {
+        save.equippedRelicIds.push(ms.grantRelicId);
+      }
+    }
+  }
+
+  if (ms.grantPodId) {
+    if (save.unlockedPodIds.includes(ms.grantPodId)) {
+      totalAmberGained += ms.podFallbackAmber ?? 200;
+    } else {
+      save.unlockedPodIds.push(ms.grantPodId);
+      grantedPodId = ms.grantPodId;
+      tryAutoExpandLoadout(save, ms.grantPodId);
+    }
+  }
+
+  if (ms.grantCards && ms.grantCards.length > 0) {
+    grantedCards.push(...ms.grantCards);
+  }
+  if (ms.randomVaultDraws && ms.randomVaultDraws > 0) {
+    grantedCards.push(...drawRandomVaultCardsForSave(save, ms.randomVaultDraws));
+  }
+  if (grantedCards.length > 0) {
+    save.ownedBonusCards.push(...grantedCards);
+  }
+  if (ms.unlockSandboxTuner) {
+    save.sandboxTunerUnlocked = true;
+  }
+
+  save.crystalAmber += totalAmberGained;
+  save.claimedStarMilestoneIds = [...claimed, ms.id];
+  saveCampaignSave(save);
+
+  return {
+    ok: true,
+    milestone: ms,
+    totalAmberGained,
+    grantedRelicId,
+    grantedPodId,
+    grantedCards,
+    save,
+  };
+}
+
+export interface ClaimChapterChestResult {
+  readonly ok: boolean;
+  readonly reason?: string;
+  readonly chest?: ChapterStarChestDef;
+  readonly save: CampaignSaveState;
+}
+
+export function claimChapterStarChest(chapter: CampaignChapterId): ClaimChapterChestResult {
+  const save = loadCampaignSave();
+  const chest = CHAPTER_STAR_CHESTS.find((c) => c.chapter === chapter);
+  if (!chest) return { ok: false, reason: '未知的章节秘匣', save };
+
+  const claimed = save.claimedChapterChestIds ?? [];
+  if (claimed.includes(chapter)) {
+    return { ok: false, reason: '该章节满星秘匣已领取', chest, save };
+  }
+  const chStars = getChapterEarnedStars(save, chapter);
+  if (chStars < chest.requiredChapterStars) {
+    return {
+      ok: false,
+      reason: `本章尚未满星（需要 ${chest.requiredChapterStars} ★，当前 ${chStars} ★）`,
+      chest,
+      save,
+    };
+  }
+
+  save.crystalAmber += chest.rewardAmber;
+  save.ownedBonusCards.push(...chest.grantCards);
+  save.claimedChapterChestIds = [...claimed, chapter];
+  saveCampaignSave(save);
+  return { ok: true, chest, save };
+}
+
+/** Count how many Star Milestones + Full-Star Chapter Chests are currently ready to claim. */
+export function getClaimableStarRewardsCount(save: CampaignSaveState): number {
+  const totalStars = getTotalCampaignStars(save);
+  const claimedMs = save.claimedStarMilestoneIds ?? [];
+  const claimedCh = save.claimedChapterChestIds ?? [];
+  let count = 0;
+  for (const ms of STAR_MILESTONES) {
+    if (totalStars >= ms.requiredStars && !claimedMs.includes(ms.id)) count += 1;
+  }
+  for (const chest of CHAPTER_STAR_CHESTS) {
+    if (getChapterEarnedStars(save, chest.chapter) >= chest.requiredChapterStars && !claimedCh.includes(chest.chapter)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/* ==================== Workshop, Loadout & Pod Tuner ==================== */
 
 export interface PurchasePodResult {
   readonly ok: boolean;
@@ -345,6 +1340,17 @@ export function buyPod(podId: string): PurchasePodResult {
   const price = pod.shopPrice;
   if (price === undefined || price <= 0) {
     return { ok: false, reason: '该势力舱仅可通过主线关卡解锁', pod, save };
+  }
+  if (pod.requiredStars && pod.requiredStars > 0) {
+    const totalStars = getTotalCampaignStars(save);
+    if (totalStars < pod.requiredStars) {
+      return {
+        ok: false,
+        reason: `总星数不足（需要累计 ${pod.requiredStars} ★ 解锁购买资格，当前 ${totalStars} ★）`,
+        pod,
+        save,
+      };
+    }
   }
   if (save.crystalAmber < price) {
     return { ok: false, reason: `晶珀不足（需要 ${price}，当前 ${save.crystalAmber}）`, pod, save };
@@ -426,16 +1432,29 @@ export function setAwakenedRelic(relicId: string | null): AwakenRelicResult {
   const save = loadCampaignSave();
   if (relicId === null) {
     save.awakenedRelicId = null;
+    save.awakenedRelicIds = [];
     saveCampaignSave(save);
     return { ok: true, save };
   }
-  if (!save.unlockedSystems.includes('relic-awaken')) {
+  const maxAwakened = getMaxAwakenedRelics(save);
+  if (maxAwakened <= 0) {
     return { ok: false, reason: '通关 6-3 后解锁圣物觉醒铭刻', save };
   }
   if (!save.ownedRelicIds.includes(relicId)) {
     return { ok: false, reason: '尚未拥有该圣物', save };
   }
-  save.awakenedRelicId = relicId;
+  const cur = getAwakenedRelicIds(save);
+  const existingIdx = cur.indexOf(relicId);
+  if (existingIdx >= 0) {
+    cur.splice(existingIdx, 1);
+  } else if (cur.length < maxAwakened) {
+    cur.push(relicId);
+  } else {
+    // Replace oldest awakened slot when at cap (1 by default, 2 at 125★)
+    cur[maxAwakened - 1] = relicId;
+  }
+  save.awakenedRelicIds = cur;
+  save.awakenedRelicId = cur[0] ?? null;
   saveCampaignSave(save);
   return { ok: true, save };
 }
@@ -476,12 +1495,10 @@ export function setActiveLoadoutPods(podIds: readonly string[]): SetLoadoutResul
 
 function getUnlockedHousesForVault(save: CampaignSaveState): HouseId[] {
   const houses = new Set<HouseId>(['logos', 'untamed']);
-  // Infer unlocked chapters from cleared stages and unlocked pods
   for (const stageId of Object.keys(save.clearedStages)) {
     const ch = Number(stageId.split('-')[0]) as CampaignChapterId;
     const h = CHAPTER_HOUSE_MAP[ch];
     if (h) houses.add(h);
-    // Clearing X-7 unlocks chapter X+1
     if (stageId.endsWith('-7')) {
       const nextH = CHAPTER_HOUSE_MAP[(ch + 1) as CampaignChapterId];
       if (nextH) houses.add(nextH);
@@ -515,18 +1532,7 @@ export function buyVaultCrate(): VaultCrateResult {
       save,
     };
   }
-  const unlockedHouses = getUnlockedHousesForVault(save);
-  const pool: string[] = [];
-  for (const h of unlockedHouses) {
-    for (const num of PLAYABLE_HOUSE_POOL[h]) {
-      if (!BUNDLE_CARD_SET.has(num)) pool.push(num);
-    }
-  }
-  const granted: string[] = [];
-  for (let i = 0; i < 3; i++) {
-    const pick = pool[Math.floor(Math.random() * pool.length)];
-    if (pick) granted.push(pick);
-  }
+  const granted = drawRandomVaultCardsForSave(save, 3);
   save.crystalAmber -= VAULT_CRATE_PRICE;
   save.ownedBonusCards.push(...granted);
   saveCampaignSave(save);
@@ -597,7 +1603,6 @@ export function buildPlayerArchonDeckForStage(save: CampaignSaveState, stage: St
 
     for (const id of save.activeLoadoutPodIds) addIfDistinct(id);
     for (const id of save.unlockedPodIds) addIfDistinct(id);
-    // Fallback defaults if jumping into a 3-house stage with an unprogressed save
     for (const fallbackId of ['pod-logos-scout', 'pod-untamed-bear', 'pod-brobnar-warsong']) {
       addIfDistinct(fallbackId);
     }
@@ -622,7 +1627,6 @@ export function buildPlayerArchonDeckForStage(save: CampaignSaveState, stage: St
     id: `campaign-${stage.id}`,
     name,
     subtitle,
-    // Supports 1-, 2-, or 3-house campaign decks while staying compatible with tuple & widened ArchonDeck types
     houses: houses as unknown as ArchonDeck['houses'],
     cards,
     source: stage.playerDeckMode === 'pod-assembly' ? 'custom' : 'preset',

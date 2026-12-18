@@ -92,7 +92,7 @@ export default async function playthrough(play) {
     for (const [index, name] of chapters.entries()) {
       await chapter(name).click();
       await screen.locator('[data-ui-part="ow-map-zoom-val"]', { hasText: index === 6 ? '205%' : '185%' }).waitFor();
-      await play.wait(650);
+      await play.wait(950);
       const landmarks = map.locator('.ow-map-node.is-active-chapter');
       assert.equal(await landmarks.locator('.ow-node-label:visible').count(), await landmarks.count());
       const covered = await landmarks.evaluateAll((nodes) => nodes.filter((node) => {
@@ -125,11 +125,21 @@ export default async function playthrough(play) {
   });
 
   await play.step('cutscene-and-comic-bubble-theater', async () => {
+    // Open Star Road modal from top bar & verify 10 milestones + 8 chapter chests
+    await play.page.locator('[data-ui-action="ow-open-starroad"]').click();
+    await play.page.locator('[data-ui-part="ow-starroad-modal"]:not([hidden])').waitFor({ timeout: 8_000 });
+    assert.equal(await play.page.locator('[data-claim-milestone]').count(), 10, 'Star Road must list 10 milestones');
+    assert.equal(await play.page.locator('[data-claim-chest]').count(), 8, 'Star Road must list 8 chapter chests');
+    await play.wait(300);
+    await play.screenshot('star-road-milestones');
+    await play.page.locator('[data-ui-part="ow-starroad-modal"] [data-ui-action="ow-modal-close"]').click();
+
     // Click diegetic map landmark 1-1 directly on the illustrated continent!
     const node11 = play.page.locator('.ow-map-node[data-stage-id="1-1"]').first();
     await node11.waitFor({ timeout: 8_000 });
     await node11.click();
     await play.page.locator('[data-ui-part="ow-stage-drawer"]:not([hidden])').waitFor({ timeout: 8_000 });
+    assert.equal(await play.page.locator('[data-ui-part="ow-drawer-star-goals"] .ow-stars-goal-row').count(), 3);
     await play.wait(400);
     await play.screenshot('stage-1-1-briefing');
 
@@ -148,7 +158,6 @@ export default async function playthrough(play) {
     // Finish cutscene -> enters PvZ Crazy-Dave Frameless Bust + Comic Speech Bubble Theater!
     await play.page.locator('[data-ui-action="ow-cutscene-skip"]').click();
     await play.page.locator('[data-ui-part="ow-dialogue-modal"]:not([hidden])').waitFor({ timeout: 8_000 });
-    // Advance past narrator line if first line is narrator so we capture character bust + comic speech bubble!
     await play.page.locator('[data-ui-action="ow-dlg-next"]').click();
     await play.wait(450);
     await play.screenshot('comic-dialogue-character-bubble');
@@ -156,46 +165,64 @@ export default async function playthrough(play) {
     await play.page.locator('[data-ui-action="ow-dlg-skip"]').click();
   });
 
-  await play.step('locked-batch-tutorial-and-animated-cursor', async () => {
+  await play.step('pure-creature-onboarding-and-live-star-goals', async () => {
     await play.page.locator('[data-screen="battle"]:not([hidden])').waitFor({ timeout: 12_000 });
-    await play.wait(900);
+    await play.wait(700);
 
-    // Verify 1-1 starts with ONLY 1 card in hand (#124 双头放电) and animated cursor is visible!
-    const handCount = await play.page.locator('.b-hand-card').count();
-    assert.equal(handCount, 1, 'Stage 1-1 starts with its single guided card');
+    // Verify 1-1 starts with CENTER-SCREEN blocking tutorial modal explaining Amber & Crown Shards!
+    const tutModal = play.page.locator('[data-ui-part="tutorial-modal"]:not([hidden])');
+    await tutModal.waitFor({ timeout: 5_000 });
+    assert.equal(await play.page.locator('[data-ui-part="battle-star-goals"]:not([hidden]) .battle-star-chip').count(), 3);
+    await play.screenshot('tutorial-1-1-center-modal-welcome');
+
+    // Click CTA on Step 0 (Win goal) -> immediately opens Step 1 center modal showcasing #139 书顿博士 card!
+    await play.page.locator('[data-ui-action="tutorial-modal-ack"]').click();
+    await play.wait(350);
+    await tutModal.waitFor({ timeout: 5_000 });
+    await play.screenshot('tutorial-1-1-center-modal-card-preview');
+
+    // Click CTA on Step 1 -> modal collapses to top reminder strip & golden gauntlet guides dragging #139!
+    await play.page.locator('[data-ui-action="tutorial-modal-ack"]').click();
+    await play.wait(450);
     const cursorLayer = play.page.locator('[data-ui-part="tutorial-cursor-layer"]:not([hidden])');
     await cursorLayer.waitFor({ timeout: 5_000 });
     await play.screenshot('tutorial-1-1-step1-cursor');
 
-    // Drag #124 onto the battlefield just as the animated cursor shows!
-    const card124 = play.page.locator('.b-hand-card.playable').first();
-    const cardBox = await card124.boundingBox();
+    // Drag #139 书顿博士 onto the battlefield!
+    const card139 = play.page.locator('.b-hand-card.playable').first();
+    const cardBox = await card139.boundingBox();
     const fieldBox = await play.page.locator('[data-ui-part="battlefield"]').boundingBox();
     assert.ok(cardBox && fieldBox);
     await play.page.mouse.move(cardBox.x + cardBox.width / 2, cardBox.y + cardBox.height / 2);
     await play.page.mouse.down();
-    await play.page.mouse.move(fieldBox.x + fieldBox.width * 0.5, fieldBox.y + fieldBox.height * 0.58, { steps: 12 });
+    await play.page.mouse.move(fieldBox.x + fieldBox.width * 0.5, fieldBox.y + fieldBox.height * 0.62, { steps: 12 });
     await play.page.mouse.up();
-    await play.wait(700);
-
-    // Click target enemy beetle if pending target prompt is open
-    for (let i = 0; i < 3; i++) {
-      const target = play.page.locator('.b-creature.targetable').first();
-      if (await target.count()) {
-        await target.click();
-        await play.wait(500);
-      } else break;
-    }
     await play.wait(500);
 
-    // Verify Batch 2 granted #139 书顿博士 into hand!
-    const step2HandCount = await play.page.locator('.b-hand-card').count();
-    assert.equal(step2HandCount, 1, 'Step 2 should deal the single next guided card (#139 书顿博士) into hand');
-    await play.screenshot('tutorial-1-1-step2-batch-dealt');
+    // Step 2 center modal pops up explaining Exhausted/Ready -> acknowledge & click End Turn!
+    await tutModal.waitFor({ timeout: 5_000 });
+    await play.page.locator('[data-ui-action="tutorial-modal-ack"]').click();
+    await play.wait(300);
+    assert.equal(await play.page.locator('[data-ui-part="player-battleline"] .b-creature').count(), 1);
+    await play.page.locator('[data-ui-part="end-turn-btn"]').click();
+
+    // Wait for AI gentle Turn 2 -> Turn 3 Step 3 center modal explains 【收获】!
+    await play.page.locator('[data-ui-part="tutorial-modal"]:not([hidden]) [data-ui-part="tutorial-modal-title"]', { hasText: /收获/ }).waitFor({ timeout: 20_000 });
+    await play.wait(300);
+    await play.screenshot('tutorial-1-1-center-modal-reap');
+    await play.page.locator('[data-ui-action="tutorial-modal-ack"]').click();
+    await play.wait(300);
+
+    // Execute guided Reap -> ticks ★2 to 1/2 -> opens Step 4 center modal for #144 吉诃 -> acknowledge before exiting!
+    await play.page.locator('[data-ui-part="player-battleline"] .b-creature').first().click();
+    await play.page.locator('[data-ui-part="card-action-dock"] button', { hasText: /收获/ }).click();
+    await tutModal.waitFor({ timeout: 5_000 });
+    await play.page.locator('[data-ui-action="tutorial-modal-ack"]').click();
+    await play.wait(300);
 
     await button('退出').click();
     await play.wait(400);
   });
 
-  return { stageAnchors: 52, chaptersChecked: 8, openingStage: '1-1' };
+  return { stageAnchors: 52, chaptersChecked: 8, starMilestones: 10, openingStage: '1-1' };
 }

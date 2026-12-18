@@ -1,4 +1,4 @@
-import type { BattleMatchConfig } from '../shared/campaign-contracts.ts';
+import type { BattleMatchConfig, BattleMatchStats } from '../shared/campaign-contracts.ts';
 import type { HouseId, KeyforgeCard, RarityZh } from '../shared/keyforge-cards.ts';
 import type { CardEngineApi } from './cards/card-api.ts';
 import type { ArchonDeck } from './decks.ts';
@@ -382,6 +382,8 @@ export interface BattleState {
   bossPhase?: number;
   /** Serializable state bag for minigames, relics, environments, and tutorial progression. */
   customState?: Record<string, unknown>;
+  /** Real-time deterministic telemetry for 3-star campaign objectives. */
+  matchStats?: BattleMatchStats;
   /** Optional custom win/loss explanation populated by scenario hooks or puzzle turnLimit. */
   customOutcomeReason?: string | null;
 }

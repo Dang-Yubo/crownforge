@@ -2,6 +2,7 @@ import type { UiInstance } from '@forgeax/engine/ui';
 import {
   resolveCharacterBustPath,
   type BattleMatchConfig,
+  type BattleMatchStats,
   type ComicEmotion,
   type EnvironmentId,
   type StageConfig,
@@ -32,6 +33,7 @@ import {
   discardHandCard,
   endTurn,
   fightWithCreature,
+  getBattleMatchStats,
   getCreaturePower,
   getCrownsToWin,
   getEligibleFightTargets,
@@ -43,6 +45,7 @@ import {
   isBattlelineFull,
   isHouseActive,
   isInCheck,
+  markPuzzleHintUsed,
   MAX_BATTLELINE_CREATURES,
   playHandCard,
   reapWithCreature,
@@ -60,8 +63,10 @@ import {
   deployImpOffer,
   dismissTutorialBanner,
   ensureCampaignHooksRegistered,
+  evaluateStageObjectives,
   finishLastStandPrep,
   getActiveTutorialStep,
+  getAwakenedRelicIds,
   getPuzzleHint,
   getTutorialSteps,
   isTutorialActionAllowed,
@@ -117,6 +122,7 @@ export interface CampaignBattleResult {
   readonly turns: number;
   readonly playerCrowns: number;
   readonly aiCrowns: number;
+  readonly stats?: BattleMatchStats;
 }
 
 const HOUSE_ICON: Record<HouseId, string> = Object.fromEntries(
@@ -229,6 +235,30 @@ export function installBattleUi(
   const tutorialStepPillEl = part<HTMLElement>('tutorial-step-pill');
   const tutorialTitleEl = part<HTMLElement>('tutorial-banner-title');
   const tutorialTextEl = part<HTMLElement>('tutorial-banner-text');
+
+  // Center-screen blocking tutorial briefing modal
+  const tutorialModalEl = part<HTMLElement>('tutorial-modal');
+  const tutorialModalBustEl = part<HTMLImageElement>('tutorial-modal-bust');
+  const tutorialModalSpeakerEl = part<HTMLElement>('tutorial-modal-speaker');
+  const tutorialModalStepEl = part<HTMLElement>('tutorial-modal-step');
+  const tutorialModalTagEl = part<HTMLElement>('tutorial-modal-tag');
+  const tutorialModalTitleEl = part<HTMLElement>('tutorial-modal-title');
+  const tutorialModalCardBoxEl = part<HTMLElement>('tutorial-modal-card-box');
+  const tutorialModalCardImgEl = part<HTMLImageElement>('tutorial-modal-card-img');
+  const tutorialModalCardPillsEl = part<HTMLElement>('tutorial-modal-card-pills');
+  const tutorialModalWhyEl = part<HTMLElement>('tutorial-modal-why');
+  const tutorialModalHowBoxEl = part<HTMLElement>('tutorial-modal-how-box');
+  const tutorialModalHowEl = part<HTMLElement>('tutorial-modal-how');
+  const tutorialModalCtaEl = part<HTMLButtonElement>('tutorial-modal-cta');
+  const tutorialModalSkipBtnEl = part<HTMLButtonElement>('tutorial-modal-skip-btn');
+
+  // Stage 1-4 Center-Screen Ancient Pottery Jar Stone Altar (6-Choose-3)
+  const vaultModalEl = part<HTMLElement>('vault-picker-modal');
+  const vaultAltarRoundEl = part<HTMLElement>('vault-altar-round');
+  const vaultAltarCountEl = part<HTMLElement>('vault-altar-count');
+  const vaultAltarGridEl = part<HTMLElement>('vault-altar-grid');
+  const vaultAltarLogEl = part<HTMLElement>('vault-altar-log');
+  const vaultAltarDoneBtnEl = part<HTMLButtonElement>('vault-altar-done-btn');
   const minigameStripEl = part<HTMLElement>('minigame-strip');
   const bossPhaseBannerEl = part<HTMLElement>('boss-phase-banner');
   const bossPhasePortraitEl = part<HTMLImageElement>('boss-phase-portrait');
@@ -310,9 +340,11 @@ export function installBattleUi(
   const gameoverModal = part<HTMLElement>('battle-gameover-modal');
   const gameoverTitleEl = part<HTMLElement>('gameover-title');
   const gameoverSummaryEl = part<HTMLElement>('gameover-summary');
+  const gameoverStarsBreakdownEl = part<HTMLElement>('gameover-stars-breakdown');
   const gameoverPveActionsEl = part<HTMLElement>('gameover-pve-actions');
   const gameoverCampaignActionsEl = part<HTMLElement>('gameover-campaign-actions');
   const gameoverClaimBtnEl = part<HTMLButtonElement>('gameover-claim-btn');
+  const battleStarGoalsEl = part<HTMLElement>('battle-star-goals');
 
   const handTpl = root.querySelector<HTMLTemplateElement>('template[data-ui-template="battle-hand-card"]');
   const creatureTpl = root.querySelector<HTMLTemplateElement>('template[data-ui-template="battle-creature"]');
@@ -348,6 +380,8 @@ export function installBattleUi(
     onExit: (result: CampaignBattleResult) => void;
     lastShownBossKey: string;
     puzzleHintVisible: boolean;
+    hintUsedInSession: boolean;
+    savedMask: readonly [boolean, boolean, boolean];
     selectedBowlingThrow: BoulderThrowKind | null;
   } | null = null;
   let currentBattleSpeed: 1 | 2 = loadCampaignSave().battleSpeed;
@@ -361,6 +395,11 @@ export function installBattleUi(
   let tutorialCursorTimer: ReturnType<typeof setInterval> | null = null;
   let lastTutorialCursorKey = '';
   let lastRenderedVisualId = 0;
+  const acknowledgedTutorialModalKeys = new Set<string>();
+  let activeTutorialModalKey: string | null = null;
+  let activeTutorialModalIsManual = false;
+  let lastCrackedJarKey = '';
+  let lastCrackedJarMsg = '';
 
   const syncSpeedBtn = () => {
     const save = loadCampaignSave();
@@ -2785,6 +2824,7 @@ export function installBattleUi(
       !step ||
       state.activeSide !== 'player' ||
       state.phase === 'game-over' ||
+      !tutorialModalEl.hidden ||
       !discardModal.hidden ||
       !rulesModal.hidden ||
       !gameoverModal.hidden
@@ -3019,28 +3059,84 @@ export function installBattleUi(
     bossTraitsRowEl.hidden = false;
   };
 
+  const clearTutorialHudPulse = () => {
+    playerAmberBox.classList.remove('tutorial-hud-pulse');
+    playerCrownBox?.classList.remove('tutorial-hud-pulse');
+    playerForgeCostEl.parentElement?.classList.remove('tutorial-hud-pulse');
+    endTurnBtn.classList.remove('tutorial-hud-pulse');
+    playerHandEl.classList.remove('tutorial-hud-pulse');
+    playerBattlelineEl.classList.remove('tutorial-hud-pulse');
+  };
+
+  const applyTutorialHudPulse = (focus?: string) => {
+    clearTutorialHudPulse();
+    if (focus === 'player-amber') playerAmberBox.classList.add('tutorial-hud-pulse');
+    else if (focus === 'player-crown') playerCrownBox?.classList.add('tutorial-hud-pulse');
+    else if (focus === 'player-forge-cost') playerForgeCostEl.parentElement?.classList.add('tutorial-hud-pulse');
+    else if (focus === 'end-turn') endTurnBtn.classList.add('tutorial-hud-pulse');
+    else if (focus === 'player-hand') playerHandEl.classList.add('tutorial-hud-pulse');
+    else if (focus === 'battleline') playerBattlelineEl.classList.add('tutorial-hud-pulse');
+  };
+
   const renderTutorialCoach = () => {
     if (!state) {
       tutorialBannerEl.hidden = true;
+      setModalOpen(tutorialModalEl, false);
+      activeTutorialModalKey = null;
+      activeTutorialModalIsManual = false;
+      clearTutorialHudPulse();
       endTurnBtn.classList.remove('tutorial-spotlight', 'tutorial-locked');
       syncTutorialCursorPolling(false);
       return;
     }
     const step = getActiveTutorialStep(state);
-    if (!step) {
+    if (
+      !step ||
+      state.activeSide !== 'player' ||
+      state.phase === 'game-over' ||
+      (step.phase && step.phase !== state.phase)
+    ) {
       tutorialBannerEl.hidden = true;
+      setModalOpen(tutorialModalEl, false);
+      activeTutorialModalKey = null;
+      activeTutorialModalIsManual = false;
+      clearTutorialHudPulse();
       endTurnBtn.classList.remove('tutorial-spotlight', 'tutorial-locked');
       syncTutorialCursorPolling(false);
       return;
     }
+
     const tutId = state.matchConfig?.tutorialId ?? '';
     const steps = getTutorialSteps(tutId);
     const stepIdx = Number(state.customState?.tutorialStepIndex ?? 0);
     const speakerName = step.speakerName ?? '锻炉向导';
-    tutorialBustImgEl.src = resolveAsset(resolveCharacterBustPath(step.speakerBust, undefined, 'logos', step.speakerName));
+    const bustSrc = resolveAsset(resolveCharacterBustPath(step.speakerBust, undefined, 'logos', step.speakerName));
+
+    // Check if an active `state.pending` choice has a dedicated sub-step explanation guide!
+    const pending = state.pending;
+    const matchedPendingGuide = pending
+      ? step.pendingGuides?.find((g) => g.pendingKind === pending.kind)
+      : undefined;
+
+    const modalKey = matchedPendingGuide && pending
+      ? `${step.id}:pending:${pending.kind}:${pending.effectKey}:${pending.remainingCount ?? 1}:${pending.pickedUids?.length ?? 0}`
+      : step.id;
+    const isManualStep = step.completeOn === 'manual' && !matchedPendingGuide;
+    const shouldShowCenterModal = isManualStep || !acknowledgedTutorialModalKeys.has(modalKey);
+
+    activeTutorialModalKey = modalKey;
+    activeTutorialModalIsManual = isManualStep;
+
+    const activeTitle = matchedPendingGuide ? matchedPendingGuide.title : step.bannerTitle;
+    const activeWhy = matchedPendingGuide ? matchedPendingGuide.whyText : (step.whyText ?? step.bannerText);
+    const activeHow = matchedPendingGuide
+      ? matchedPendingGuide.howText
+      : step.howText ?? (isManualStep ? '' : step.bannerText);
+
+    // Always keep the compact reminder strip updated (visible once center modal is dismissed)
+    tutorialBustImgEl.src = bustSrc;
     tutorialBustImgEl.alt = speakerName;
     tutorialSpeakerNameEl.textContent = speakerName;
-
     const emotionGlyph = step.emotion ? COMIC_EMOTION_BADGE[step.emotion] : '';
     if (emotionGlyph) {
       tutorialEmotionEl.textContent = emotionGlyph;
@@ -3049,18 +3145,74 @@ export function installBattleUi(
     } else {
       tutorialEmotionEl.hidden = true;
     }
-
     tutorialStepPillEl.textContent = `引导 ${Math.min(stepIdx + 1, steps.length)} / ${Math.max(1, steps.length)}`;
-    tutorialTitleEl.textContent = step.bannerTitle;
-    tutorialTextEl.textContent = step.bannerText;
-    tutorialBannerEl.hidden = false;
+    tutorialTitleEl.textContent = activeTitle;
+    tutorialTextEl.textContent = activeHow || activeWhy;
 
-    const spotlightEnd = step.highlightAction === 'end-turn' && !endTurnBtn.disabled;
+    if (shouldShowCenterModal) {
+      tutorialModalBustEl.src = bustSrc;
+      tutorialModalBustEl.alt = speakerName;
+      tutorialModalSpeakerEl.textContent = speakerName;
+      tutorialModalStepEl.textContent = `引导 ${Math.min(stepIdx + 1, steps.length)} / ${Math.max(1, steps.length)}`;
+      tutorialModalTagEl.textContent = matchedPendingGuide
+        ? '⚡ 效果触发 · 子步骤引导'
+        : isManualStep
+        ? '📖 核心规则讲解'
+        : '🎯 手把手操作指引';
+      tutorialModalTitleEl.textContent = activeTitle;
+      tutorialModalWhyEl.textContent = activeWhy;
+
+      if (activeHow) {
+        tutorialModalHowBoxEl.hidden = false;
+        tutorialModalHowEl.textContent = activeHow;
+      } else {
+        tutorialModalHowBoxEl.hidden = true;
+      }
+
+      const previewNum = !matchedPendingGuide ? (step.cardPreviewNumber ?? step.highlightCardNumber) : step.cardPreviewNumber;
+      const previewCard = previewNum ? CARD_BY_NUM.get(previewNum) : undefined;
+      if (previewCard) {
+        tutorialModalCardImgEl.src = cardArtSrc(previewCard.number);
+        tutorialModalCardImgEl.alt = previewCard.name;
+        const pills: HTMLElement[] = [];
+        const addPill = (txt: string) => {
+          const p = doc.createElement('span');
+          p.className = 'tut-modal-card-pill';
+          p.textContent = txt;
+          pills.push(p);
+        };
+        addPill(`${previewCard.type}牌`);
+        if (previewCard.power !== null) addPill(`力量 ${previewCard.power}`);
+        if (previewCard.armor !== null && previewCard.armor > 0) addPill(`护甲 ${previewCard.armor}`);
+        if (previewCard.amber > 0) addPill(`打出 +${previewCard.amber} 琥珀`);
+        tutorialModalCardPillsEl.replaceChildren(...pills);
+        tutorialModalCardBoxEl.hidden = false;
+      } else {
+        tutorialModalCardBoxEl.hidden = true;
+      }
+
+      tutorialModalCtaEl.textContent =
+        matchedPendingGuide?.ctaLabel ??
+        step.ctaLabel ??
+        (isManualStep ? '我知道了，下一步 ▸' : '明白了，去操作 ▸');
+      // Hide skip button on strictLock onboarding steps if desired? Keep available for returning players, softer label
+      tutorialModalSkipBtnEl.hidden = Boolean(step.strictLock && (tutId === 'tut-1-1' || tutId === 'tut-1-2'));
+
+      tutorialBannerEl.hidden = true;
+      setModalOpen(tutorialModalEl, true);
+      applyTutorialHudPulse(step.focusHudPart);
+      syncTutorialCursorPolling(false);
+    } else {
+      setModalOpen(tutorialModalEl, false);
+      tutorialBannerEl.hidden = false;
+      applyTutorialHudPulse(step.focusHudPart);
+      syncTutorialCursorPolling(true);
+    }
+
+    const spotlightEnd = !shouldShowCenterModal && step.highlightAction === 'end-turn' && !endTurnBtn.disabled;
     const lockEndTurn = Boolean(step.strictLock && !isTutorialActionAllowed(state, { kind: 'end-turn' }).allowed);
     endTurnBtn.classList.toggle('tutorial-spotlight', spotlightEnd);
     endTurnBtn.classList.toggle('tutorial-locked', lockEndTurn);
-
-    syncTutorialCursorPolling(state.activeSide === 'player' && state.phase !== 'game-over');
   };
 
   const renderBossCutsceneIfNew = () => {
@@ -3092,9 +3244,153 @@ export function installBattleUi(
     }, 4600);
   };
 
+  const renderVaultAltarModal = () => {
+    if (
+      !state ||
+      state.matchConfig?.minigameId !== 'vault-cracker' ||
+      state.activeSide !== 'player' ||
+      state.phase !== 'main' ||
+      state.winner !== null
+    ) {
+      setModalOpen(vaultModalEl, false);
+      return;
+    }
+
+    const bag = state.customState ?? {};
+    const crates = Array.isArray(bag.crates) ? (bag.crates as VaultCrateSlot[]) : [];
+    const wave = Number(bag.vaultWave ?? 1);
+    const limit = Number(bag.vaultTurnLimit ?? 6);
+    const picksPerTurn = Number(bag.vaultPicksPerTurn ?? 3);
+    const picksUsed = Number(bag.vaultPicksThisTurn ?? 0);
+    const dismissed = bag.vaultModalDismissed === true;
+
+    if (crates.length === 0 || (dismissed && picksUsed >= picksPerTurn)) {
+      setModalOpen(vaultModalEl, false);
+      return;
+    }
+
+    vaultAltarRoundEl.textContent = `第 ${Math.min(wave, limit)} / ${limit} 轮翡翠藏库 · 敲罐替代抽牌`;
+    vaultAltarCountEl.textContent = `${picksUsed} / ${picksPerTurn}`;
+    const picksLeft = Math.max(0, picksPerTurn - picksUsed);
+
+    const jarNodes = crates.map((crate) => {
+      const slotKey = `${wave}:${crate.index}`;
+      const isJustCracked = crate.opened && slotKey === lastCrackedJarKey;
+      const isAmbush = crate.kind === 'black';
+      const lockedOut = !crate.opened && picksLeft <= 0;
+
+      const btn = doc.createElement('button');
+      btn.type = 'button';
+      btn.className =
+        'vault-jar-slot' +
+        (crate.appearance === 'gold' ? ' is-gold-jar' : '') +
+        (crate.opened ? ' is-opened' : '') +
+        (crate.opened && isAmbush ? ' is-ambush' : '') +
+        (isJustCracked ? ' is-just-cracked' : '') +
+        (lockedOut ? ' is-locked-out' : '');
+      btn.disabled = crate.opened || lockedOut;
+      btn.setAttribute('data-crate-idx', String(crate.index));
+      btn.setAttribute(
+        'aria-label',
+        crate.opened
+          ? crate.rewardLabel
+          : crate.appearance === 'gold'
+          ? '敲碎闪耀金光的黄金古坛'
+          : '敲碎神秘的古代翡翠陶罐',
+      );
+
+      const artWrap = doc.createElement('div');
+      artWrap.className = 'vault-jar-art-wrap';
+      const img = doc.createElement('img');
+      img.className = 'vault-jar-img';
+      img.draggable = false;
+      img.alt = '';
+      if (!crate.opened) {
+        img.src = resolveAsset(
+          crate.appearance === 'gold'
+            ? 'images/story/jar-gold.webp'
+            : 'images/story/jar-mystery.webp',
+        );
+      } else {
+        img.src = resolveAsset(
+          isAmbush
+            ? 'images/story/jar-shattered-ambush.webp'
+            : 'images/story/jar-shattered-treasure.webp',
+        );
+      }
+      artWrap.append(img);
+      if (isJustCracked) {
+        const ring = doc.createElement('span');
+        ring.className = 'vault-jar-burst-ring';
+        ring.setAttribute('aria-hidden', 'true');
+        artWrap.append(ring);
+      }
+      btn.append(artWrap);
+
+      if (crate.opened) {
+        const lootRow = doc.createElement('div');
+        lootRow.className = 'vault-jar-loot-row';
+        if (crate.cardNumber) {
+          const thumb = doc.createElement('img');
+          thumb.className = 'vault-loot-card-thumb';
+          thumb.src = cardArtSrc(crate.cardNumber);
+          thumb.alt = CARD_BY_NUM.get(crate.cardNumber)?.name ?? '';
+          lootRow.append(thumb);
+        }
+        const meta = doc.createElement('div');
+        meta.className = 'vault-loot-meta';
+        const title = doc.createElement('strong');
+        title.className = 'vault-loot-title';
+        const sub = doc.createElement('span');
+        sub.className = 'vault-loot-sub';
+        const cardName = crate.cardNumber ? (CARD_BY_NUM.get(crate.cardNumber)?.name ?? '') : '';
+        if (crate.kind === 'gold') {
+          title.textContent = `黄金秘藏「${cardName}」`;
+          sub.textContent = '+2 琥珀 · 收入手牌';
+        } else if (crate.kind === 'blessing') {
+          title.textContent = '灵珀祝福';
+          sub.textContent = '+2 琥珀 · 全员疗伤/赠牌';
+        } else if (crate.kind === 'black') {
+          title.textContent = `伏兵「${cardName}」`;
+          sub.textContent = '跳入敌阵 · 掉 +1 琥珀';
+        } else {
+          title.textContent = `秘宝「${cardName}」`;
+          sub.textContent = `+${crate.rewardAmber ?? 1} 琥珀 · 收入手牌`;
+        }
+        meta.append(title, sub);
+        lootRow.append(meta);
+        btn.append(lootRow);
+      } else {
+        const hint = doc.createElement('span');
+        hint.className = 'vault-jar-hover-hint';
+        hint.textContent = lockedOut
+          ? '本轮已选满'
+          : crate.appearance === 'gold'
+          ? '✦ 金光古坛 · 点击敲碎'
+          : '点击敲碎古罐';
+        btn.append(hint);
+      }
+
+      return btn;
+    });
+
+    vaultAltarGridEl.replaceChildren(...jarNodes);
+    vaultAltarLogEl.textContent =
+      lastCrackedJarMsg ||
+      (picksLeft > 0
+        ? `请点击敲碎任意 ${picksLeft} 个完整陶罐（本关敲出的牌全势力通用）！`
+        : '本轮 3 个陶罐已敲毕！收起石台进入战场出牌吧！');
+    vaultAltarDoneBtnEl.disabled = picksLeft > 0;
+    vaultAltarDoneBtnEl.textContent =
+      picksLeft > 0 ? `还需再敲 ${picksLeft} 个陶罐` : '收起石台，开始本回合出牌 ▸';
+
+    setModalOpen(vaultModalEl, true);
+  };
+
   const renderMinigameStrip = () => {
     if (!state) {
       minigameStripEl.hidden = true;
+      setModalOpen(vaultModalEl, false);
       return;
     }
     const mg = state.matchConfig?.minigameId;
@@ -3103,32 +3399,36 @@ export function installBattleUi(
 
     if (!mg && (!envId || envId === 'none')) {
       minigameStripEl.hidden = true;
+      setModalOpen(vaultModalEl, false);
       return;
     }
 
     const children: HTMLElement[] = [];
 
     if (mg === 'vault-cracker') {
-      const crates = Array.isArray(bag.crates) ? (bag.crates as VaultCrateSlot[]) : [];
-      const limit = Number(bag.vaultTurnLimit ?? 3);
+      const limit = Number(bag.vaultTurnLimit ?? 6);
       const pTurns = Math.ceil(state.turn / 2);
+      const totalOpened = Number(bag.vaultCratesOpened ?? 0);
+      const picksPerTurn = Number(bag.vaultPicksPerTurn ?? 3);
+      const picksUsed = Number(bag.vaultPicksThisTurn ?? 0);
       const lbl = doc.createElement('span');
       lbl.className = 'mg-label';
-      lbl.textContent = `📦 秘匣盲破（第 ${Math.min(pTurns, limit)}/${limit} 回合）`;
-      const row = doc.createElement('div');
-      row.className = 'mg-crate-row';
-      for (const c of crates) {
-        const btn = doc.createElement('button');
-        btn.type = 'button';
-        btn.className = `mg-crate-btn kind-${c.kind}` + (c.opened ? ' is-opened' : '');
-        btn.disabled = c.opened || state.phase === 'game-over';
-        btn.setAttribute('data-crate-idx', String(c.index));
-        const kindZh = c.kind === 'green' ? '翠绿' : c.kind === 'gold' ? '暗金' : '玄黑';
-        btn.textContent = c.opened ? `✓ #${c.index + 1}` : `${kindZh} #${c.index + 1}`;
-        row.append(btn);
+      lbl.textContent = `🏺 翡翠藏库 · 第 ${Math.min(pTurns, limit)}/${limit} 回合 · 本轮已敲 ${picksUsed}/${picksPerTurn} 罐（累计 ${totalOpened} 罐 · 全势力通用）`;
+      children.push(lbl);
+      if (picksUsed < picksPerTurn && state.activeSide === 'player' && state.phase === 'main') {
+        const reopenBtn = doc.createElement('button');
+        reopenBtn.type = 'button';
+        reopenBtn.className = 'mg-btn active';
+        reopenBtn.setAttribute('data-ui-action', 'vault-altar-open');
+        reopenBtn.textContent = '🏺 打开敲罐石台';
+        children.push(reopenBtn);
       }
-      children.push(lbl, row);
-    } else if (mg === 'boulder-bowling') {
+      renderVaultAltarModal();
+    } else {
+      setModalOpen(vaultModalEl, false);
+    }
+
+    if (mg === 'boulder-bowling') {
       const wave = Number(bag.bowlingWave ?? 1);
       const kills = Number(bag.bowlingTotalKills ?? 0);
       const hand = Array.isArray(bag.bowlingHand) ? (bag.bowlingHand as BoulderThrowKind[]) : [];
@@ -3301,7 +3601,11 @@ export function installBattleUi(
         hintBtn.type = 'button';
         hintBtn.className = 'mg-btn';
         hintBtn.setAttribute('data-ui-action', 'mg-puzzle-hint');
-        hintBtn.textContent = activeCampaign?.puzzleHintVisible ? '隐藏提示' : '查看提示';
+        hintBtn.textContent = activeCampaign?.puzzleHintVisible
+          ? '隐藏提示'
+          : activeCampaign?.hintUsedInSession || activeCampaign?.savedMask[2]
+          ? '查看提示'
+          : '查看提示（本局弃★3）';
         ctrls.append(hintBtn);
       }
       const resetBtn = doc.createElement('button');
@@ -3348,6 +3652,70 @@ export function installBattleUi(
 
     minigameStripEl.replaceChildren(...children);
     minigameStripEl.hidden = children.length === 0;
+  };
+
+  const shortObjectiveTag = (ruleKind: string): string => {
+    switch (ruleKind) {
+      case 'reap-at-least': return '收获';
+      case 'fight-at-least': return '战斗';
+      case 'destroy-enemies-at-least': return '击破';
+      case 'destroy-enemies-in-fight-at-least': return '战杀';
+      case 'destroy-armored-taunt-at-least': return '破盾';
+      case 'play-actions-at-least': return '行动牌';
+      case 'play-creatures-at-least': return '召唤';
+      case 'play-upgrades-at-least': return '升级牌';
+      case 'use-artifacts-at-least': return '用神器';
+      case 'use-abilities-at-least': return '用异能';
+      case 'use-creatures-total-at-least': return '用生物';
+      case 'discard-at-least': return '弃牌';
+      case 'heal-damage-at-least': return '治疗';
+      case 'max-battleline-at-least': return '铺场';
+      case 'recover-captured-amber-at-least': return '夺珀';
+      case 'steal-or-capture-at-least':
+      case 'steal-amber-at-least': return '窃珀';
+      case 'archive-cards-at-least': return '归档';
+      case 'creature-bonus-amber-at-least': return '连携珀';
+      default: return '';
+    }
+  };
+
+  const renderBattleStarGoals = () => {
+    if (!state || !activeCampaign) {
+      battleStarGoalsEl.hidden = true;
+      return;
+    }
+    const stats = getBattleMatchStats(state);
+    const live = state.phase !== 'game-over';
+    const evals = evaluateStageObjectives(
+      activeCampaign.stage,
+      stats,
+      state.winner === 'player',
+      live,
+    );
+    const objs = activeCampaign.stage.starObjectives;
+    const saved = activeCampaign.savedMask;
+
+    const chips = evals.map((ev, idx) => {
+      const alreadySaved = saved[idx] === true;
+      const metNow = ev.met || alreadySaved;
+      const failed = !alreadySaved && Boolean(ev.failedMidBattle);
+      const span = doc.createElement('span');
+      span.className =
+        'battle-star-chip' +
+        (metNow ? ' is-met' : '') +
+        (failed ? ' is-failed' : '');
+      span.title = `★${ev.star}：${ev.label}${alreadySaved ? '（历史已点亮）' : ''}`;
+      if (idx === 0) {
+        span.textContent = metNow ? '★1 凯旋 ✓' : '☆1 获胜';
+      } else {
+        const tag = objs?.[idx] ? shortObjectiveTag(objs[idx]!.rule.kind) : '';
+        const prefix = tag ? `${tag} ` : '';
+        span.textContent = `${metNow ? '★' : '☆'}${ev.star} ${alreadySaved && !ev.met ? `${prefix}已亮` : `${prefix}${ev.progressText}`}`;
+      }
+      return span;
+    });
+    battleStarGoalsEl.replaceChildren(...chips);
+    battleStarGoalsEl.hidden = false;
   };
 
   const renderAll = () => {
@@ -3414,6 +3782,7 @@ export function installBattleUi(
     renderTurnStrip();
     renderTutorialCoach();
     renderMinigameStrip();
+    renderBattleStarGoals();
     renderBossCutsceneIfNew();
     renderLogs();
     renderVisualEffects();
@@ -3451,9 +3820,34 @@ export function installBattleUi(
         gameoverPveActionsEl.hidden = true;
         gameoverCampaignActionsEl.hidden = false;
         gameoverClaimBtnEl.hidden = !isWin;
+
+        const stats = getBattleMatchStats(state);
+        const evals = evaluateStageObjectives(activeCampaign.stage, stats, isWin, false);
+        const saved = activeCampaign.savedMask;
+        const rows = evals.map((ev, idx) => {
+          const row = doc.createElement('div');
+          const metRun = isWin && ev.met;
+          const kept = saved[idx] === true;
+          row.className = 'gameover-star-row' + (metRun || kept ? ' is-met' : '');
+          const left = doc.createElement('span');
+          left.textContent = `${metRun || kept ? '★' : '☆'} ${ev.label}`;
+          const right = doc.createElement('strong');
+          right.textContent = metRun
+            ? kept
+              ? '✓ 达成'
+              : '✦ 新点亮！'
+            : kept
+            ? '✓ 历史已亮'
+            : '未达成';
+          row.append(left, right);
+          return row;
+        });
+        gameoverStarsBreakdownEl.replaceChildren(...rows);
+        gameoverStarsBreakdownEl.hidden = false;
       } else {
         gameoverPveActionsEl.hidden = false;
         gameoverCampaignActionsEl.hidden = true;
+        gameoverStarsBreakdownEl.hidden = true;
       }
       if (!forgeFinaleInProgress) setModalOpen(gameoverModal, true);
     } else {
@@ -3640,6 +4034,7 @@ export function installBattleUi(
     stage: StageConfig,
     playerDeck: ArchonDeck,
     onExit: (result: CampaignBattleResult) => void,
+    preserveHintUsed = false,
   ) => {
     stopTimers();
     pvpClient.leave();
@@ -3651,11 +4046,18 @@ export function installBattleUi(
     hideHoverPreview();
 
     const save = loadCampaignSave();
+    const rec = save.clearedStages[stage.id];
+    const savedMask: readonly [boolean, boolean, boolean] = rec?.objectiveMask ?? (
+      rec?.stars === 3 ? [true, true, true] : rec?.stars === 2 ? [true, true, false] : rec ? [true, false, false] : [false, false, false]
+    );
+    const prevHintUsed = preserveHintUsed && Boolean(activeCampaign?.hintUsedInSession);
     const applyRelics = stage.kind !== 'puzzle' && stage.playerDeckMode !== 'fixed-1-house';
+    const awakenedList = applyRelics ? getAwakenedRelicIds(save) : [];
     const matchConfig: BattleMatchConfig = {
       ...stage.matchConfig,
       playerRelics: applyRelics ? [...save.equippedRelicIds] : [],
-      awakenedRelicId: applyRelics ? save.awakenedRelicId : null,
+      awakenedRelicId: awakenedList[0] ?? null,
+      awakenedRelicIds: awakenedList,
     };
 
     const enemyDeck: ArchonDeck = {
@@ -3672,11 +4074,19 @@ export function installBattleUi(
       playerDeck,
       onExit,
       lastShownBossKey: '',
-      puzzleHintVisible: false,
+      puzzleHintVisible: prevHintUsed && Boolean(activeCampaign?.puzzleHintVisible),
+      hintUsedInSession: prevHintUsed,
+      savedMask,
       selectedBowlingThrow: null,
     };
 
     state = createBattleState(playerDeck, enemyDeck, 'player', 'pve', matchConfig);
+    if (prevHintUsed) markPuzzleHintUsed(state);
+    acknowledgedTutorialModalKeys.clear();
+    activeTutorialModalKey = null;
+    activeTutorialModalIsManual = false;
+    lastCrackedJarKey = '';
+    lastCrackedJarMsg = '';
     lastRenderedVisualId = 0;
     decisionHidden = false;
     lastDecisionPhase = '';
@@ -3710,6 +4120,7 @@ export function installBattleUi(
         turns: st.turn,
         playerCrowns: st.players.player.crowns,
         aiCrowns: st.players.ai.crowns,
+        stats: getBattleMatchStats(st),
       });
     } else {
       callbacks.showMenu();
@@ -4182,9 +4593,17 @@ export function installBattleUi(
     const crateBtn = target.closest<HTMLButtonElement>('[data-crate-idx]');
     if (crateBtn) {
       const idx = Number(crateBtn.getAttribute('data-crate-idx'));
+      const wave = Number(state.customState?.vaultWave ?? 1);
       captureBoardPositions();
       const res = crackVaultCrate(state, idx);
-      showToast(res.message, !res.ok);
+      if (res.ok) {
+        lastCrackedJarKey = `${wave}:${idx}`;
+        lastCrackedJarMsg = res.message;
+        sfx.playDestroy();
+        if (res.kind !== 'black') sfx.playAmberGain(0);
+      } else {
+        showToast(res.message, true);
+      }
       renderAll();
       scheduleAiIfNeeded();
       return;
@@ -4221,8 +4640,44 @@ export function installBattleUi(
     }
 
     const uiAction = target.closest('[data-ui-action]')?.getAttribute('data-ui-action');
+    if (uiAction === 'vault-altar-done') {
+      if (state.customState) {
+        state.customState.vaultModalDismissed = true;
+      }
+      lastCrackedJarKey = '';
+      lastCrackedJarMsg = '';
+      setModalOpen(vaultModalEl, false);
+      renderAll();
+      return;
+    }
+    if (uiAction === 'vault-altar-open') {
+      if (state.customState) {
+        state.customState.vaultModalDismissed = false;
+      }
+      renderAll();
+      return;
+    }
+    if (uiAction === 'tutorial-modal-ack') {
+      if (activeTutorialModalKey) {
+        acknowledgedTutorialModalKeys.add(activeTutorialModalKey);
+      }
+      if (activeTutorialModalIsManual) {
+        advanceTutorialOnAction(state, 'manual');
+      }
+      setModalOpen(tutorialModalEl, false);
+      renderAll();
+      return;
+    }
+    if (uiAction === 'tutorial-modal-reopen') {
+      if (activeTutorialModalKey) {
+        acknowledgedTutorialModalKeys.delete(activeTutorialModalKey);
+      }
+      renderAll();
+      return;
+    }
     if (uiAction === 'tutorial-dismiss') {
       dismissTutorialBanner(state);
+      setModalOpen(tutorialModalEl, false);
       renderAll();
       return;
     }
@@ -4247,11 +4702,16 @@ export function installBattleUi(
     }
     if (uiAction === 'mg-puzzle-hint' && activeCampaign) {
       activeCampaign.puzzleHintVisible = !activeCampaign.puzzleHintVisible;
+      if (activeCampaign.puzzleHintVisible) {
+        activeCampaign.hintUsedInSession = true;
+        markPuzzleHintUsed(state);
+      }
       renderMinigameStrip();
+      renderBattleStarGoals();
       return;
     }
     if (uiAction === 'mg-puzzle-reset' && activeCampaign) {
-      launchCampaignStage(activeCampaign.stage, activeCampaign.playerDeck, activeCampaign.onExit);
+      launchCampaignStage(activeCampaign.stage, activeCampaign.playerDeck, activeCampaign.onExit, true);
       showToast('⚡ 残局已瞬间重置！');
       return;
     }

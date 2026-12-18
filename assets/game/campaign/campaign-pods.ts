@@ -71,6 +71,7 @@ export const CAMPAIGN_PODS: readonly HousePod[] = [
     cards: ['321', '323', '325', '329', '341', '346', '347', '349', '351', '362', '367', '368'],
     unlockSource: 'shop',
     shopPrice: 220,
+    requiredStars: 32,
   },
 
   /* ==================== Brobnar Theme Pods (3) ==================== */
@@ -106,6 +107,7 @@ export const CAMPAIGN_PODS: readonly HousePod[] = [
     cards: ['001', '006', '008', '015', '023', '028', '037', '038', '042', '044', '047', '051'],
     unlockSource: 'shop',
     shopPrice: 220,
+    requiredStars: 32,
   },
 
   /* ==================== Shadows Theme Pods (3) ==================== */
@@ -141,6 +143,7 @@ export const CAMPAIGN_PODS: readonly HousePod[] = [
     cards: ['273', '282', '283', '289', '295', '299', '302', '303', '307', '309', '313', '316'],
     unlockSource: 'shop',
     shopPrice: 240,
+    requiredStars: 65,
   },
 
   /* ==================== Logos Theme Pods (3) ==================== */
@@ -176,6 +179,7 @@ export const CAMPAIGN_PODS: readonly HousePod[] = [
     cards: ['108', '113', '115', '120', '131', '133', '143', '146', '150', '152', '154', '159'],
     unlockSource: 'shop',
     shopPrice: 250,
+    requiredStars: 65,
   },
 
   /* ==================== Mars Theme Pods (3) ==================== */
@@ -211,6 +215,7 @@ export const CAMPAIGN_PODS: readonly HousePod[] = [
     cards: ['166', '171', '173', '174', '182', '189', '192', '197', '200', '203', '206', '209'],
     unlockSource: 'shop',
     shopPrice: 260,
+    requiredStars: 105,
   },
 
   /* ==================== Dis Theme Pods (3) ==================== */
@@ -246,6 +251,7 @@ export const CAMPAIGN_PODS: readonly HousePod[] = [
     cards: ['054', '059', '066', '069', '074', '075', '086', '087', '093', '094', '100', '105'],
     unlockSource: 'shop',
     shopPrice: 280,
+    requiredStars: 105,
   },
 
   /* ==================== Sanctum Theme Pods (3) ==================== */
@@ -282,6 +288,7 @@ export const CAMPAIGN_PODS: readonly HousePod[] = [
     unlockSource: 'shop',
     shopPrice: 320,
     unlockStageId: '7-7',
+    requiredStars: 98,
   },
 ];
 

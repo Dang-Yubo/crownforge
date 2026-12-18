@@ -37,3 +37,4 @@
 | M6 | `scripts/playthrough.mjs`, full E2E screenshots & final branch polish | DONE | M6 commit |
 | M7 | 21 custom-painted WebP art assets (`crucible-world-map`, 4 `cutscene-*`, 16 alpha-matted `bust-*`) + `guide.ui.html.meta.json` | DONE | M8 commit |
 | M8 | Living Illustrated World Map (`overworld-hud.ts`), Comic Bubble Theater + Cutscenes, Hard-Locked Batch Tutorials + Animated Gauntlet Cursor (`battle-ui.ts`, `tutorial-coach.ts`), Asymmetric Boss Traits & Boons (`battle-engine.ts`) | DONE | M8 commit |
+| M9 | 52-Stage Bespoke 3-Star Objectives + Cumulative Retro-Diff Rewards + Star Gates (`16★..115★`) + 10-Tier Star Road & Dual Relic Awakening + 3 Arcade Master Trials (`60★/95★/130★`) + Zero-Jargon Beginner Tutorial Overhaul (`1-1` pure creature -> `1-2` house/action -> `1-3` artifact/discard -> `1-5` upgrade/capture) | DONE | M9 commit |

@@ -225,12 +225,40 @@ export function resolveCharacterBustPath(
   return 'images/story/bust-archon.webp';
 }
 
+export type TutorialHudFocus =
+  | 'player-amber'
+  | 'player-crown'
+  | 'player-forge-cost'
+  | 'end-turn'
+  | 'player-hand'
+  | 'battleline';
+
+export interface TutorialPendingGuide {
+  readonly pendingKind: 'flank' | 'creature-target' | 'fight-target' | 'artifact-target' | 'choice-binary';
+  readonly title: string;
+  readonly whyText: string;
+  readonly howText: string;
+  readonly ctaLabel?: string;
+}
+
 export interface TutorialStep {
   readonly id: string;
   readonly turn?: number;
   readonly phase?: 'choose-house' | 'archive-choice' | 'main';
   readonly bannerTitle: string;
   readonly bannerText: string;
+  /** Structured "Why are we doing this / what rule is this?" shown in the center-screen briefing modal. */
+  readonly whyText?: string;
+  /** Structured "What exact click/drag to perform next?" shown in the center-screen briefing modal. */
+  readonly howText?: string;
+  /** Optional card number whose real card artwork & stat badges are showcased inside the center-screen modal. */
+  readonly cardPreviewNumber?: string;
+  /** Optional HUD area to pulse-spotlight while explaining Amber / Crown Shards / Forge Cost. */
+  readonly focusHudPart?: TutorialHudFocus;
+  /** Custom CTA button text on the center-screen modal. */
+  readonly ctaLabel?: string;
+  /** Sub-step center-screen modals automatically triggered when this step opens a `state.pending` choice! */
+  readonly pendingGuides?: readonly TutorialPendingGuide[];
   /** Optional card number or command highlight selector. */
   readonly highlightCardNumber?: string;
   readonly highlightAction?: 'play' | 'reap' | 'fight' | 'action' | 'discard' | 'end-turn' | 'choose-house';
@@ -328,11 +356,166 @@ export interface BattleMatchConfig {
   readonly minigameParams?: Record<string, unknown>;
   readonly playerRelics?: readonly string[];
   readonly awakenedRelicId?: string | null;
+  readonly awakenedRelicIds?: readonly string[];
   readonly boss?: BossSpec;
   readonly bossTraits?: BossTraits;
   readonly playerBoons?: PlayerBoons;
   readonly aiProfile?: AiProfile;
   readonly tutorialId?: string;
+}
+
+/* ==================== 3-Star Objectives, Match Telemetry & Star Road ==================== */
+
+export interface BattleMatchStats {
+  turns: number;
+  playerCrowns: number;
+  aiCrowns: number;
+  playerAmber: number;
+  aiAmber: number;
+  playerChains: number;
+
+  reapCount: number;
+  fightCount: number;
+  enemiesDestroyed: number;
+  enemiesDestroyedInFight: number;
+  enemyArmoredOrTauntDestroyed: number;
+  enemyArtifactsDestroyed: number;
+  friendlyCreaturesLost: number;
+
+  actionCardsPlayed: number;
+  creaturesPlayed: number;
+  artifactsPlayed: number;
+  upgradesPlayed: number;
+  artifactActivations: number;
+  creatureActionActivations: number;
+  cardsDiscarded: number;
+
+  distinctHousesDeclared: HouseId[];
+  distinctHousesPlayed: HouseId[];
+
+  amberGainedThisTurn: number;
+  maxAmberInSingleTurn: number;
+  maxCardsInSingleTurn: number;
+  maxBattlelineCount: number;
+  creatureBonusAmberTriggers: number;
+
+  amberStolen: number;
+  amberCaptured: number;
+  capturedAmberRecovered: number;
+  damageHealed: number;
+  cardsArchived: number;
+  enemyChecksDenied: number;
+  maxChainsHeld: number;
+  foreignCardsInAiArchiveAtEnd: number;
+
+  // Regional environment telemetry
+  blackmarketTaxLeaks: number;
+  quantumSurgeDraws: number;
+  orbitalScanReadies: number;
+  soulTaxLosses: number;
+  holyBlessingGains: number;
+
+  // Minigame & Puzzle telemetry
+  vaultsOpened: number;
+  bowlingKills: number;
+  bowlingTripleKills: number;
+  fogRevealedCount: number;
+  minecartPlayerJackpots: number;
+  minecartFinalPos: number;
+  timeLoopArchivedSurvived: number;
+  saucersWhacked: number;
+  impEssenceLeft: number;
+  chainsAuctionAcceptedMaxChains: number;
+  lastStandInitialSurvivors: number;
+  puzzleHintUsed: boolean;
+}
+
+export type StarObjectiveRule =
+  | { readonly kind: 'win' }
+  | { readonly kind: 'reap-at-least'; readonly target: number }
+  | { readonly kind: 'fight-at-least'; readonly target: number }
+  | { readonly kind: 'destroy-enemies-at-least'; readonly target: number }
+  | { readonly kind: 'destroy-enemies-in-fight-at-least'; readonly target: number }
+  | { readonly kind: 'destroy-armored-taunt-at-least'; readonly target: number }
+  | { readonly kind: 'destroy-artifacts-or-enemies'; readonly artifactTarget: number; readonly enemyTarget: number }
+  | { readonly kind: 'play-actions-at-least'; readonly target: number }
+  | { readonly kind: 'play-actions-and-fight-kills'; readonly actionTarget: number; readonly killTarget: number }
+  | { readonly kind: 'play-creatures-at-least'; readonly target: number }
+  | { readonly kind: 'play-upgrades-at-least'; readonly target: number }
+  | { readonly kind: 'use-artifacts-at-least'; readonly target: number }
+  | { readonly kind: 'use-abilities-at-least'; readonly target: number }
+  | { readonly kind: 'use-creatures-total-at-least'; readonly target: number }
+  | { readonly kind: 'discard-at-least'; readonly target: number }
+  | { readonly kind: 'discard-and-ai-crowns-at-most'; readonly discardTarget: number; readonly maxAiCrowns: number }
+  | { readonly kind: 'heal-damage-at-least'; readonly target: number }
+  | { readonly kind: 'max-battleline-at-least'; readonly target: number }
+  | { readonly kind: 'max-battleline-or-recover-captured'; readonly battlelineTarget: number; readonly recoverTarget: number }
+  | { readonly kind: 'recover-captured-amber-at-least'; readonly target: number }
+  | { readonly kind: 'steal-or-capture-at-least'; readonly target: number }
+  | { readonly kind: 'steal-amber-at-least'; readonly target: number }
+  | { readonly kind: 'archive-cards-at-least'; readonly target: number }
+  | { readonly kind: 'max-cards-in-turn-at-least'; readonly target: number }
+  | { readonly kind: 'max-amber-in-turn-at-least'; readonly target: number }
+  | { readonly kind: 'creature-bonus-amber-at-least'; readonly target: number }
+  | { readonly kind: 'distinct-houses-declared-at-least'; readonly target: number }
+  | { readonly kind: 'distinct-houses-played-at-least'; readonly target: number }
+  | { readonly kind: 'deny-enemy-check-or-kills'; readonly denyTarget: number; readonly killTarget: number }
+  | { readonly kind: 'friendly-losses-at-most'; readonly target: number }
+  | { readonly kind: 'ai-crowns-at-most'; readonly target: number }
+  | { readonly kind: 'ai-amber-at-most'; readonly target: number }
+  | { readonly kind: 'no-foreign-in-ai-archive-or-crowns'; readonly maxAiCrowns: number }
+  | { readonly kind: 'win-within-turns'; readonly target: number }
+  | { readonly kind: 'win-within-turns-or-ai-crowns'; readonly maxTurns: number; readonly maxAiCrowns: number }
+  | { readonly kind: 'env-zero-blackmarket-leak' }
+  | { readonly kind: 'env-quantum-surge-at-least'; readonly target: number }
+  | { readonly kind: 'env-orbital-scan-at-least'; readonly target: number }
+  | { readonly kind: 'env-soul-tax-loss-at-most'; readonly target: number }
+  | { readonly kind: 'env-holy-blessing-at-least'; readonly target: number }
+  | { readonly kind: 'mg-vaults-opened-at-least'; readonly target: number }
+  | { readonly kind: 'mg-vaults-or-fast-win'; readonly vaultTarget: number; readonly maxTurns: number }
+  | { readonly kind: 'mg-bowling-kills-at-least'; readonly target: number }
+  | { readonly kind: 'mg-bowling-triple-at-least'; readonly target: number }
+  | { readonly kind: 'mg-fog-revealed-at-least'; readonly target: number }
+  | { readonly kind: 'mg-minecart-jackpot-at-least'; readonly target: number }
+  | { readonly kind: 'mg-minecart-favor-and-crowns'; readonly maxAiCrowns: number }
+  | { readonly kind: 'mg-timeloop-archive-kept-at-least'; readonly target: number }
+  | { readonly kind: 'mg-saucers-whacked-at-least'; readonly target: number }
+  | { readonly kind: 'mg-imp-essence-left-at-least'; readonly target: number }
+  | { readonly kind: 'mg-auction-chains-accepted-at-least'; readonly target: number }
+  | { readonly kind: 'mg-auction-end-chains-at-most'; readonly target: number }
+  | { readonly kind: 'mg-last-stand-survivors-at-least'; readonly target: number }
+  | { readonly kind: 'mg-last-stand-survivors-and-zero-crowns'; readonly target: number }
+  | { readonly kind: 'puzzle-no-hint' };
+
+export interface StageStarObjective {
+  readonly star: 1 | 2 | 3;
+  readonly label: string;
+  readonly rule: StarObjectiveRule;
+}
+
+export interface StarMilestoneDef {
+  readonly id: string;
+  readonly requiredStars: number;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly rewardAmber: number;
+  readonly grantRelicId?: string;
+  readonly relicFallbackAmber?: number;
+  readonly grantPodId?: string;
+  readonly podFallbackAmber?: number;
+  readonly grantCards?: readonly string[];
+  readonly randomVaultDraws?: number;
+  readonly unlockDualRelicAwaken?: boolean;
+  readonly unlockSandboxTuner?: boolean;
+  readonly unlockedPodNote?: string;
+}
+
+export interface ChapterStarChestDef {
+  readonly chapter: CampaignChapterId;
+  readonly requiredChapterStars: number;
+  readonly title: string;
+  readonly rewardAmber: number;
+  readonly grantCards: readonly string[];
 }
 
 export interface HousePod {
@@ -346,6 +529,8 @@ export interface HousePod {
   readonly unlockSource: 'initial' | 'stage' | 'shop';
   readonly shopPrice?: number;
   readonly unlockStageId?: string;
+  /** Optional total campaign stars required before purchasing in Ekwidon's Workshop. */
+  readonly requiredStars?: number;
 }
 
 export interface RelicDef {
@@ -408,6 +593,18 @@ export interface StageConfig {
   readonly enemyCards: readonly string[];
   readonly firstRewardAmber: number;
   readonly repeatRewardAmber: number;
+  /** Progressive bonus Crystal Æmber awarded once upon reaching ★2. */
+  readonly star2RewardAmber?: number;
+  /** Progressive bonus Crystal Æmber awarded once upon reaching ★3. */
+  readonly star3RewardAmber?: number;
+  /** Signature bonus card added to `ownedBonusCards` upon first ★3 mastery. */
+  readonly star3BonusCard?: string;
+  /** Explicit 3-star objectives (★1 win + ★2 tactical action + ★3 mastery challenge). */
+  readonly starObjectives?: readonly [StageStarObjective, StageStarObjective, StageStarObjective];
+  /** Total campaign stars required to enter this stage (0 / undefined = no star gate). */
+  readonly requiredStars?: number;
+  /** True for bonus Star Master Trials hosted inside the Arcade Hall (outside the 52 map pins). */
+  readonly isMasterTrial?: boolean;
   readonly unlockPodId?: string;
   readonly unlockSystem?: SystemUnlockId;
   readonly matchConfig: BattleMatchConfig;
@@ -428,6 +625,10 @@ export interface ChapterMeta {
 
 export interface StageClearRecord {
   readonly stars: 1 | 2 | 3;
+  /** Cumulative completion mask for [★1, ★2, ★3] objectives across replays. */
+  readonly objectiveMask?: readonly [boolean, boolean, boolean];
+  /** Highest star reward tier (1..3) whose one-time progressive bonus has been paid out. */
+  readonly claimedStars?: 1 | 2 | 3;
   readonly bestTurns: number;
   readonly clears: number;
 }
@@ -439,16 +640,24 @@ export interface CampaignSaveState {
   unlockedPodIds: string[];
   /** Per-pod custom card overrides created in the Pod Tuner (4-3). */
   customPodCards: Record<string, string[]>;
-  /** Extra single cards drawn from Vault Crates for tuning. */
+  /** Extra single cards drawn from Vault Crates or earned via 3★ Mastery / Star Milestones. */
   ownedBonusCards: string[];
   ownedRelicIds: string[];
   equippedRelicIds: string[];
   awakenedRelicId: string | null;
+  /** Supports Dual Awakened Relics once the 125★ Star Milestone is claimed. */
+  awakenedRelicIds?: string[];
   unlockedSystems: SystemUnlockId[];
   /** Currently selected 3 pod IDs for standard 3-house battles. */
   activeLoadoutPodIds: string[];
   loreStamps: string[];
   battleSpeed: 1 | 2;
+  /** Claimed Star Road milestone IDs (`ms-8` .. `ms-156`). */
+  claimedStarMilestoneIds?: string[];
+  /** Claimed Full-Star Chapter Chest chapter numbers (`1..8`). */
+  claimedChapterChestIds?: CampaignChapterId[];
+  /** Unlocked at 156★ Full Mastery: Pod Tuner may freely use any legal card from all 370 cards. */
+  sandboxTunerUnlocked?: boolean;
 }
 
 /* ==================== Campaign map port ==================== */

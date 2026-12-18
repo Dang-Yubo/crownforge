@@ -1,4 +1,4 @@
-import type { BattleMatchConfig, InitialSideSetup } from '../shared/campaign-contracts.ts';
+import type { BattleMatchConfig, BattleMatchStats, InitialSideSetup } from '../shared/campaign-contracts.ts';
 import { KEYFORGE_HOUSES, type HouseId, type KeyforgeCard } from '../shared/keyforge-cards.ts';
 import { getCardHandler, type CardEngineApi, type PromptOptions } from './cards/index.ts';
 import {
@@ -27,6 +27,150 @@ export const SHARD_LABEL: Record<1 | 2 | 3, string> = {
   2: '右翼碎片',
   3: '中央核心（王冠圆满！）',
 };
+
+const seenArchiveUidsByState = new WeakMap<BattleState, Set<string>>();
+const initialDefenderUidsByState = new WeakMap<BattleState, Set<string>>();
+const aiEnteredCheckByState = new WeakMap<BattleState, boolean>();
+
+export function ensureMatchStats(state: BattleState): BattleMatchStats {
+  if (!state.matchStats) {
+    state.matchStats = {
+      turns: state.turn,
+      playerCrowns: state.players.player.crowns,
+      aiCrowns: state.players.ai.crowns,
+      playerAmber: state.players.player.amber,
+      aiAmber: state.players.ai.amber,
+      playerChains: state.players.player.chains,
+      reapCount: 0,
+      fightCount: 0,
+      enemiesDestroyed: 0,
+      enemiesDestroyedInFight: 0,
+      enemyArmoredOrTauntDestroyed: 0,
+      enemyArtifactsDestroyed: 0,
+      friendlyCreaturesLost: 0,
+      actionCardsPlayed: 0,
+      creaturesPlayed: 0,
+      artifactsPlayed: 0,
+      upgradesPlayed: 0,
+      artifactActivations: 0,
+      creatureActionActivations: 0,
+      cardsDiscarded: 0,
+      distinctHousesDeclared: [],
+      distinctHousesPlayed: [],
+      amberGainedThisTurn: 0,
+      maxAmberInSingleTurn: 0,
+      maxCardsInSingleTurn: 0,
+      maxBattlelineCount: state.players.player.battleline.length,
+      creatureBonusAmberTriggers: 0,
+      amberStolen: 0,
+      amberCaptured: 0,
+      capturedAmberRecovered: 0,
+      damageHealed: 0,
+      cardsArchived: 0,
+      enemyChecksDenied: 0,
+      maxChainsHeld: state.players.player.chains,
+      foreignCardsInAiArchiveAtEnd: 0,
+      blackmarketTaxLeaks: 0,
+      quantumSurgeDraws: 0,
+      orbitalScanReadies: 0,
+      soulTaxLosses: 0,
+      holyBlessingGains: 0,
+      vaultsOpened: 0,
+      bowlingKills: 0,
+      bowlingTripleKills: 0,
+      fogRevealedCount: 0,
+      minecartPlayerJackpots: 0,
+      minecartFinalPos: 0,
+      timeLoopArchivedSurvived: 0,
+      saucersWhacked: 0,
+      impEssenceLeft: 0,
+      chainsAuctionAcceptedMaxChains: 0,
+      lastStandInitialSurvivors: state.players.player.battleline.length,
+      puzzleHintUsed: false,
+    };
+  }
+  return state.matchStats;
+}
+
+export function markPuzzleHintUsed(state: BattleState): void {
+  ensureMatchStats(state).puzzleHintUsed = true;
+}
+
+function syncNewPlayerArchives(state: BattleState): void {
+  const stats = ensureMatchStats(state);
+  let seen = seenArchiveUidsByState.get(state);
+  if (!seen) {
+    seen = new Set<string>();
+    seenArchiveUidsByState.set(state, seen);
+  }
+  for (const inst of state.players.player.archive) {
+    if (!seen.has(inst.uid)) {
+      seen.add(inst.uid);
+      stats.cardsArchived += 1;
+    }
+  }
+}
+
+/** Returns a fresh, synchronized snapshot of `BattleMatchStats` for live HUD & victory evaluation. */
+export function getBattleMatchStats(state: BattleState): BattleMatchStats {
+  syncNewPlayerArchives(state);
+  const stats = ensureMatchStats(state);
+  const p = state.players.player;
+  const ai = state.players.ai;
+  const bag = state.customState ?? {};
+
+  stats.turns = state.turn;
+  stats.playerCrowns = p.crowns;
+  stats.aiCrowns = ai.crowns;
+  stats.playerAmber = p.amber;
+  stats.aiAmber = ai.amber;
+  stats.playerChains = p.chains;
+  stats.maxBattlelineCount = Math.max(stats.maxBattlelineCount, p.battleline.length);
+  stats.maxChainsHeld = Math.max(stats.maxChainsHeld, p.chains);
+
+  const aiForeign = ai.archiveForeignOwners ?? {};
+  stats.foreignCardsInAiArchiveAtEnd = ai.archive.filter(
+    (c) => (aiForeign[c.uid] ?? c.owner) === 'player',
+  ).length;
+
+  const initDefenders = initialDefenderUidsByState.get(state);
+  if (initDefenders && initDefenders.size > 0) {
+    stats.lastStandInitialSurvivors = p.battleline.filter((c) => initDefenders.has(c.uid)).length;
+  } else {
+    stats.lastStandInitialSurvivors = p.battleline.length;
+  }
+
+  if (typeof bag.vaultCratesOpened === 'number') stats.vaultsOpened = bag.vaultCratesOpened;
+  if (typeof bag.bowlingTotalKills === 'number') stats.bowlingKills = bag.bowlingTotalKills;
+  if (typeof bag.bowlingTripleKills === 'number') stats.bowlingTripleKills = bag.bowlingTripleKills;
+  if (Array.isArray(bag.fogTotalEverRevealedUids)) {
+    stats.fogRevealedCount = bag.fogTotalEverRevealedUids.length;
+  } else if (Array.isArray(bag.fogRevealedUids)) {
+    stats.fogRevealedCount = Math.max(stats.fogRevealedCount, bag.fogRevealedUids.length);
+  }
+  if (typeof bag.minecartPlayerJackpots === 'number') {
+    stats.minecartPlayerJackpots = bag.minecartPlayerJackpots;
+  }
+  if (typeof bag.cartPos === 'number') stats.minecartFinalPos = bag.cartPos;
+  if (typeof bag.timeLoopArchivedSurvived === 'number') {
+    stats.timeLoopArchivedSurvived = bag.timeLoopArchivedSurvived;
+  }
+  if (typeof bag.saucersDestroyed === 'number') stats.saucersWhacked = bag.saucersDestroyed;
+  if (typeof bag.essenceBudget === 'number') stats.impEssenceLeft = bag.essenceBudget;
+  if (typeof bag.auctionChainsAcceptedTotal === 'number') {
+    stats.chainsAuctionAcceptedMaxChains = bag.auctionChainsAcceptedTotal;
+  }
+
+  const pendingCheckDenial =
+    Boolean(aiEnteredCheckByState.get(state)) && state.activeSide === 'player' && !isInCheck(state, 'ai') ? 1 : 0;
+
+  return {
+    ...stats,
+    distinctHousesDeclared: [...stats.distinctHousesDeclared],
+    distinctHousesPlayed: [...stats.distinctHousesPlayed],
+    enemyChecksDenied: stats.enemyChecksDenied + pendingCheckDenial,
+  };
+}
 
 /** Maximum creatures allowed on one player's battleline at a time (default). */
 export const MAX_BATTLELINE_CREATURES = 9;
@@ -717,6 +861,11 @@ function gainAmber(
     return 0;
   }
   state.players[side].amber += adjusted;
+  if (side === 'player') {
+    const stats = ensureMatchStats(state);
+    stats.amberGainedThisTurn += adjusted;
+    stats.maxAmberInSingleTurn = Math.max(stats.maxAmberInSingleTurn, stats.amberGainedThisTurn);
+  }
   state.fxQueue.push({
     kind: 'amber-gain',
     toSide: side,
@@ -772,6 +921,12 @@ function stealAmber(state: BattleState, thiefSide: PlayerSide, amount: number): 
       addLog(state, victimSide, `「以太蜘蛛」拦截了${sideLabel(thiefSide)}窃取的 ${actual} 琥珀！`, 'amber');
     } else {
       state.players[thiefSide].amber += actual;
+      if (thiefSide === 'player') {
+        const stats = ensureMatchStats(state);
+        stats.amberStolen += actual;
+        stats.amberGainedThisTurn += actual;
+        stats.maxAmberInSingleTurn = Math.max(stats.maxAmberInSingleTurn, stats.amberGainedThisTurn);
+      }
       state.fxQueue.push({ kind: 'amber-gain', toSide: thiefSide, amount: actual, fromKind: 'steal' });
       addLog(state, thiefSide, `${sideLabel(thiefSide)}从${sideLabel(victimSide)}处窃取了 ${actual} 琥珀。`, 'amber');
     }
@@ -791,6 +946,9 @@ function captureAmber(
   if (actual > 0) {
     state.players[victimSide].amber -= actual;
     cr.capturedAmber += actual;
+    if (captorSide === 'player' && victimSide === 'ai') {
+      ensureMatchStats(state).amberCaptured += actual;
+    }
     state.fxQueue.push({ kind: 'amber-capture', fromSide: victimSide, toSide: captorSide, targetUid: cr.uid, amount: actual });
     addLog(state, captorSide, `「${cr.card.name}」抢占了${sideLabel(victimSide)}的 ${actual} 琥珀。`, 'amber');
   }
@@ -801,6 +959,10 @@ function gainChains(state: BattleState, side: PlayerSide, amount: number): void 
   const p = state.players[side];
   const before = p.chains;
   p.chains = Math.min(24, p.chains + amount);
+  if (side === 'player') {
+    const stats = ensureMatchStats(state);
+    stats.maxChainsHeld = Math.max(stats.maxChainsHeld, p.chains);
+  }
   if (p.chains > before) {
     state.fxQueue.push({ kind: 'chain-fx', side, delta: p.chains - before });
   }
@@ -826,6 +988,21 @@ function notifyAnyCreatureDestroyed(
   killerSide?: PlayerSide,
   inFight?: boolean,
 ): void {
+  const stats = ensureMatchStats(state);
+  if (ownerSide === 'ai') {
+    stats.enemiesDestroyed += 1;
+    if (inFight && killerSide === 'player') {
+      stats.enemiesDestroyedInFight += 1;
+    }
+    const hadArmor = getCreatureArmor(state, 'ai', cr) > 0;
+    const hadTaunt = creatureKeywords(cr, state, 'ai').taunt;
+    if (hadArmor || hadTaunt) {
+      stats.enemyArmoredOrTauntDestroyed += 1;
+    }
+  } else {
+    stats.friendlyCreaturesLost += 1;
+  }
+
   const oppOfDead = otherSide(ownerSide);
   // 080 攫魂车 (either player controls): owner of destroyed creature gains 1 Æmber
   for (const s of ['player', 'ai'] as const) {
@@ -965,9 +1142,16 @@ function removeCreatureFromPlay(
   // Return captured Æmber to opponent of controller
   if (cr.capturedAmber > 0) {
     const oppSide = otherSide(targetSide);
-    state.players[oppSide].amber += cr.capturedAmber;
-    state.fxQueue.push({ kind: 'amber-gain', toSide: oppSide, amount: cr.capturedAmber, fromKind: 'effect', sourceUid: cr.uid });
-    addLog(state, oppSide, `「${cr.card.name}」离场，其上抢占的 ${cr.capturedAmber} 琥珀归还给${sideLabel(oppSide)}。`, 'amber');
+    const recovered = cr.capturedAmber;
+    state.players[oppSide].amber += recovered;
+    if (oppSide === 'player') {
+      const stats = ensureMatchStats(state);
+      stats.capturedAmberRecovered += recovered;
+      stats.amberGainedThisTurn += recovered;
+      stats.maxAmberInSingleTurn = Math.max(stats.maxAmberInSingleTurn, stats.amberGainedThisTurn);
+    }
+    state.fxQueue.push({ kind: 'amber-gain', toSide: oppSide, amount: recovered, fromKind: 'effect', sourceUid: cr.uid });
+    addLog(state, oppSide, `「${cr.card.name}」离场，其上抢占的 ${recovered} 琥珀归还给${sideLabel(oppSide)}。`, 'amber');
     cr.capturedAmber = 0;
   }
 
@@ -1024,6 +1208,10 @@ function removeArtifactFromPlay(
   // Leaves play hook BEFORE splicing (132 斯潘格勒之盒 reads storedCards)
   const lh = getCardHandler(art.card.number);
   if (lh?.onLeavesPlay) lh.onLeavesPlay(engineApi, state, targetSide, art.uid);
+
+  if (targetSide === 'ai' && (destination === 'discard' || destination === 'purge')) {
+    ensureMatchStats(state).enemyArtifactsDestroyed += 1;
+  }
 
   p.artifacts.splice(idx, 1);
 
@@ -1123,6 +1311,9 @@ function healCreature(cr: CreatureInPlay, maxAmount: number, state?: BattleState
   const healed = Math.min(cr.damage, Math.max(0, maxAmount));
   cr.damage -= healed;
   if (healed > 0 && state && side) {
+    if (side === 'player') {
+      ensureMatchStats(state).damageHealed += healed;
+    }
     state.fxQueue.push({ kind: 'heal', targetUid: cr.uid, targetSide: side, amount: healed });
     for (const hook of getActiveHooks(state)) {
       if (hook.onCreatureHealed) {
@@ -1505,6 +1696,12 @@ export function createBattleState(
     hydrateSideDeckAndZones(state, side, preset, firstPlayer, matchConfig);
   }
 
+  // Seed initial archive & defender sets BEFORE match-start hooks so pre-placed setup cards don't inflate player action counts
+  seenArchiveUidsByState.set(state, new Set(state.players.player.archive.map((c) => c.uid)));
+  initialDefenderUidsByState.set(state, new Set(state.players.player.battleline.map((c) => c.uid)));
+  aiEnteredCheckByState.set(state, false);
+  ensureMatchStats(state);
+
   if (matchConfig?.bossTraits?.maxStealPerTurn !== undefined) {
     if (!state.customState) state.customState = {};
     state.customState.stolenFromBossThisTurn = 0;
@@ -1566,6 +1763,12 @@ export function createBattleState(
       state.activeHouse =
         matchConfig?.initialSetup?.activeHouse ??
         (matchConfig?.ignoreHouseRestriction ? null : state.players[state.activeSide].houses[0] ?? null);
+      if (state.activeSide === 'player' && state.activeHouse) {
+        const stats = ensureMatchStats(state);
+        if (!stats.distinctHousesDeclared.includes(state.activeHouse)) {
+          stats.distinctHousesDeclared.push(state.activeHouse);
+        }
+      }
       state.phase = startPhase;
       for (const hook of getActiveHooks(state)) {
         if (hook.onTurnStart) hook.onTurnStart(engineApi, state, state.activeSide);
@@ -1784,6 +1987,10 @@ export function beginTurnStep1(state: BattleState): void {
   p.discardedUntamedThisTurn = false;
   p.forgedKeyThisTurn = false;
 
+  if (side === 'player') {
+    ensureMatchStats(state).amberGainedThisTurn = 0;
+  }
+
   // Reset per-turn armor usage and elusive/temp flags for BOTH sides at start of turn
   for (const s of ['player', 'ai'] as const) {
     for (const cr of state.players[s].battleline) {
@@ -1853,6 +2060,12 @@ export function chooseHouse(state: BattleState, house: HouseId): void {
   const eligible = getEligibleHousesToChoose(state, side);
   if (!eligible.includes(house)) return;
   state.activeHouse = house;
+  if (side === 'player') {
+    const stats = ensureMatchStats(state);
+    if (!stats.distinctHousesDeclared.includes(house)) {
+      stats.distinctHousesDeclared.push(house);
+    }
+  }
   emitVisualEvent(state, {
     kind: 'house',
     side,
@@ -1902,6 +2115,12 @@ export function chooseSecondaryHouse(state: BattleState, house: HouseId): boolea
   if (!eligible.includes(house)) return false;
 
   state.secondaryActiveHouse = house;
+  if (side === 'player') {
+    const stats = ensureMatchStats(state);
+    if (!stats.distinctHousesDeclared.includes(house)) {
+      stats.distinctHousesDeclared.push(house);
+    }
+  }
   emitVisualEvent(state, {
     kind: 'house',
     side,
@@ -1969,6 +2188,9 @@ export function discardHandCard(state: BattleState, side: PlayerSide, uid: strin
   if (!canDiscardHandCard(state, side, inst)) return false;
   p.hand.splice(idx, 1);
   p.discard.push(inst);
+  if (side === 'player') {
+    ensureMatchStats(state).cardsDiscarded += 1;
+  }
   if (state.turn === 1 && side === state.firstPlayer) state.turn1CardsPlayedOrDiscarded += 1;
   if (inst.card.houseId === 'untamed') p.discardedUntamedThisTurn = true; // 354 巨型树懒
   state.fxQueue.push({
@@ -2070,6 +2292,17 @@ function commitPlayHandCard(
   if (inst.card.houseId === 'sanctum') p.sanctumCardsPlayedThisTurn += 1;
 
   const card = inst.card;
+  if (side === 'player') {
+    const stats = ensureMatchStats(state);
+    stats.maxCardsInSingleTurn = Math.max(stats.maxCardsInSingleTurn, p.cardsPlayedThisTurn);
+    if (!stats.distinctHousesPlayed.includes(card.houseId)) {
+      stats.distinctHousesPlayed.push(card.houseId);
+    }
+    if (card.type === '行动') stats.actionCardsPlayed += 1;
+    else if (card.type === '生物') stats.creaturesPlayed += 1;
+    else if (card.type === '神器') stats.artifactsPlayed += 1;
+    else if (card.type === '升级') stats.upgradesPlayed += 1;
+  }
   emitVisualEvent(state, {
     kind: 'card-play',
     side,
@@ -2129,13 +2362,25 @@ function commitPlayHandCard(
     if (flank === 'left') p.battleline.unshift(creature);
     else p.battleline.push(creature);
     p.creaturesPlayedThisTurn += 1;
+    if (side === 'player') {
+      ensureMatchStats(state).maxBattlelineCount = Math.max(
+        ensureMatchStats(state).maxBattlelineCount,
+        p.battleline.length,
+      );
+    }
     state.fxQueue.push({ kind: 'summon', uid: creature.uid, side, cardType: '生物' });
 
     // Trigger enter-play & creature-played listeners!
-    if (p.fullMoonActive) gainAmber(state, side, 1, '「满月」效果');
+    if (p.fullMoonActive) {
+      const gained = gainAmber(state, side, 1, '「满月」效果');
+      if (side === 'player' && gained > 0) ensureMatchStats(state).creatureBonusAmberTriggers += 1;
+    }
     // 367 猎手森巫: each time you play another creature, gain 1 Æmber
     const witches = p.battleline.filter((c) => c.uid !== creature.uid && c.card.number === '367').length;
-    if (witches > 0) gainAmber(state, side, witches, '「猎手森巫」召唤奖励');
+    if (witches > 0) {
+      const gained = gainAmber(state, side, witches, '「猎手森巫」召唤奖励');
+      if (side === 'player' && gained > 0) ensureMatchStats(state).creatureBonusAmberTriggers += witches;
+    }
     // 366 泰莉嘉 on opponent's board: each time opponent plays a creature, gain 1 Æmber
     const teligas = opp.battleline.filter((c) => c.card.number === '366').length;
     if (teligas > 0) gainAmber(state, oppSide, teligas, '「泰莉嘉」响应敌方入场');
@@ -2410,6 +2655,9 @@ export function reapWithCreature(state: BattleState, side: PlayerSide, uid: stri
   const isFirstUse = !cr.usedThisTurn;
   cr.usedThisTurn = true;
   p.creaturesUsedThisTurn += 1;
+  if (side === 'player') {
+    ensureMatchStats(state).reapCount += 1;
+  }
   consumeOffHouseUseAllowance(state, side, cr.card.houseId);
   recordRuleOfSix(state, cr.card.name);
 
@@ -2529,6 +2777,9 @@ function resolveFight(state: BattleState, attackerSide: PlayerSide, attacker: Cr
   const isFirstUse = !attacker.usedThisTurn;
   attacker.usedThisTurn = true;
   p.creaturesUsedThisTurn += 1;
+  if (attackerSide === 'player') {
+    ensureMatchStats(state).fightCount += 1;
+  }
   consumeOffHouseUseAllowance(state, attackerSide, attacker.card.houseId);
   recordRuleOfSix(state, attacker.card.name);
 
@@ -2682,6 +2933,9 @@ export function useCreatureAction(state: BattleState, side: PlayerSide, uid: str
   }
 
   const h = getCardHandler(cr.card.number);
+  if (side === 'player') {
+    ensureMatchStats(state).creatureActionActivations += 1;
+  }
   const actLabel: '行动' | '万能' = creatureHasOmni(cr) ? '万能' : '行动';
   state.fxQueue.push({ kind: 'card-activate', side, uid: cr.uid, cardNumber: cr.card.number, cardName: cr.card.name, actionType: actLabel });
   emitVisualEvent(state, {
@@ -2724,6 +2978,9 @@ export function useArtifactAction(state: BattleState, side: PlayerSide, uid: str
   }
 
   art.exhausted = true;
+  if (side === 'player') {
+    ensureMatchStats(state).artifactActivations += 1;
+  }
   consumeOffHouseUseAllowance(state, side, art.card.houseId);
   recordRuleOfSix(state, art.card.name);
 
@@ -2988,7 +3245,26 @@ export function endTurn(state: BattleState): void {
   if (isInCheck(state, side)) {
     state.fxQueue.push({ kind: 'check-alert', side });
     addLog(state, side, `⚡ ${sideLabel(side)}报将（Check）！下回合将满足熔铸王冠碎片条件！`, 'forge');
+    if (side === 'ai') {
+      aiEnteredCheckByState.set(state, true);
+    }
+  } else if (side === 'ai') {
+    aiEnteredCheckByState.set(state, false);
   }
+
+  if (side === 'player' && aiEnteredCheckByState.get(state)) {
+    // Check whether Player denied AI's Check during Player's turn (via steal/capture/loss, +cost, or Miasma skip)!
+    const aiCanStillForge =
+      !opp.skipForgeNextTurn &&
+      !opp.artifacts.some((a) => a.card.number === '295') &&
+      isInCheck(state, 'ai');
+    if (!aiCanStillForge) {
+      ensureMatchStats(state).enemyChecksDenied += 1;
+    }
+    aiEnteredCheckByState.set(state, false);
+  }
+
+  syncNewPlayerArchives(state);
 
   const endedSide = side;
   state.activeSide = oppSide;

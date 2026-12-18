@@ -8,14 +8,17 @@ import {
   endTurn,
   evaluateCustomOutcome,
   fightWithCreature,
+  getBattleMatchStats,
   getCreatureArmor,
   getCreaturePower,
   getEngineApi,
   getForgeCost,
   grantTutorialCardsToHand,
+  markPuzzleHintUsed,
   playHandCard,
   reapWithCreature,
   resolveArchiveChoice,
+  resolveMulligan,
   resolvePendingChoice,
   stunCreature,
   useArtifactAction,
@@ -26,6 +29,7 @@ import {
   ALL_CAMPAIGN_STAGES,
   CAMPAIGN_PODS,
   CAMPAIGN_RELICS,
+  MASTER_TRIAL_STAGES,
   STAGE_DIALOGUES,
   VAULT_CRATE_PRICE,
   advanceTutorialOnAction,
@@ -33,17 +37,26 @@ import {
   buyPod,
   buyRelic,
   buyVaultCrate,
+  claimChapterStarChest,
+  claimStarMilestone,
   crackVaultCrate,
   createDefaultCampaignSave,
+  createEmptyMatchStats,
   deployImpOffer,
   dismissTutorialBanner,
   ensureCampaignHooksRegistered,
+  evaluateStageObjectives,
   finishLastStandPrep,
   getActiveTutorialStep,
+  getAwakenedRelicIds,
+  getMaxAwakenedRelics,
   getMaxRelicSlots,
   getPuzzleHint,
   getStageById,
+  getStageStarRewards,
   getStagesByChapter,
+  getStageUnlockStatus,
+  getTotalCampaignStars,
   getTutorialSteps,
   isStageUnlocked,
   isTutorialActionAllowed,
@@ -160,16 +173,51 @@ describe('Gate B · Campaign Pods & 52-Stage Structural Integrity', () => {
       }
     }
 
-    // Verify story cutscenes & painted bust annotations on key campaign milestones
+    // Verify v3.0 literary script comic cutscenes across all 8 chapters (zero prologue spoilers!)
     expect(STAGE_DIALOGUES['1-1']?.openingCutscene?.map((s) => s.image)).toEqual([
-      'images/story/cutscene-starfall.webp',
+      'images/story/cutscene-prologue-rift.webp',
       'images/story/cutscene-logos-rescue.webp',
     ]);
+    expect(STAGE_DIALOGUES['1-1']?.openingCutscene?.[0]?.subcaption).not.toContain('原初');
+    expect(STAGE_DIALOGUES['1-1']?.openingCutscene?.[0]?.subcaption).not.toContain('真王冠');
     expect(STAGE_DIALOGUES['1-2']?.openingCutscene?.[0]?.image).toBe('images/story/cutscene-bear-rescue.webp');
-    expect(STAGE_DIALOGUES['7-1']?.openingCutscene?.[0]?.image).toBe('images/story/cutscene-horsemen-ascent.webp');
-    expect(STAGE_DIALOGUES['7-7']?.openingCutscene?.[0]?.image).toBe('images/story/cutscene-horsemen-ascent.webp');
-    expect(STAGE_DIALOGUES['8-3']?.openingCutscene?.[0]?.image).toBe('images/story/cutscene-starfall.webp');
+    expect(STAGE_DIALOGUES['1-7']?.victoryCutscene?.[0]?.image).toBe('images/story/cutscene-ch1-worldtree.webp');
+    expect(STAGE_DIALOGUES['2-7']?.victoryCutscene?.[0]?.image).toBe('images/story/cutscene-ch2-dragon-forge.webp');
+    expect(STAGE_DIALOGUES['3-7']?.victoryCutscene?.[0]?.image).toBe('images/story/cutscene-ch3-empty-vault.webp');
+    expect(STAGE_DIALOGUES['4-5']?.victoryCutscene?.[0]?.image).toBe('images/story/cutscene-ch4-future-self.webp');
+    expect(STAGE_DIALOGUES['5-7']?.victoryCutscene?.[0]?.image).toBe('images/story/cutscene-ch5-ufo-crash.webp');
+    expect(STAGE_DIALOGUES['6-7']?.victoryCutscene?.[0]?.image).toBe('images/story/cutscene-ch6-airship-ascent.webp');
+    expect(STAGE_DIALOGUES['7-1']?.openingCutscene?.[0]?.image).toBe('images/story/cutscene-ch6-airship-ascent.webp');
+    expect(STAGE_DIALOGUES['7-7']?.victoryCutscene?.[0]?.image).toBe('images/story/cutscene-ch7-horsemen-twist.webp');
+    expect(STAGE_DIALOGUES['8-1']?.openingCutscene?.[0]?.image).toBe('images/story/cutscene-ch8-seven-allies.webp');
+    expect(STAGE_DIALOGUES['8-3']?.victoryCutscene?.[0]?.image).toBe('images/story/cutscene-ch8-amber-rain.webp');
     expect(STAGE_DIALOGUES['1-1']?.preBattle.some((l) => Boolean(l.bustId && l.emotion))).toBe(true);
+
+    // Verify all 52 main stages + 3 Master Trials (55 total) have bespoke 3-star objectives & progressive rewards
+    expect(MASTER_TRIAL_STAGES).toHaveLength(3);
+    for (const stage of [...ALL_CAMPAIGN_STAGES, ...MASTER_TRIAL_STAGES]) {
+      expect(stage.starObjectives, `Stage ${stage.id} missing starObjectives`).toBeDefined();
+      expect(stage.starObjectives).toHaveLength(3);
+      expect(stage.starObjectives![0]!.star).toBe(1);
+      expect(stage.starObjectives![0]!.rule.kind).toBe('win');
+      expect(stage.starObjectives![1]!.star).toBe(2);
+      expect(stage.starObjectives![2]!.star).toBe(3);
+      expect(stage.star2RewardAmber, `Stage ${stage.id} missing star2RewardAmber`).toBeGreaterThan(0);
+      expect(stage.star3RewardAmber, `Stage ${stage.id} missing star3RewardAmber`).toBeGreaterThan(stage.star2RewardAmber!);
+      if (stage.star3BonusCard) {
+        expect(getCardByNumber(stage.star3BonusCard).number).toBe(stage.star3BonusCard);
+      }
+    }
+
+    // Chapter 1 has zero star gates; Chapters 2..8 & Master Trials have ascending star gates
+    for (const ch1Stage of getStagesByChapter(1)) {
+      expect(ch1Stage.requiredStars ?? 0).toBe(0);
+    }
+    expect(getStageById('2-6').requiredStars).toBe(16);
+    expect(getStageById('2-7').requiredStars).toBe(20);
+    expect(getStageById('8-1').requiredStars).toBe(105);
+    expect(getStageById('8-3').requiredStars).toBe(115);
+    expect(MASTER_TRIAL_STAGES.map((t) => t.requiredStars)).toEqual([60, 95, 130]);
   });
 
   it('maintains macro difficulty progression and undulating relief valleys at X-4 minigames', () => {
@@ -244,7 +292,7 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     const c11 = recordStageClear(s11, 3, 1, 0);
     expect(c11.isFirstClear).toBe(true);
     expect(c11.stars).toBe(3);
-    expect(c11.earnedAmber).toBe(s11.firstRewardAmber);
+    expect(c11.earnedAmber).toBe(getStageStarRewards(s11).total3StarAmber);
 
     // 1-2: 2-house deck (24 cards, Logos + Untamed) & unlocks pod-untamed-bear
     const s12 = getStageById('1-2');
@@ -289,7 +337,15 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     expect(toggleEquipRelic('relic-first-spark').equipped).toBe(false);
     expect(toggleEquipRelic('relic-first-spark').equipped).toBe(true);
 
-    // Buy a shop pod
+    // Buy a shop legendary pod: requires 32★ first, then succeeds once >= 32★!
+    expect(buyPod('pod-brobnar-dragon').ok).toBe(false);
+    // Grant 32+ stars & verify star-gated stage unlock + legendary pod purchase
+    expect(getStageUnlockStatus(loadCampaignSave(), getStageById('2-6')).starsMet).toBe(false);
+    for (const st of ALL_CAMPAIGN_STAGES.slice(0, 12)) {
+      recordStageClear(st, st.kind === 'puzzle' ? 1 : 5, 3, 0);
+    }
+    expect(getTotalCampaignStars(loadCampaignSave())).toBeGreaterThanOrEqual(32);
+    expect(getStageUnlockStatus(loadCampaignSave(), getStageById('2-6')).unlocked).toBe(true);
     const buyPodRes = buyPod('pod-brobnar-dragon');
     expect(buyPodRes.ok).toBe(true);
     expect(buyPodRes.save.unlockedPodIds).toContain('pod-brobnar-dragon');
@@ -316,159 +372,302 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     expect(awakenRes.ok).toBe(true);
     expect(awakenRes.save.awakenedRelicId).toBe('relic-first-spark');
   });
+
+  it('supports cumulative star objective completion, retro-diff payouts, Star Milestones, Chapter Chests & Dual Awakening', () => {
+    const stage: StageConfig = {
+      ...getStageById('1-1'),
+      id: '1-1',
+      firstRewardAmber: 40,
+      repeatRewardAmber: 15,
+      star2RewardAmber: 20,
+      star3RewardAmber: 30,
+      star3BonusCard: '145',
+      starObjectives: [
+        { star: 1, label: '通关获胜', rule: { kind: 'win' } },
+        { star: 2, label: '收获至少 2 次', rule: { kind: 'reap-at-least', target: 2 } },
+        { star: 3, label: '发起至少 1 次战斗', rule: { kind: 'fight-at-least', target: 1 } },
+      ],
+    };
+
+    // Run 1: Win with only ★2 objective met (reap=2, fight=0) -> 2★ (40 + 20 = 60 amber)
+    const run1Stats = { ...createEmptyMatchStats(), reapCount: 2, fightCount: 0 };
+    const r1 = recordStageClear(stage, 7, 1, 0, run1Stats);
+    expect(r1.isFirstClear).toBe(true);
+    expect(r1.runStars).toBe(2);
+    expect(r1.stars).toBe(2);
+    expect(r1.objectiveMask).toEqual([true, true, false]);
+    expect(r1.earnedAmber).toBe(60);
+    expect(r1.newlyGrantedBonusCard).toBeNull();
+
+    // Run 2: Replay focusing ONLY on ★3 objective (reap=0, fight=1) -> merges to [true,true,true] = 3★!
+    const run2Stats = { ...createEmptyMatchStats(), reapCount: 0, fightCount: 1 };
+    const r2 = recordStageClear(stage, 7, 1, 0, run2Stats);
+    expect(r2.isFirstClear).toBe(false);
+    expect(r2.runStars).toBe(2);
+    expect(r2.stars).toBe(3);
+    expect(r2.objectiveMask).toEqual([true, true, true]);
+    // Replay base (15) + Star 3 retro-diff (30) = 45 amber, plus bonus card '145'!
+    expect(r2.earnedAmber).toBe(45);
+    expect(r2.newlyGrantedBonusCard).toBe('145');
+    expect(r2.save.ownedBonusCards).toContain('145');
+
+    // Clear all Ch1 stages at 3★ (7 × 3 = 21★) -> claim ms-8, ms-18 & Ch1 Full-Star Chest!
+    for (const st of getStagesByChapter(1)) {
+      recordStageClear(st, st.kind === 'puzzle' ? 1 : 5, 3, 0);
+    }
+    expect(getTotalCampaignStars(loadCampaignSave())).toBe(21);
+
+    const ms8 = claimStarMilestone('ms-8');
+    expect(ms8.ok).toBe(true);
+    expect(ms8.grantedCards).toHaveLength(3);
+    expect(claimStarMilestone('ms-8').ok).toBe(false); // no double claim
+
+    const ms18 = claimStarMilestone('ms-18');
+    expect(ms18.ok).toBe(true);
+    expect(ms18.grantedRelicId).toBe('relic-bear-flute-charm');
+
+    const ch1Chest = claimChapterStarChest(1);
+    expect(ch1Chest.ok).toBe(true);
+    expect(claimChapterStarChest(1).ok).toBe(false);
+
+    // Dual relic awakening unlocked via ms-125
+    const richSave = loadCampaignSave();
+    for (const st of ALL_CAMPAIGN_STAGES.slice(0, 44)) {
+      richSave.clearedStages[st.id] = { stars: 3, bestTurns: 5, clears: 1 };
+    }
+    richSave.unlockedSystems.push('relic-awaken');
+    richSave.ownedRelicIds.push('relic-first-spark', 'relic-bear-flute-charm');
+    saveCampaignSave(richSave);
+
+    expect(getTotalCampaignStars(loadCampaignSave())).toBeGreaterThanOrEqual(125);
+    const ms125 = claimStarMilestone('ms-125');
+    expect(ms125.ok).toBe(true);
+    expect(getMaxAwakenedRelics(ms125.save)).toBe(2);
+
+    setAwakenedRelic('relic-first-spark');
+    const aw2 = setAwakenedRelic('relic-bear-flute-charm');
+    expect(getAwakenedRelicIds(aw2.save)).toEqual(['relic-first-spark', 'relic-bear-flute-charm']);
+  });
 });
 
 /* ============================================================================
- * 3. Tutorial Coach Progression (`tut-1-1` through `tut-1-5`)
- *    Batch-Dealt Hands, drawPerTurnCap & Hard-Locked strictLock Enforcement
+ * 3. Tutorial Coach Progression (`tut-1-1` through `tut-1-5` + Ch2–7 Micro-Tips)
+ *    Zero-Jargon Pure-Creature 1-1 -> House & Action 1-2 -> Artifact & Discard 1-3 -> Upgrade 1-5
  * ============================================================================ */
 
 describe('Gate B · Tutorial Coach Micro-Step Pedagogy', () => {
-  it('runs 1-1 end-to-end with 1-card opening hand, strictLock, grantCardsToHand batching & drawPerTurnCap: 1', () => {
-    expect(getTutorialSteps('tut-1-1')).toHaveLength(6);
+  it('runs 1-1 end-to-end as a 10-step center-modal pure-creature walkthrough earning 3★', () => {
+    expect(getTutorialSteps('tut-1-1')).toHaveLength(10);
     const state = createStageBattle('1-1');
 
-    // Starts with ONLY 1 card (#124 Dual Bolt), 1 Æmber, auto-chosen Logos, and 1 AI Dust Pixie (#351) on board
     expect(state.phase).toBe('main');
     expect(state.activeHouse).toBe('logos');
-    expect(state.players.player.amber).toBe(1);
-    expect(state.players.player.hand.map((c) => c.card.number)).toEqual(['124']);
+    expect(state.players.player.amber).toBe(2);
+    expect(state.players.player.hand.map((c) => c.card.number)).toEqual(['139']);
     expect(state.players.ai.battleline.map((c) => c.card.number)).toEqual(['351']);
 
-    // Step 1 strictLock blocks end-turn, discard, and wrong card play
-    expect(getActiveTutorialStep(state)?.highlightCardNumber).toBe('124');
-    expect(getActiveTutorialStep(state)?.strictLock).toBe(true);
-    expect(isTutorialActionAllowed(state, { kind: 'end-turn' }).allowed).toBe(false);
-    expect(isTutorialActionAllowed(state, { kind: 'discard', cardNumber: '124' }).allowed).toBe(false);
+    // Step 0: Manual concept briefing ("怎么赢？琥珀与王冠碎片") blocks actions until acknowledged
+    expect(getActiveTutorialStep(state)?.completeOn).toBe('manual');
     expect(isTutorialActionAllowed(state, { kind: 'play', cardNumber: '139' }).allowed).toBe(false);
-    expect(isTutorialActionAllowed(state, { kind: 'play', cardNumber: '124' }).allowed).toBe(true);
+    expect(advanceTutorialOnAction(state, 'manual')).toBe(true);
 
-    // Engine also enforces strictLock via checkActionAttempt
-    endTurn(state);
-    expect(state.turn).toBe(1);
-
-    // Play #124 Dual Bolt -> target AI's #351 -> resolves pending -> advances to Step 2 & grants #139!
-    const dualBoltUid = state.players.player.hand[0]!.uid;
-    expect(playHandCard(state, 'player', dualBoltUid)).toBe(true);
-    expect(state.pending?.kind).toBe('creature-target');
-    resolvePendingChoice(state, state.players.ai.battleline[0]!.uid);
-
-    expect(state.players.player.amber).toBe(2);
-    expect(state.players.ai.battleline).toHaveLength(0);
+    // Step 1: Play #139 Doc Bookton
     expect(getActiveTutorialStep(state)?.highlightCardNumber).toBe('139');
-    expect(state.players.player.hand.map((c) => c.card.number)).toEqual(['139']);
-    expect(state.customState?.grantedTutorialSteps).toEqual(['tut-1-1-2']);
-
-    // Step 2: Play #139 Doc Bookton -> advances to Step 3 (end-turn)
+    expect(isTutorialActionAllowed(state, { kind: 'end-turn' }).allowed).toBe(false);
+    expect(isTutorialActionAllowed(state, { kind: 'play', cardNumber: '139' }).allowed).toBe(true);
     expect(playHandCard(state, 'player', state.players.player.hand[0]!.uid)).toBe(true);
     expect(state.players.player.battleline.map((c) => c.card.number)).toEqual(['139']);
+
+    // Step 2: End Turn 1 -> draws #144 Quixo and readies #139
     expect(getActiveTutorialStep(state)?.highlightAction).toBe('end-turn');
-    expect(isTutorialActionAllowed(state, { kind: 'reap', cardNumber: '139' }).allowed).toBe(false);
-    expect(isTutorialActionAllowed(state, { kind: 'end-turn' }).allowed).toBe(true);
-
-    // Step 3: End Turn 1 -> drawPerTurnCap: 1 draws ONLY 1 card (#110) despite baseHandLimit: 3!
     endTurn(state);
-    expect(state.players.player.hand.map((c) => c.card.number)).toEqual(['110']);
-    expect(state.players.player.battleline[0]!.exhausted).toBe(false);
-    expect(getActiveTutorialStep(state)?.highlightAction).toBe('reap');
-
-    // AI Turn 2 (gentle skip -> back to Player Turn 3)
+    expect(state.players.player.hand.map((c) => c.card.number)).toEqual(['144']);
     if (state.phase === 'choose-house') chooseHouse(state, 'untamed');
     endTurn(state);
-    expect(state.activeSide).toBe('player');
-    expect(state.phase).toBe('main');
 
-    // Step 4: strictLock requires reaping #139 (blocks playing #110 early)
-    expect(isTutorialActionAllowed(state, { kind: 'play', cardNumber: '110' }).allowed).toBe(false);
-    expect(isTutorialActionAllowed(state, { kind: 'reap', cardNumber: '139' }).allowed).toBe(true);
-    expect(reapWithCreature(state, 'player', state.players.player.battleline[0]!.uid)).toBe(true);
+    // Step 3: Reap #139 Doc Bookton (+1 amber -> 3)
+    expect(getActiveTutorialStep(state)?.highlightAction).toBe('reap');
+    const docUid = state.players.player.battleline.find((c) => c.card.number === '139')!.uid;
+    expect(reapWithCreature(state, 'player', docUid)).toBe(true);
     expect(state.players.player.amber).toBe(3);
-    expect(state.players.player.hand.map((c) => c.card.number)).toContain('110');
-    expect(getActiveTutorialStep(state)?.highlightCardNumber).toBe('110');
 
-    // Step 5: Play #110 Foggify -> 4 Æmber (Check!) -> advances to Step 6 (end-turn)
-    const foggifyUid = state.players.player.hand.find((c) => c.card.number === '110')!.uid;
-    expect(playHandCard(state, 'player', foggifyUid)).toBe(true);
-    expect(state.players.player.amber).toBe(4);
+    // Step 4: Deploy #144 Quixo onto flank (includes flank pendingGuide)
+    expect(getActiveTutorialStep(state)?.highlightCardNumber).toBe('144');
+    expect(getActiveTutorialStep(state)?.pendingGuides?.some((g) => g.pendingKind === 'flank')).toBe(true);
+    const quixoHandUid = state.players.player.hand.find((c) => c.card.number === '144')!.uid;
+    expect(playHandCard(state, 'player', quixoHandUid, 'right')).toBe(true);
+
+    // Step 5: End Turn 3 -> AI Turn 4 -> Player Turn 5
     expect(getActiveTutorialStep(state)?.highlightAction).toBe('end-turn');
+    endTurn(state);
+    if (state.phase === 'choose-house') chooseHouse(state, 'untamed');
+    endTurn(state);
 
-    // Step 6: End Turn 3 -> Tutorial done, AI Turn 4 passes, Player Turn 5 Step 1 auto-forges Crown #1 -> WIN!
+    // Step 6: Fight AI's #351 Dust Pixie with #144 Quixo
+    expect(getActiveTutorialStep(state)?.highlightAction).toBe('fight');
+    const quixoBoardUid = state.players.player.battleline.find((c) => c.card.number === '144')!.uid;
+    expect(fightWithCreature(state, 'player', quixoBoardUid, state.players.ai.battleline[0]!.uid)).toBe(true);
+
+    // Step 7: Reap #139 -> 4/4 Amber
+    expect(getActiveTutorialStep(state)?.highlightAction).toBe('reap');
+    expect(reapWithCreature(state, 'player', docUid)).toBe(true);
+    expect(state.players.player.amber).toBe(4);
+
+    // Step 8: Manual Check & Auto-Forge explanation -> Step 9: End Turn -> WIN with 3/3 ★!
+    expect(getActiveTutorialStep(state)?.completeOn).toBe('manual');
+    expect(advanceTutorialOnAction(state, 'manual')).toBe(true);
+    expect(getActiveTutorialStep(state)?.highlightAction).toBe('end-turn');
     endTurn(state);
     expect(getActiveTutorialStep(state)).toBeNull();
     if (state.phase === 'choose-house') chooseHouse(state, 'untamed');
     endTurn(state);
+
     expect(state.winner).toBe('player');
     expect(state.players.player.crowns).toBe(1);
+    expect(evaluateStageObjectives(getStageById('1-1'), getBattleMatchStats(state), true).map((o) => o.met)).toEqual([true, true, true]);
   });
 
-  it('runs 1-2 with 2-card hand, strict house/target lock, batch grant [#360, #351], plus 1-3 discard lock & 1-5 dismiss', () => {
-    // tut-1-2 end-to-end
+  it('runs 1-2 ALL THE WAY to 2-Crown 3★ Victory (16 guided steps + pendingGuides), plus 1-3, 1-5 & Ch2–7 micro-tips', () => {
+    expect(getTutorialSteps('tut-1-2')).toHaveLength(16);
     const s12 = createStageBattle('1-2');
     expect(s12.phase).toBe('choose-house');
-    expect(s12.players.player.hand.map((c) => c.card.number)).toEqual(['338', '139']);
-    expect(s12.players.ai.battleline.map((c) => c.card.number)).toEqual(['136', '138']);
 
-    // Step 1: strictLock allows ONLY 'untamed', blocks 'logos'
+    // Turn 1: Step 1 Choose Untamed
     expect(isTutorialActionAllowed(s12, { kind: 'choose-house', house: 'logos' }).allowed).toBe(false);
-    expect(isTutorialActionAllowed(s12, { kind: 'choose-house', house: 'untamed' }).allowed).toBe(true);
-    chooseHouse(s12, 'logos');
-    expect(s12.phase).toBe('choose-house');
     chooseHouse(s12, 'untamed');
-    expect(s12.phase).toBe('main');
 
-    // Step 2: Play #338 Vigor targeting injured #345 Ancient Bear -> grants ['360', '351']!
-    expect(getActiveTutorialStep(s12)?.highlightCardNumber).toBe('338');
-    expect(isTutorialActionAllowed(s12, { kind: 'target-creature', cardNumber: '136' }).allowed).toBe(false);
-    expect(isTutorialActionAllowed(s12, { kind: 'target-creature', cardNumber: '345' }).allowed).toBe(true);
+    // Step 2: Play #338 Vigor (has creature-target pendingGuide) -> Heal #345 Ancient Bear -> 3 Amber
+    expect(getActiveTutorialStep(s12)?.pendingGuides?.some((g) => g.pendingKind === 'creature-target')).toBe(true);
     const vigorUid = s12.players.player.hand.find((c) => c.card.number === '338')!.uid;
     expect(playHandCard(s12, 'player', vigorUid)).toBe(true);
     const bear = s12.players.player.battleline.find((c) => c.card.number === '345')!;
     resolvePendingChoice(s12, bear.uid);
     expect(bear.damage).toBe(0);
-    expect(s12.players.player.amber).toBe(3); // 1 start + 1 printed + 1 full-3-heal bonus!
+    expect(s12.players.player.amber).toBe(3);
 
-    // Step 3: Batch grant delivered #360 & #351; play #360 Mighty Tiger -> blast #136
-    expect(s12.players.player.hand.map((c) => c.card.number)).toEqual(['139', '360', '351']);
-    expect(getActiveTutorialStep(s12)?.highlightCardNumber).toBe('360');
-    const tigerUid = s12.players.player.hand.find((c) => c.card.number === '360')!.uid;
-    expect(playHandCard(s12, 'player', tigerUid, 'right')).toBe(true);
-    const enemy136 = s12.players.ai.battleline.find((c) => c.card.number === '136')!;
-    resolvePendingChoice(s12, enemy136.uid);
+    // Step 3: Play #360 Mighty Tiger (has BOTH flank & creature-target 4-dmg pendingGuides!) -> blast #136
+    const step3 = getActiveTutorialStep(s12)!;
+    expect(step3.highlightCardNumber).toBe('360');
+    expect(step3.pendingGuides?.map((g) => g.pendingKind)).toEqual(['flank', 'creature-target']);
+    expect(playHandCard(s12, 'player', s12.players.player.hand.find((c) => c.card.number === '360')!.uid, 'right')).toBe(true);
+    resolvePendingChoice(s12, s12.players.ai.battleline.find((c) => c.card.number === '136')!.uid);
 
-    // Step 4: Fight remaining enemy #138 with Ancient Bear #345 -> unlocks free play!
+    // Step 4: Play #351 Dust Pixie (+2 printed amber -> 5/5 Check!)
+    expect(getActiveTutorialStep(s12)?.highlightCardNumber).toBe('351');
+    expect(playHandCard(s12, 'player', s12.players.player.hand.find((c) => c.card.number === '351')!.uid, 'right')).toBe(true);
+    expect(s12.players.player.amber).toBe(5);
+
+    // Step 5: Fight #358 with #345 Ancient Bear (Assault 2)
     expect(getActiveTutorialStep(s12)?.highlightAction).toBe('fight');
-    expect(isTutorialActionAllowed(s12, { kind: 'fight', cardNumber: '345' }).allowed).toBe(true);
-    expect(isTutorialActionAllowed(s12, { kind: 'end-turn' }).allowed).toBe(false);
-    const enemy138 = s12.players.ai.battleline.find((c) => c.card.number === '138')!;
-    expect(fightWithCreature(s12, 'player', bear.uid, enemy138.uid)).toBe(true);
-    expect(getActiveTutorialStep(s12)).toBeNull();
-    expect(isTutorialActionAllowed(s12, { kind: 'end-turn' }).allowed).toBe(true);
+    expect(fightWithCreature(s12, 'player', bear.uid, s12.players.ai.battleline.find((c) => c.card.number === '358')!.uid)).toBe(true);
 
-    // tut-1-3: 3-card opening hand -> Step 1 flank play #350 -> Step 2 grants #332 & locks discard #332
+    // Step 6: End Turn 1 -> AI Turn 2 -> Player Turn 3 AUTO-FORGES CROWN #1!
+    expect(getActiveTutorialStep(s12)?.highlightAction).toBe('end-turn');
+    endTurn(s12);
+    if (s12.phase === 'choose-house') chooseHouse(s12, 'untamed');
+    endTurn(s12);
+    expect(s12.players.player.crowns).toBe(1);
+    expect(s12.players.player.amber).toBe(0);
+
+    // Turn 3: Step 7 Switch to House 2 (Logos!)
+    expect(getActiveTutorialStep(s12)?.requiredHouse).toBe('logos');
+    chooseHouse(s12, 'logos');
+
+    // Step 8: Play #110 Foggify (+1 amber) -> Step 9: Play #122 Scrambler Storm (+1 amber -> 2) -> Step 10: Play #139 Doc Bookton
+    expect(playHandCard(s12, 'player', s12.players.player.hand.find((c) => c.card.number === '110')!.uid)).toBe(true);
+    expect(playHandCard(s12, 'player', s12.players.player.hand.find((c) => c.card.number === '122')!.uid)).toBe(true);
+    expect(playHandCard(s12, 'player', s12.players.player.hand.find((c) => c.card.number === '139')!.uid, 'right')).toBe(true);
+    expect(s12.players.player.amber).toBe(2);
+
+    // Step 11: End Turn 3 -> AI Turn 4 -> Player Turn 5
+    expect(getActiveTutorialStep(s12)?.highlightAction).toBe('end-turn');
+    endTurn(s12);
+    if (s12.phase === 'choose-house') chooseHouse(s12, 'untamed');
+    endTurn(s12);
+
+    // Turn 5: Step 12 Switch back to Untamed -> Steps 13..15 Reap Bear, Tiger, Pixie -> 5/5 Check!
+    expect(getActiveTutorialStep(s12)?.requiredHouse).toBe('untamed');
+    chooseHouse(s12, 'untamed');
+    expect(reapWithCreature(s12, 'player', s12.players.player.battleline.find((c) => c.card.number === '345')!.uid)).toBe(true);
+    expect(reapWithCreature(s12, 'player', s12.players.player.battleline.find((c) => c.card.number === '360')!.uid)).toBe(true);
+    expect(reapWithCreature(s12, 'player', s12.players.player.battleline.find((c) => c.card.number === '351')!.uid)).toBe(true);
+    expect(s12.players.player.amber).toBe(5);
+
+    // Step 16: End Turn 5 -> AI Turn 6 -> Player Turn 7 AUTO-FORGES CROWN #2 -> 3/3 ★ VICTORY!
+    expect(getActiveTutorialStep(s12)?.highlightAction).toBe('end-turn');
+    endTurn(s12);
+    expect(getActiveTutorialStep(s12)).toBeNull();
+    if (s12.phase === 'choose-house') chooseHouse(s12, 'untamed');
+    endTurn(s12);
+    expect(s12.winner).toBe('player');
+    expect(s12.players.player.crowns).toBe(2);
+    expect(evaluateStageObjectives(getStageById('1-2'), getBattleMatchStats(s12), true).map((o) => o.met)).toEqual([true, true, true]);
+
+    // tut-1-3: Artifact #129 play -> End Turn -> Choose Logos -> Use Artifact #129 -> Discard granted #109!
     const s13 = createStageBattle('1-3');
-    expect(s13.players.player.hand).toHaveLength(3);
-    expect(getActiveTutorialStep(s13)?.highlightCardNumber).toBe('350');
-    const dewUid = s13.players.player.hand.find((c) => c.card.number === '350')!.uid;
-    expect(playHandCard(s13, 'player', dewUid, 'left')).toBe(true);
+    expect(s13.activeHouse).toBe('logos');
+    expect(getActiveTutorialStep(s13)?.highlightCardNumber).toBe('129');
+    const libUid = s13.players.player.hand.find((c) => c.card.number === '129')!.uid;
+    expect(playHandCard(s13, 'player', libUid)).toBe(true);
+    expect(s13.players.player.artifacts.map((a) => a.card.number)).toEqual(['129']);
+
+    expect(getActiveTutorialStep(s13)?.highlightAction).toBe('end-turn');
+    endTurn(s13);
+    if (s13.phase === 'choose-house') chooseHouse(s13, 'untamed');
+    endTurn(s13);
+
+    expect(getActiveTutorialStep(s13)?.requiredHouse).toBe('logos');
+    chooseHouse(s13, 'logos');
+    expect(getActiveTutorialStep(s13)?.completeOn).toBe('use-artifact');
+    const boardLib = s13.players.player.artifacts[0]!;
+    expect(useArtifactAction(s13, 'player', boardLib.uid)).toBe(true);
+    expect(getBattleMatchStats(s13).artifactActivations).toBe(1);
+
+    // Step 5 grants #109 Effervescent Principle and teaches discarding situational cards
     expect(getActiveTutorialStep(s13)?.highlightAction).toBe('discard');
-    expect(getActiveTutorialStep(s13)?.highlightCardNumber).toBe('332');
-    const regrowth = s13.players.player.hand.find((c) => c.card.number === '332')!;
-    expect(regrowth).toBeDefined();
-    expect(isTutorialActionAllowed(s13, { kind: 'discard', cardNumber: '332' }).allowed).toBe(true);
-    expect(isTutorialActionAllowed(s13, { kind: 'end-turn' }).allowed).toBe(false);
-    expect(discardHandCard(s13, 'player', regrowth.uid)).toBe(true);
+    expect(getActiveTutorialStep(s13)?.highlightCardNumber).toBe('109');
+    const effCard = s13.players.player.hand.find((c) => c.card.number === '109')!;
+    expect(effCard).toBeDefined();
+    expect(discardHandCard(s13, 'player', effCard.uid)).toBe(true);
+    expect(getBattleMatchStats(s13).cardsDiscarded).toBe(1);
     expect(getActiveTutorialStep(s13)).toBeNull();
 
-    // Direct helper grantTutorialCardsToHand + tut-1-5 dismissTutorialBanner
+    // tut-1-4: dedicated center modal intro for 6-choose-3 jar altar
+    expect(getTutorialSteps('tut-1-4')).toHaveLength(1);
+
+    // tut-1-5: starts with ready #345 Ancient Bear on board + enemy #363 holding 1 captured Amber + Mulligan!
     const s15 = createStageBattle('1-5');
-    const handBeforeGrant = s15.players.player.hand.length;
-    grantTutorialCardsToHand(s15, ['370']);
-    expect(s15.players.player.hand.length).toBe(handBeforeGrant + 1);
+    expect(s15.phase).toBe('mulligan');
+    expect(s15.players.player.battleline.map((c) => c.card.number)).toEqual(['345']);
+    expect(s15.players.ai.battleline[0]!.capturedAmber).toBe(1);
+    resolveMulligan(s15, false, 'player');
+    expect(s15.phase).toBe('choose-house');
+
+    // Step 1: Choose Untamed -> Step 2 deals #370 Way of the Wolf upgrade onto ready #345 Bear (uses Turn 1 card play!)
+    chooseHouse(s15, 'untamed');
     expect(getActiveTutorialStep(s15)?.highlightCardNumber).toBe('370');
-    expect(advanceTutorialOnAction(s15, 'play-card', '370')).toBe(true);
-    expect(getActiveTutorialStep(s15)?.completeOn).toBe('fight');
-    dismissTutorialBanner(s15);
+    const wolfUid = s15.players.player.hand.find((c) => c.card.number === '370')!.uid;
+    expect(playHandCard(s15, 'player', wolfUid)).toBe(true);
+    const s15Bear = s15.players.player.battleline.find((c) => c.card.number === '345')!;
+    if (s15.pending) resolvePendingChoice(s15, s15Bear.uid);
+    expect(s15Bear.upgrades.some((u) => u.card.number === '370')).toBe(true);
+    // First-turn rule now blocks playing a 2nd card from hand, while board Bear CAN still fight!
+    expect(s15.turn1CardsPlayedOrDiscarded).toBe(1);
+
+    // Step 3: Upgraded Skirmish Bear fights enemy #363 Niffle Ape -> takes 0 counter dmg & recovers captured Amber!
+    expect(getActiveTutorialStep(s15)?.highlightAction).toBe('fight');
+    const ape = s15.players.ai.battleline.find((c) => c.card.number === '363')!;
+    expect(fightWithCreature(s15, 'player', s15Bear.uid, ape.uid)).toBe(true);
+    expect(s15Bear.damage).toBe(0); // Skirmish from #370 prevented counter-damage!
+    expect(getBattleMatchStats(s15).capturedAmberRecovered).toBe(1);
     expect(getActiveTutorialStep(s15)).toBeNull();
+
+    // Non-locking 1-step micro-tips exist on 2-1, 3-1, 4-1, 6-1, 7-1
+    for (const id of ['tut-2-1', 'tut-3-1', 'tut-4-1', 'tut-6-1', 'tut-7-1']) {
+      const steps = getTutorialSteps(id);
+      expect(steps).toHaveLength(1);
+      expect(steps[0]!.strictLock).toBe(false);
+    }
   });
 });
 
@@ -477,31 +676,55 @@ describe('Gate B · Tutorial Coach Micro-Step Pedagogy', () => {
  * ============================================================================ */
 
 describe('Gate B · Minigames, Relics, Environments & Boss Phases', () => {
-  it('vault-cracker initializes 9 green/gold/black crates and cracks them into hand/amber/enemy guards', () => {
+  it('vault-cracker replaces player draw with turn-start 6-choose-3 ancient jars (4 treasure / 2 ambush) & refreshes next turn', () => {
     const state = createStageBattle('1-4');
+    // Player opens with 0 cards from deck; hand comes purely from cracking jars!
+    expect(state.players.player.hand).toHaveLength(0);
     const crates = state.customState?.crates as VaultCrateSlot[];
-    expect(crates).toHaveLength(9);
-    expect(crates.filter((c) => c.kind === 'green').length).toBeGreaterThan(0);
-    expect(crates.filter((c) => c.kind === 'gold').length).toBeGreaterThan(0);
-    expect(crates.filter((c) => c.kind === 'black').length).toBeGreaterThan(0);
+    expect(crates).toHaveLength(6);
+    expect(crates.filter((c) => c.kind === 'green')).toHaveLength(2);
+    expect(crates.filter((c) => c.kind === 'gold')).toHaveLength(1);
+    expect(crates.filter((c) => c.kind === 'blessing')).toHaveLength(1);
+    expect(crates.filter((c) => c.kind === 'black')).toHaveLength(2);
 
     const goldIdx = crates.find((c) => c.kind === 'gold')!.index;
+    const greenIdx = crates.find((c) => c.kind === 'green')!.index;
     const blackIdx = crates.find((c) => c.kind === 'black')!.index;
+    const extraIdx = crates.find((c) => c.index !== goldIdx && c.index !== greenIdx && c.index !== blackIdx)!.index;
     const amberBefore = state.players.player.amber;
     const aiBoardBefore = state.players.ai.battleline.length;
 
     const rGold = crackVaultCrate(state, goldIdx);
     expect(rGold.ok).toBe(true);
     expect(rGold.kind).toBe('gold');
+    expect(rGold.picksLeft).toBe(2);
     expect(state.players.player.amber).toBeGreaterThanOrEqual(amberBefore + 2);
 
-    // Cracking same crate twice is rejected
+    // Cracking same jar twice is rejected
     expect(crackVaultCrate(state, goldIdx).ok).toBe(false);
+
+    const rGreen = crackVaultCrate(state, greenIdx);
+    expect(rGreen.ok).toBe(true);
+    expect(rGreen.picksLeft).toBe(1);
 
     const rBlack = crackVaultCrate(state, blackIdx);
     expect(rBlack.ok).toBe(true);
     expect(rBlack.kind).toBe('black');
+    expect(rBlack.picksLeft).toBe(0);
     expect(state.players.ai.battleline.length).toBe(aiBoardBefore + 1);
+
+    // 4th pick in the same turn is blocked (6-choose-3 cap!)
+    expect(crackVaultCrate(state, extraIdx).ok).toBe(false);
+
+    // Ending player turn draws 0 cards from deck, and next player turn refreshes a brand-new 6-jar wave!
+    const handAfterPicks = state.players.player.hand.length;
+    endTurn(state);
+    expect(state.players.player.hand.length).toBe(handAfterPicks);
+    if (state.phase === 'choose-house') chooseHouse(state, 'untamed');
+    endTurn(state);
+    expect(state.customState?.vaultWave).toBe(2);
+    expect(state.customState?.vaultPicksThisTurn).toBe(0);
+    expect((state.customState?.crates as VaultCrateSlot[]).every((c) => !c.opened)).toBe(true);
   });
 
   it('boulder-bowling cascades 6-dmg overflow from flank, awards ricochet bonus amber & respawns waves', () => {
@@ -1045,6 +1268,9 @@ describe('Gate B · Live Deterministic Simulation of ALL 6 Puzzles', () => {
 
     expect(state.winner).toBe('player');
     expect(state.players.player.crowns).toBe(3);
+    expect(evaluateStageObjectives(getStageById('1-6'), getBattleMatchStats(state), true).map((o) => o.met)).toEqual([true, true, true]);
+    markPuzzleHintUsed(state);
+    expect(evaluateStageObjectives(getStageById('1-6'), getBattleMatchStats(state), true).map((o) => o.met)).toEqual([true, true, false]);
   });
 
   it('Puzzle 2-6 (战歌残局): solves in 1 turn via Warsong -> 3x Headhunter fights (Gauntlet + Anger) -> Witch off-house Key Charge', () => {
@@ -1082,6 +1308,7 @@ describe('Gate B · Live Deterministic Simulation of ALL 6 Puzzles', () => {
 
     expect(state.winner).toBe('player');
     expect(state.players.player.crowns).toBe(3);
+    expect(evaluateStageObjectives(getStageById('2-6'), getBattleMatchStats(state), true).map((o) => o.met)).toEqual([true, true, true]);
   });
 
   it('Puzzle 3-6 (暗巷残局): solves in 1 turn via Bait & Switch -> Magda -> Ghostly Hand -> Key of Darkness (8 cost)', () => {
@@ -1103,6 +1330,7 @@ describe('Gate B · Live Deterministic Simulation of ALL 6 Puzzles', () => {
     expect(playHandCard(state, 'player', findHandUid(state, '273'))).toBe(true); // 黑暗钥匙 (6+2=8 -> auto forge!)
     expect(state.winner).toBe('player');
     expect(state.players.player.crowns).toBe(3);
+    expect(evaluateStageObjectives(getStageById('3-6'), getBattleMatchStats(state), true).map((o) => o.met)).toEqual([true, true, true]);
   });
 
   it('Puzzle 4-6 (量子残局): solves in 1 turn via Transposition Sandals on Titan Mechanic -> swap Dew Faerie -> Reap -> Phase Shift -> Key Charge (5 cost)', () => {
@@ -1134,6 +1362,7 @@ describe('Gate B · Live Deterministic Simulation of ALL 6 Puzzles', () => {
 
     expect(state.winner).toBe('player');
     expect(state.players.player.crowns).toBe(3);
+    expect(evaluateStageObjectives(getStageById('4-6'), getBattleMatchStats(state), true).map((o) => o.met)).toEqual([true, true, true]);
   });
 
   it('Puzzle 5-6 (定向诱拐斩): solves in 1 turn via Crystal Hive -> 3x Mars Reap -> Key Abduction (bounce Jammer & hand=7, cost 8 <= 10)', () => {
@@ -1161,6 +1390,7 @@ describe('Gate B · Live Deterministic Simulation of ALL 6 Puzzles', () => {
 
     expect(state.winner).toBe('player');
     expect(state.players.player.crowns).toBe(3);
+    expect(evaluateStageObjectives(getStageById('5-6'), getBattleMatchStats(state), true).map((o) => o.met)).toEqual([true, true, true]);
   });
 
   it('Puzzle 7-6 (史诗七圣咏): solves in 1 turn despite 12-cost Jammer lock via 7 Sanctum plays + Epic Quest Omni', () => {
@@ -1186,6 +1416,7 @@ describe('Gate B · Live Deterministic Simulation of ALL 6 Puzzles', () => {
 
     expect(state.winner).toBe('player');
     expect(state.players.player.crowns).toBe(3);
+    expect(evaluateStageObjectives(getStageById('7-6'), getBattleMatchStats(state), true).map((o) => o.met)).toEqual([true, true, true]);
   });
 
   it('enforces strict turnLimit: 1 on puzzle-lethal when ending Turn 1 without winning', () => {
