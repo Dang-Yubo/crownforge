@@ -1070,7 +1070,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
         mistakeRate: 0.04,
       },
     },
-    summary: '在轰隆作响的雾港地下轨道上与黑市教父「老布鲁诺」展开矿车拔河决战！赢下三阶段暗影博弈，乘齿轮电梯直上量子学院！',
+    summary: '在暮影黑港登上老布鲁诺的旗舰「毒刺号」，搭货梯下到码头的地下总站，与他在轨道上展开矿车拔河决战。赢下三阶段暗影博弈，乘齿轮电梯直上量子学院！',
     ruleFocusTag: '三阶段首领 · 矿车拔河',
     prereqStageId: '3-6',
   },

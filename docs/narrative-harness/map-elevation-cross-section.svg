@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720" width="1600" height="720">
+  <defs>
+    <linearGradient id="elevBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#060913"/>
+      <stop offset="50%" stop-color="#111a2e"/>
+      <stop offset="100%" stop-color="#090d16"/>
+    </linearGradient>
+    <linearGradient id="spireCol" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="40%" stop-color="#fde047"/>
+      <stop offset="100%" stop-color="#64748b"/>
+    </linearGradient>
+    <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.6"/>
+    </filter>
+  </defs>
+
+  <rect width="1600" height="720" fill="url(#elevBg)"/>
+
+  <!-- Header -->
+  <rect x="24" y="18" width="1552" height="58" rx="10" fill="#0f172a" stroke="#d4af37" stroke-width="1.5"/>
+  <text x="44" y="45" fill="#ffd966" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="20" font-weight="bold">《王冠锻炉》垂直海拔剖面与势力关系、碎片流转全景图（Vertical Elevation &amp; Narrative Flow）</text>
+  <text x="44" y="66" fill="#94a3b8" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="13">展示西侧雪山如何延伸托起远端熔炉尖塔、圣堂浮空岛与冥府下沉深渊的垂直对峙，以及七大势力外交关系与圣堂幕后黑手</text>
+
+  <!-- ========================================================================= -->
+  <!-- LEFT HALF: VERTICAL ELEVATION PROFILE (x: 40 .. 880)                      -->
+  <!-- ========================================================================= -->
+  <rect x="24" y="92" width="850" height="604" rx="12" fill="#0b1120" stroke="#334155" stroke-width="1.5"/>
+  <text x="48" y="122" fill="#7dd3fc" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="16" font-weight="bold">一、大陆垂直海拔与视觉高低层级剖面（消除交界割裂感）</text>
+
+  <!-- Elevation Reference Lines -->
+  <g stroke="#334155" stroke-width="1" stroke-dasharray="4 4" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="11" fill="#64748b">
+    <line x1="95" y1="155" x2="845" y2="155"/><text x="42" y="159">+8800m</text>
+    <line x1="95" y1="265" x2="845" y2="265"/><text x="42" y="269">+4500m</text>
+    <line x1="95" y1="355" x2="845" y2="355"/><text x="42" y="359">+2800m</text>
+    <line x1="95" y1="455" x2="845" y2="455"/><text x="42" y="459">+600m</text>
+    <line x1="95" y1="535" x2="845" y2="535" stroke="#475569" stroke-dasharray="none"/><text x="42" y="539" fill="#94a3b8">0m 基准</text>
+    <line x1="95" y1="635" x2="845" y2="635"/><text x="42" y="639">-1500m</text>
+  </g>
+
+  <!-- Continuous Mountain-to-Spire Silhouette (Brobnar Snow Range rising to Forgespire) -->
+  <path d="M 110 535
+           L 145 420 L 210 355 L 285 285 L 365 235 L 435 155 L 465 155 L 495 535 Z"
+        fill="#334155" fill-opacity="0.45" stroke="#94a3b8" stroke-width="2"/>
+  <text x="235" y="305" fill="#e2e8f0" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="12" transform="rotate(-26 235 305)">◀ 西界蛮族苍穹雪山连绵抬升直抵尖塔</text>
+
+  <!-- 1. Forgespire Peak (Ch8) at +8800m -->
+  <polygon points="425,535 442,145 450,125 458,145 475,535" fill="url(#spireCol)" stroke="#fbbf24" stroke-width="2"/>
+  <circle cx="450" cy="132" r="10" fill="#ffffff" stroke="#f59e0b" stroke-width="2.5"/>
+  <rect x="355" y="132" width="195" height="38" rx="6" fill="#0f172a" stroke="#fbbf24" stroke-width="1.5"/>
+  <text x="452" y="149" text-anchor="middle" fill="#fde047" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="13" font-weight="bold">⑧ 熔炉尖塔之巅 (+8800m)</text>
+  <text x="452" y="164" text-anchor="middle" fill="#cbd5e1" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="11">纯白秩序镜像 · 全图最高视觉顶点</text>
+
+  <!-- 2. Sanctum Floating Island (Ch7) at +4500m (Below Spire, Above Dis!) -->
+  <polygon points="505,270 575,310 645,270" fill="#64748b"/>
+  <ellipse cx="575" cy="268" rx="75" ry="18" fill="#fef3c7" stroke="#fbbf24" stroke-width="2.5"/>
+  <!-- Light Bridge from Sanctum to Spire -->
+  <path d="M 520 262 Q 485 220, 462 195" fill="none" stroke="#fde047" stroke-width="4" stroke-dasharray="6 3"/>
+  <text x="575" y="242" text-anchor="middle" fill="#fde047" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="13" font-weight="bold">⑦ 圣堂浮空岛 (+4500m)</text>
+  <text x="575" y="257" text-anchor="middle" fill="#fef08a" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="11">悬于冥府正上方 · 显著但低于尖塔</text>
+
+  <!-- 3. Mars UFO Mothership (+3200m) & Mars Space Base (+900m) -->
+  <ellipse cx="755" cy="335" rx="52" ry="14" fill="#334155" stroke="#4ade80" stroke-width="2"/>
+  <polygon points="735,348 775,348 790,445 720,445" fill="#4ade80" fill-opacity="0.22"/>
+  <text x="755" y="315" text-anchor="middle" fill="#86efac" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="12" font-weight="bold">⑤ 悬空 UFO 旗舰 (5-7)</text>
+
+  <path d="M 675 535 L 695 445 L 825 445 L 840 535 Z" fill="#7f1d1d" stroke="#f87171" stroke-width="2"/>
+  <text x="758" y="475" text-anchor="middle" fill="#fca5a5" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="13" font-weight="bold">⑤ 火星太空基地 (+900m)</text>
+  <text x="758" y="492" text-anchor="middle" fill="#fecaca" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="11">赤红穹顶 · 向下坍塌接冥府</text>
+
+  <!-- 4. Brobnar Slopes (+2800m down to +300m) & Shadows in Spire Eclipse (+500m) -->
+  <path d="M 105 535 L 145 365 L 255 465 L 325 535 Z" fill="#7c2d12" stroke="#fb923c" stroke-width="2"/>
+  <text x="195" y="445" text-anchor="middle" fill="#fdba74" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="13" font-weight="bold">② 蛮族雪山/火山麓</text>
+  <text x="195" y="462" text-anchor="middle" fill="#ffedd5" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="11">向东缓降至狂兽森林</text>
+
+  <rect x="315" y="455" width="115" height="80" rx="6" fill="#2e1065" stroke="#c084fc" stroke-width="2"/>
+  <text x="372" y="485" text-anchor="middle" fill="#e9d5ff" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="13" font-weight="bold">③ 暗影黑港</text>
+  <text x="372" y="502" text-anchor="middle" fill="#d8b4fe" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="11">尖塔巨影背阴处</text>
+  <text x="372" y="518" text-anchor="middle" fill="#7be3ff" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="10">地下矿轨通逻机/冥府</text>
+
+  <!-- 5. Untamed Forest/Swamp & Logos Tech City (0m..+300m Foreground) -->
+  <rect x="135" y="535" width="195" height="44" rx="6" fill="#064e3b" stroke="#4ade80" stroke-width="2"/>
+  <text x="232" y="555" text-anchor="middle" fill="#86efac" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="13" font-weight="bold">① 狂兽林沼 (前景偏左)</text>
+  <text x="232" y="571" text-anchor="middle" fill="#d1fae5" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="11">世界之树 · 东接降落点</text>
+
+  <rect x="665" y="535" width="175" height="44" rx="6" fill="#0c4a6e" stroke="#38bdf8" stroke-width="2"/>
+  <text x="752" y="555" text-anchor="middle" fill="#7dd3fc" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="13" font-weight="bold">④ 逻机科技城 (前景偏右)</text>
+  <text x="752" y="571" text-anchor="middle" fill="#bae6fd" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="11">喋语高塔 · 北连火星基地</text>
+
+  <!-- 6. Dis Sunken Underworld Abyss (-1500m Below Surface, Directly Under Sanctum!) -->
+  <polygon points="485,535 525,655 635,655 675,535" fill="#1e0524" stroke="#f472b6" stroke-width="2.5"/>
+  <text x="580" y="585" text-anchor="middle" fill="#f9a8d4" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="14" font-weight="bold">⑥ 冥府下沉大断层 (-1500m)</text>
+  <text x="580" y="605" text-anchor="middle" fill="#fce7f3" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="11">西接暗影地下矿道 · 东接火星坍塌矿坑</text>
+  <text x="580" y="623" text-anchor="middle" fill="#fde047" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="11">▲ 6-7乘霍克船长飞艇+光井垂直升空至圣堂</text>
+
+  <!-- ========================================================================= -->
+  <!-- RIGHT HALF: FACTION DIPLOMACY & SANCTUM COVERT WEB (x: 895 .. 1576)       -->
+  <!-- ========================================================================= -->
+  <rect x="895" y="92" width="681" height="604" rx="12" fill="#0b1120" stroke="#334155" stroke-width="1.5"/>
+  <text x="920" y="122" fill="#fde047" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="16" font-weight="bold">二、七大势力关系网、圣堂幕后黑手与千年位格/人格暗线</text>
+
+  <!-- Central Antagonist Box: Sanctum / Apocalypse -->
+  <g filter="url(#cardShadow)" font-family="PingFang SC, Microsoft YaHei, sans-serif">
+    <rect x="1085" y="145" width="305" height="92" rx="10" fill="#2e2108" stroke="#fbbf24" stroke-width="2.5"/>
+    <text x="1237" y="170" text-anchor="middle" fill="#fde047" font-size="15" font-weight="bold">【幕后黑手】圣堂 · 教主「天启」</text>
+    <text x="1237" y="190" text-anchor="middle" fill="#fef3c7" font-size="12">千年前背叛原初统御者，击碎本命冠冕夺走最大碎片</text>
+    <text x="1237" y="208" text-anchor="middle" fill="#fde68a" font-size="11">因无法通过尖塔「纯白秩序镜像（原初位格）」试炼，</text>
+    <text x="1237" y="224" text-anchor="middle" fill="#fde68a" font-size="11">遂操控六族内乱搜刮碎片，并将圣堂碎片渗透进镜像！</text>
+
+    <!-- 6 Faction Relationship Cards -->
+    <!-- Untamed -->
+    <rect x="920" y="275" width="290" height="76" rx="8" fill="#062e1e" stroke="#4ade80" stroke-width="1.5"/>
+    <text x="936" y="298" fill="#86efac" font-size="14" font-weight="bold">① 狂兽 (Untamed) ↔ 蛮族崇尚力量交好</text>
+    <text x="936" y="317" fill="#d1fae5" font-size="11">• 圣堂黑手：密遣净罪使将圣钉打入世界树根致古灵暴走</text>
+    <text x="936" y="335" fill="#a7f3d0" font-size="11">• 碎片流向：1-7 净化双生古灵后，由荒野森巫托付主角</text>
+
+    <!-- Brobnar -->
+    <rect x="1260" y="275" width="290" height="76" rx="8" fill="#3b1610" stroke="#fb923c" stroke-width="1.5"/>
+    <text x="1276" y="298" fill="#fdba74" font-size="14" font-weight="bold">② 蛮族 (Brobnar) → 鄙视暗影与圣堂</text>
+    <text x="1276" y="317" fill="#ffedd5" font-size="11">• 圣堂黑手：伪造方尖铁塔失窃嫁祸部族、激怒凯里菲巨龙</text>
+    <text x="1276" y="335" fill="#fed7aa" font-size="11">• 碎片流向：2-7 击败峭壁之王与巨龙后，凭实力获赠</text>
+
+    <!-- Shadows -->
+    <rect x="920" y="375" width="290" height="82" rx="8" fill="#1e0b36" stroke="#c084fc" stroke-width="1.5"/>
+    <text x="936" y="398" fill="#e9d5ff" font-size="14" font-weight="bold">③ 暗影 (Shadows) ↔ 与冥府密切·暗通各族</text>
+    <text x="936" y="417" fill="#f3e8ff" font-size="11">• 第三方牟利：穿插在圣堂阴谋与各族动荡间倒卖情报</text>
+    <text x="936" y="435" fill="#fde047" font-size="11">• 【反转】3-7老布鲁诺已将碎片卖给天启 → 7-7夺回！</text>
+
+    <!-- Logos -->
+    <rect x="1260" y="375" width="290" height="82" rx="8" fill="#0c2a42" stroke="#38bdf8" stroke-width="1.5"/>
+    <text x="1276" y="398" fill="#7dd3fc" font-size="14" font-weight="bold">④ 逻机 (Logos) ↔ 万族理性学者最融合</text>
+    <text x="1276" y="417" fill="#e0f2fe" font-size="11">• 圣堂黑手：向主脑「母机」植入纯白木马追杀153号</text>
+    <text x="1276" y="435" fill="#fde047" font-size="11">• 【破疲劳】4-5旧部「时间旅行者」相认并直接赠予碎片！</text>
+
+    <!-- Mars -->
+    <rect x="920" y="480" width="290" height="82" rx="8" fill="#451212" stroke="#f87171" stroke-width="1.5"/>
+    <text x="936" y="503" fill="#fca5a5" font-size="14" font-weight="bold">⑤ 火星 (Mars) ↔ 排外但亲近逻机与机械体</text>
+    <text x="936" y="522" fill="#fee2e2" font-size="11">• 圣堂黑手：伪造地表生化灭绝情报，诱使佐格启动母舰</text>
+    <text x="936" y="540" fill="#fecaca" font-size="11">• 碎片流向：5-7 攻入悬空 UFO 击败佐格后取回核心碎片</text>
+
+    <!-- Dis -->
+    <rect x="1260" y="480" width="290" height="82" rx="8" fill="#240529" stroke="#f472b6" stroke-width="1.5"/>
+    <text x="1276" y="503" fill="#f9a8d4" font-size="14" font-weight="bold">⑥ 冥府 (Dis) ↔ 表为圣堂宿敌·实为暗盟</text>
+    <text x="1276" y="522" fill="#fce7f3" font-size="11">• 圣堂黑手：天启与深渊领主私通，以枷锁收割凡人绝望</text>
+    <text x="1276" y="540" fill="#fbcfe8" font-size="11">• 碎片流向：6-7 击败深渊领主夺取碎片，协同雷米尔反攻</text>
+
+    <!-- Finale Box -->
+    <rect x="920" y="582" width="630" height="96" rx="10" fill="#172554" stroke="#60a5fa" stroke-width="2"/>
+    <text x="1235" y="606" text-anchor="middle" fill="#fde047" font-size="15" font-weight="bold">【终局反转与升华】第七章圣堂决战 → 第八章熔炉尖塔加冕与归还</text>
+    <text x="1235" y="627" text-anchor="middle" fill="#e0f2fe" font-size="12">1. 7-7 击败天启夺回【暗影碎片】，但天启狂笑揭晓【圣堂碎片】已融进尖塔「纯白秩序镜像」</text>
+    <text x="1235" y="646" text-anchor="middle" fill="#e0f2fe" font-size="12">2. 8-1~8-3 七族盟友助阵，击败被天启侵蚀的纯白秩序镜像，剥离出【圣堂碎片】，七片合一铸成原初冠冕</text>
+    <text x="1235" y="665" text-anchor="middle" fill="#86efac" font-size="12" font-weight="bold">3. 主角拒绝重登独裁神座，解开冠冕让原初本源化作漫天金珀回归大陆、回馈万灵！</text>
+  </g>
+</svg>

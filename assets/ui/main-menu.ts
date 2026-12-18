@@ -27,7 +27,7 @@ function setScreenVisible(el: HTMLElement, visible: boolean): void {
   else el.setAttribute('aria-hidden', 'true');
 }
 
-/** Start screen + 3D Story Overworld + PvE & Online PvP + My Decks & Custom Builder + 《熔炉秘典》 + Rulebook Modal. */
+/** Start screen + Story Overworld + PvE & Online PvP + My Decks & Custom Builder + 《熔炉秘典》 + Rulebook Modal. */
 export function installCrownMenu(
   root: ShadowRoot,
   ui: Pick<UiInstance, 'signal' | 'resourceUrl'>,
@@ -64,7 +64,7 @@ export function installCrownMenu(
 
   const showOnly = (target: HTMLElement, engineScreen: GameScreenId = 'menu') => {
     for (const s of allScreens) setScreenVisible(s, s === target);
-    if (engineScreen !== lastEngineScreen || engineScreen === 'overworld3d') {
+    if (engineScreen !== lastEngineScreen || engineScreen === 'overworld') {
       postEngineScreen(engineScreen);
     }
   };
@@ -89,14 +89,14 @@ export function installCrownMenu(
   });
 
   const openOverworld = () => {
-    showOnly(overworldScreen, 'overworld3d');
+    showOnly(overworldScreen, 'overworld');
     overworldHud.open();
   };
 
   const overworldHud = installOverworldHud(root, ui, port, battleUi, decklistModal, {
     showMenu: () => showOnly(menu, 'menu'),
     showOverworld: () => {
-      showOnly(overworldScreen, 'overworld3d');
+      showOnly(overworldScreen, 'overworld');
       overworldHud.refresh();
     },
     openCodexLore: () => {
@@ -143,7 +143,7 @@ export function installCrownMenu(
       showOnly(deck, 'menu');
     } else if (action === 'codex-back') {
       if (codexReturnTarget === 'overworld') {
-        showOnly(overworldScreen, 'overworld3d');
+        showOnly(overworldScreen, 'overworld');
         overworldHud.refresh();
       } else {
         decksUi.refresh();

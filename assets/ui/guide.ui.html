@@ -855,28 +855,29 @@
   </div>
 </section>
 
-<!-- Living Illustrated Crucible World Map + Optional 3D Astrolabe Toggle (剧情模式 · 绘卷星陆) -->
-<section class="stage stage-overworld" data-screen="overworld" data-map-mode="illustrated" hidden inert aria-hidden="true">
-  <!-- Illustrated Planetary Continent World Map Stage (Default View) -->
+<!-- Campaign relief map -->
+<section class="stage stage-overworld" data-screen="overworld" hidden inert aria-hidden="true">
   <div class="ow-world-stage" data-ui-part="ow-world-stage">
     <div class="ow-map-viewport" data-ui-part="ow-map-viewport">
       <div class="ow-map-transform" data-ui-part="ow-map-transform">
-        <img class="ow-map-img" data-ui-part="ow-map-img" src="images/story/crucible-world-map.webp" alt="熔炉世界七大势力大陆绘卷" draggable="false" />
+        <img class="ow-map-img" data-ui-part="ow-map-img" src="images/story/forgespire-atlas.webp" alt="熔炉大陆内陆水系与八章地标，西北雪脊延至尖塔，圣堂悬泉落入冥府" draggable="false" />
         <div class="ow-map-fx-canvas" data-ui-part="ow-map-fx-canvas" aria-hidden="true"></div>
-        <div class="ow-map-trails-layer" data-ui-part="ow-map-trails-layer" aria-hidden="true"></div>
         <div class="ow-map-nodes-layer" data-ui-part="ow-map-nodes-layer"></div>
         <div class="ow-map-regions-layer" data-ui-part="ow-map-regions-layer"></div>
       </div>
     </div>
 
-    <!-- Floating Illustrated Map Navigation Controls (Zoom Out to World / +/-) -->
+    <p class="ow-route-note" data-ui-part="ow-route-note" hidden></p>
+
+    <!-- Map navigation controls -->
     <div class="ow-map-controls" data-ui-part="ow-map-controls">
-      <button type="button" class="ow-btn ow-btn-gold ow-zoom-world-btn" data-ui-action="ow-zoom-world" data-ui-part="ow-zoom-world-btn">🌍 全境星图</button>
+      <button type="button" class="ow-btn ow-btn-gold ow-zoom-world-btn" data-ui-action="ow-zoom-world" data-ui-part="ow-zoom-world-btn">全境</button>
       <div class="ow-zoom-stepper">
         <button type="button" class="ow-zoom-step-btn" data-ui-action="ow-zoom-out" aria-label="缩小地图">−</button>
         <span class="ow-zoom-readout" data-ui-part="ow-map-zoom-val">100%</span>
         <button type="button" class="ow-zoom-step-btn" data-ui-action="ow-zoom-in" aria-label="放大地图">+</button>
       </div>
+      <button type="button" class="ow-btn ow-route-toggle" data-ui-action="ow-toggle-route" data-ui-part="ow-route-toggle" aria-label="显示或隐藏本章行进路线" aria-pressed="false" hidden>行迹</button>
     </div>
   </div>
 
@@ -897,8 +898,6 @@
     </div>
 
     <div class="ow-top-actions">
-      <button type="button" class="ow-btn ow-btn-map-toggle" data-ui-action="ow-toggle-map-mode" data-ui-part="ow-map-mode-btn" title="切换绘卷世界地图与 3D 星盘沙盘">🗺️ 绘卷星陆 / 3D星盘</button>
-      <button type="button" class="ow-btn" data-ui-action="ow-reset-camera">视角复位</button>
       <button type="button" class="ow-btn ow-btn-accent" data-ui-action="ow-open-pods">势力舱库</button>
       <button type="button" class="ow-btn ow-btn-gold" data-ui-action="ow-open-workshop" data-ui-part="ow-workshop-btn">
         <span>蝰蜳工坊</span>
@@ -912,7 +911,7 @@
     </div>
   </header>
 
-  <!-- Floating Stage Hover Tooltip (used by both Illustrated Map & 3D Astrolabe) -->
+  <!-- Floating stage tooltip -->
   <div class="ow-hover-tooltip" data-ui-part="ow-hover-tooltip" hidden aria-hidden="true">
     <div class="ow-tip-head">
       <span class="ow-tip-id" data-ui-part="ow-tip-id">1-1</span>
@@ -991,12 +990,7 @@
     </div>
   </aside>
 
-  <!-- Bottom Compact Stage Quick-Select Strip + 8-Chapter Ribbon -->
   <footer class="ow-bottom-dock">
-    <div class="ow-stage-strip-wrap">
-      <span class="ow-strip-chapter-name" data-ui-part="ow-strip-chapter-name">第一章 · 翡翠林海</span>
-      <div class="ow-stage-strip" data-ui-part="ow-stage-strip"></div>
-    </div>
     <nav class="ow-chapter-ribbon" data-ui-part="ow-chapter-ribbon" aria-label="章节切换"></nav>
   </footer>
 

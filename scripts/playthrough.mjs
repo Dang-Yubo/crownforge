@@ -5,35 +5,123 @@ import assert from 'node:assert/strict';
 export default async function playthrough(play) {
   const button = (label) => play.page.getByRole('button', { name: new RegExp(label) });
 
-  await play.step('living-illustrated-world-map', async () => {
-    await play.page.getByRole('heading', { name: 'CrownForge' }).waitFor({ timeout: 25_000 });
-    await button('剧情模式').waitFor({ timeout: 20_000 });
-    await button('剧情模式').click();
+  await play.step('campaign-atlas', async () => {
+    const page = play.page;
+    const screen = page.locator('[data-screen="overworld"]:not([hidden])');
+    const map = screen.locator('[data-ui-part="ow-map-transform"]');
+    const mapImage = map.locator('[data-ui-part="ow-map-img"]');
+    const worldButton = screen.locator('[data-ui-action="ow-zoom-world"]');
+    const chapter = (name) => screen.locator('[data-ui-part="ow-chapter-ribbon"] button', { hasText: name });
+    const state = { read: 'crownforge.overworld', timeoutMs: 20_000 };
 
-    await play.page.locator('[data-screen="overworld"]:not([hidden])').waitFor({ timeout: 15_000 });
-    await play.waitFor(
-      (s) => s?.screen === 'overworld3d' || s?.['crownforge.overworld']?.screen === 'overworld3d',
-      { timeout: 15_000 },
-    );
-    // Zoom out to full planetary continent overview first
-    const worldBtn = play.page.locator('[data-ui-action="ow-zoom-world"]');
-    if (await worldBtn.count()) await worldBtn.click();
-    await play.wait(900);
+    await page.getByRole('heading', { name: 'CrownForge' }).waitFor({ timeout: 25_000 });
+    await button('剧情模式').click();
+    await screen.waitFor();
+    await play.waitFor((s) => s?.screen === 'overworld' && s.currentStageId === '1-1', state);
+    const art = await mapImage.evaluate(async (image) => {
+      await image.decode();
+      const { width, height } = image.getBoundingClientRect();
+      return { natural: [image.naturalWidth, image.naturalHeight], ratio: width / height };
+    });
+    assert.deepEqual(art.natural, [4096, 2304]);
+    assert.ok(Math.abs(art.ratio - 16 / 9) < .01, 'Map and landmark coordinates must share an unstretched frame');
+    assert.equal(await map.locator('.ow-map-node').count(), 52);
+    assert.equal(await screen.locator('[data-ui-action="ow-toggle-map-mode"]').count(), 0);
+    assert.equal(await map.locator('.ow-map-node svg, .ow-node-icon').count(), 0);
+    const sites = await map.locator('.ow-map-node').evaluateAll((nodes) =>
+      nodes.map((node) => ({ id: node.dataset.stageId, width: parseFloat(node.style.width), height: parseFloat(node.style.height) })));
+    assert.equal(new Set(sites.map((site) => site.id)).size, 52);
+    assert.ok(sites.every((site) => site.width > 0 && site.height > 0), 'Every painted site has its own hit area');
+    assert.equal(await map.locator('.ow-map-node canvas, .ow-site-light').count(), 0);
+    const pennant = map.locator('.ow-frontier-pennant');
+    assert.equal(await pennant.count(), 1);
+    assert.equal(await pennant.evaluate(async (img) => {
+      await img.decode();
+      return img.closest('button').dataset.stageId;
+    }), '1-1');
+    assert.equal(await map.locator('.ow-node-label:visible').count(), 1, 'Only the next challenge is signed on the world map');
+    assert.equal(await map.locator('[data-stage-id="1-1"] .ow-node-name').textContent(), '坠落点');
+    assert.match(await map.locator('[data-stage-id="3-7"]').getAttribute('aria-label'), /毒刺号/);
+    const canvas = map.locator('[data-ui-part="ow-map-fx-canvas"] canvas');
+    const firstEffects = await canvas.evaluate((layer) => layer.toDataURL());
+    await play.wait(220);
+    assert.notEqual(await canvas.evaluate((layer) => layer.toDataURL()), firstEffects, 'Atlas effects must animate');
     await play.screenshot('world-map-continent');
 
-    // Click Chapter 7 Sanctum to zoom smoothly into floating cloud islands
-    const ch7Btn = play.page.locator('[data-ui-part="ow-chapter-ribbon"] button', { hasText: /圣堂/ }).first();
-    if (await ch7Btn.count()) {
-      await ch7Btn.click();
-      await play.wait(900);
-      await play.screenshot('world-map-zoom-ch7');
+    await chapter('圣堂').click();
+    await screen.locator('[data-ui-part="ow-map-zoom-val"]', { hasText: '205%' }).waitFor();
+    assert.equal(await map.locator('.ow-map-node[data-chapter="7"].is-active-chapter').count(), 7);
+    await play.wait(450);
+    await play.screenshot('world-map-zoom-ch7');
+    // Freeze ambience so a pixel difference verifies the opt-in ground route itself.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await play.wait(100);
+    const quietMap = await canvas.evaluate((layer) => layer.toDataURL());
+    const route = screen.locator('[data-ui-action="ow-toggle-route"]');
+    await route.click();
+    await play.wait(100);
+    assert.equal(await route.getAttribute('aria-pressed'), 'true');
+    assert.notEqual(await canvas.evaluate((layer) => layer.toDataURL()), quietMap);
+    await route.click();
+    await play.wait(100);
+    assert.equal(await canvas.evaluate((layer) => layer.toDataURL()), quietMap);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+    const sanctuary = map.locator('[data-stage-id="7-7"]');
+    await sanctuary.click();
+    await screen.locator('[data-ui-part="ow-stage-drawer"]:not([hidden])').waitFor();
+    assert.equal(await screen.locator('[data-ui-part="ow-drawer-id"]').textContent(), '7-7');
+    assert.ok(await screen.locator('[data-ui-part="ow-launch-btn"]').isDisabled(), 'Uncleared prerequisite still gates launch');
+    await screen.locator('[data-ui-action="ow-drawer-close"]').click();
+    await chapter('圣堂').click();
+    await play.wait(750);
+    const transform = await map.evaluate((el) => el.style.transform);
+    const viewport = await screen.locator('[data-ui-part="ow-map-viewport"]').boundingBox();
+    assert.ok(viewport);
+    const dragStart = { x: viewport.x + viewport.width * .36, y: viewport.y + viewport.height * .45 };
+    await page.mouse.move(dragStart.x, dragStart.y);
+    await page.mouse.down();
+    await page.mouse.move(dragStart.x + 90, dragStart.y + 25, { steps: 10 });
+    await page.mouse.up();
+    assert.notEqual(await map.evaluate((el) => el.style.transform), transform, 'Dragging must pan the atlas');
+    await play.wait(65);
+    await worldButton.click();
+    await screen.locator('[data-ui-part="ow-map-zoom-val"]', { hasText: '100%' }).waitFor();
+
+    const chapters = ['狂兽', '蛮族', '暗影', '逻机', '火星', '冥府', '圣堂', '熔炉'];
+    for (const [index, name] of chapters.entries()) {
+      await chapter(name).click();
+      await screen.locator('[data-ui-part="ow-map-zoom-val"]', { hasText: index === 6 ? '205%' : '185%' }).waitFor();
+      await play.wait(650);
+      const landmarks = map.locator('.ow-map-node.is-active-chapter');
+      assert.equal(await landmarks.locator('.ow-node-label:visible').count(), await landmarks.count());
+      const covered = await landmarks.evaluateAll((nodes) => nodes.filter((node) => {
+        const box = node.getBoundingClientRect();
+        const root = node.getRootNode();
+        const top = root.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return top?.closest('.ow-map-node') !== node;
+      }).map((node) => node.dataset.stageId));
+      assert.deepEqual(covered, [], 'Unreachable landmarks in ' + name);
+      if ([1, 2, 3, 4, 5, 7].includes(index)) {
+        await play.screenshot('world-map-zoom-ch' + (index + 1));
+      }
+      const landmark = landmarks.last();
+      const stageId = await landmark.getAttribute('data-stage-id');
+      await landmark.locator('.ow-node-label').click();
+      assert.equal(await screen.locator('[data-ui-part="ow-drawer-id"]').textContent(), stageId);
+      await screen.locator('[data-ui-action="ow-drawer-close"]').click();
     }
 
-    // Click Chapter 1 Untamed to zoom smoothly into bioluminescent jungle landmarks
-    const ch1Btn = play.page.locator('[data-ui-part="ow-chapter-ribbon"] button', { hasText: /狂兽/ }).first();
-    await ch1Btn.click();
-    await play.wait(900);
+    await chapter('狂兽').click();
+    await screen.locator('[data-ui-part="ow-map-zoom-val"]', { hasText: '185%' }).waitFor();
     await play.screenshot('world-map-zoom-ch1');
+    // Hit the tree itself with the keyboard, then return to the landing site.
+    const tree = map.locator('[data-stage-id="1-7"]');
+    await tree.focus();
+    await page.keyboard.press('Enter');
+    await screen.locator('[data-ui-part="ow-drawer-id"]', { hasText: '1-7' }).waitFor();
+    await screen.locator('[data-ui-action="ow-drawer-close"]').click();
+    await chapter('狂兽').click();
   });
 
   await play.step('cutscene-and-comic-bubble-theater', async () => {
@@ -74,7 +162,7 @@ export default async function playthrough(play) {
 
     // Verify 1-1 starts with ONLY 1 card in hand (#124 双头放电) and animated cursor is visible!
     const handCount = await play.page.locator('.b-hand-card').count();
-    assert.equal(handCount, 1, 'Stage 1-1 must start with ONLY 1 guided card in hand');
+    assert.equal(handCount, 1, 'Stage 1-1 starts with its single guided card');
     const cursorLayer = play.page.locator('[data-ui-part="tutorial-cursor-layer"]:not([hidden])');
     await cursorLayer.waitFor({ timeout: 5_000 });
     await play.screenshot('tutorial-1-1-step1-cursor');
@@ -109,5 +197,5 @@ export default async function playthrough(play) {
     await play.wait(400);
   });
 
-  return { m8AllThreePillarsVerified: true };
+  return { stageAnchors: 52, chaptersChecked: 8, openingStage: '1-1' };
 }

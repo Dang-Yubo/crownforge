@@ -10,9 +10,7 @@ import {
   type DialogueLine,
   type HousePod,
   type OverworldNodeState,
-  type OverworldStagePinStatus,
   type OverworldToEngineMsg,
-  type OverworldToUiMsg,
   type StageConfig,
   type StageKind,
   type SystemUnlockId,
@@ -56,22 +54,22 @@ import {
 } from '../game/decks.ts';
 import type { BattleUiController, CampaignBattleResult } from './battle-ui.ts';
 import type { DecklistModalController } from './decklist-modal.ts';
-
-const SVG_NS = 'http://www.w3.org/2000/svg';
+import layout from './story-atlas-layout.json';
+import { createAtlasEffects } from './story-atlas-fx.ts';
 
 const HOUSE_ICON: Record<HouseId, string> = Object.fromEntries(
   KEYFORGE_HOUSES.map((h) => [h.id, h.icon]),
 ) as Record<HouseId, string>;
 
 const CHAPTER_SHORT_NAMES: Readonly<Record<CampaignChapterId, string>> = {
-  1: '1 狂兽蛮荒',
+  1: '1 狂兽林海',
   2: '2 蛮族熔谷',
-  3: '3 暗影雾港',
-  4: '4 逻机高塔',
+  3: '3 暗影黑港',
+  4: '4 逻机环城',
   5: '5 火星穹顶',
-  6: '6 冥府断崖',
+  6: '6 冥府深渊',
   7: '7 圣堂浮岛',
-  8: '8 中央尖塔',
+  8: '8 熔炉尖塔',
 };
 
 const STAGE_KIND_LABEL: Readonly<Record<StageKind, string>> = {
@@ -117,279 +115,51 @@ interface MapCoord {
   readonly y: number;
 }
 
-/** Verified biome crest centers (xPct, yPct in 0..100 on 16:9 crucible-world-map.webp). */
-const CHAPTER_MAP_CENTERS: Readonly<Record<CampaignChapterId, MapCoord>> = {
-  1: { x: 31, y: 78 },
-  2: { x: 71, y: 77 },
-  3: { x: 84, y: 50 },
-  4: { x: 76, y: 27 },
-  5: { x: 22, y: 31 },
-  6: { x: 19, y: 55 },
-  7: { x: 48, y: 20 },
-  8: { x: 50, y: 48 },
+const ATLAS_SIZE = { width: 1600, height: 900 } as const;
+const CHAPTER_MAP = layout.chapters;
+interface AtlasSite {
+  readonly site: string;
+  readonly bounds: readonly number[];
+  /** Short inscription or alternate placement for a crowded part of the painting. */
+  readonly caption?: string;
+  readonly labelSide?: string;
+}
+const ATLAS_SITES: Readonly<Record<string, AtlasSite>> = layout.stages;
+const ATLAS_REGION_TITLES: Readonly<Record<CampaignChapterId, string>> = {
+  1: '巨树林海', 2: '怒焰雪脊', 3: '暮影黑港', 4: '逻机环城',
+  5: '赤星基地', 6: '冥府深渊', 7: '云上圣堂', 8: '熔炉尖塔',
+};
+const LANDMARK_STATE_LABEL: Readonly<Record<OverworldNodeState, string>> = {
+  locked: '未解锁',
+  available: '可挑战',
+  cleared: '已通关',
+  mastered: '三星精通',
 };
 
-/** Verified stage landmark positions (xPct, yPct in 0..100 on 16:9 crucible-world-map.webp). */
-const STAGE_MAP_COORDS: Readonly<Record<string, MapCoord>> = {
-  // Ch1 Untamed (31, 78)
-  '1-1': { x: 21, y: 86 },
-  '1-2': { x: 26, y: 81 },
-  '1-3': { x: 31, y: 84 },
-  '1-4': { x: 34, y: 76 },
-  '1-5': { x: 39, y: 80 },
-  '1-6': { x: 42, y: 72 },
-  '1-7': { x: 36, y: 67 },
-  // Ch2 Brobnar (71, 77)
-  '2-1': { x: 57, y: 77 },
-  '2-2': { x: 63, y: 83 },
-  '2-3': { x: 68, y: 76 },
-  '2-4': { x: 74, y: 84 },
-  '2-5': { x: 79, y: 76 },
-  '2-6': { x: 84, y: 70 },
-  '2-7': { x: 73, y: 66 },
-  // Ch3 Shadows (84, 50)
-  '3-1': { x: 80, y: 59 },
-  '3-2': { x: 86, y: 56 },
-  '3-3': { x: 90, y: 50 },
-  '3-4': { x: 83, y: 49 },
-  '3-5': { x: 89, y: 43 },
-  '3-6': { x: 81, y: 42 },
-  '3-7': { x: 75, y: 46 },
-  // Ch4 Logos (76, 27)
-  '4-1': { x: 68, y: 34 },
-  '4-2': { x: 74, y: 33 },
-  '4-3': { x: 81, y: 32 },
-  '4-4': { x: 85, y: 26 },
-  '4-5': { x: 78, y: 24 },
-  '4-6': { x: 71, y: 24 },
-  '4-7': { x: 75, y: 18 },
-  // Ch5 Mars (22, 31)
-  '5-1': { x: 14, y: 37 },
-  '5-2': { x: 19, y: 35 },
-  '5-3': { x: 25, y: 37 },
-  '5-4': { x: 29, y: 32 },
-  '5-5': { x: 23, y: 29 },
-  '5-6': { x: 17, y: 27 },
-  '5-7': { x: 24, y: 23 },
-  // Ch6 Dis (19, 55)
-  '6-1': { x: 13, y: 48 },
-  '6-2': { x: 18, y: 51 },
-  '6-3': { x: 14, y: 57 },
-  '6-4': { x: 20, y: 59 },
-  '6-5': { x: 25, y: 55 },
-  '6-6': { x: 24, y: 49 },
-  '6-7': { x: 19, y: 63 },
-  // Ch7 Sanctum (48, 20)
-  '7-1': { x: 38, y: 25 },
-  '7-2': { x: 43, y: 22 },
-  '7-3': { x: 48, y: 25 },
-  '7-4': { x: 53, y: 22 },
-  '7-5': { x: 58, y: 24 },
-  '7-6': { x: 52, y: 17 },
-  '7-7': { x: 47, y: 14 },
-  // Ch8 Spire (50, 48)
-  '8-1': { x: 46, y: 52 },
-  '8-2': { x: 54, y: 52 },
-  '8-3': { x: 50, y: 44 },
-};
+function atlasCoord([x, y]: readonly number[]): MapCoord {
+  return { x: x!, y: y! };
+}
 
-const SPIRE_CENTER: MapCoord = { x: 50, y: 48 };
+function chapterFocus(chapter: CampaignChapterId): MapCoord {
+  return atlasCoord(CHAPTER_MAP[chapter].focus);
+}
+
+function stageMapCoord(stage: StageConfig): MapCoord {
+  const point = ATLAS_SITES[stage.id]?.bounds;
+  return point ? atlasCoord(point) : chapterFocus(stage.chapter);
+}
+
 const MIN_MAP_ZOOM = 1.0;
-const MAX_MAP_ZOOM = 2.2;
+const MAX_MAP_ZOOM = 2.6;
 const REGION_BANNER_HIDE_ZOOM = 1.35;
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
 
-function isOverworldToUiMsg(val: unknown): val is OverworldToUiMsg {
-  if (typeof val !== 'object' || val === null) return false;
-  const rec = val as Record<string, unknown>;
-  return rec.channel === OVERWORLD_PORT_CHANNEL && typeof rec.kind === 'string';
-}
-
-function createSvgElement<K extends keyof SVGElementTagNameMap>(
-  doc: Document,
-  tag: K,
-  attrs?: Record<string, string>,
-): SVGElementTagNameMap[K] {
-  const el = doc.createElementNS(SVG_NS, tag);
-  if (attrs) {
-    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
-  }
-  return el;
-}
-
-/** Crisp custom diegetic biome landmark SVG icon per stage kind. */
-function buildLandmarkSvg(doc: Document, kind: StageKind): SVGSVGElement {
-  const svg = createSvgElement(doc, 'svg', {
-    viewBox: '0 0 36 36',
-    class: 'ow-landmark-svg',
-    'aria-hidden': 'true',
-  });
-
-  if (kind === 'boss') {
-    // Horned / Crowned Sovereign Gate
-    svg.append(
-      createSvgElement(doc, 'path', {
-        d: 'M7 31V15L11 11V6L15 11H21L25 6V11L29 15V31H24V21C24 17.5 21.5 15.5 18 15.5C14.5 15.5 12 17.5 12 21V31H7Z',
-        fill: 'currentColor',
-        stroke: '#fff3c4',
-        'stroke-width': '1.6',
-        'stroke-linejoin': 'round',
-      }),
-      createSvgElement(doc, 'path', {
-        d: 'M12 10L14.5 4L18 8L21.5 4L24 10Z',
-        fill: '#ffd966',
-        stroke: '#7c4308',
-        'stroke-width': '1.2',
-        'stroke-linejoin': 'round',
-      }),
-      createSvgElement(doc, 'circle', { cx: '18', cy: '23', r: '3', fill: '#ffe792' }),
-    );
-    return svg;
-  }
-
-  if (kind === 'unlock') {
-    // Star-Reliquary Chest
-    svg.append(
-      createSvgElement(doc, 'rect', {
-        x: '6',
-        y: '14',
-        width: '24',
-        height: '15',
-        rx: '3',
-        fill: 'currentColor',
-        stroke: '#fff0b8',
-        'stroke-width': '1.6',
-      }),
-      createSvgElement(doc, 'path', {
-        d: 'M6 15C6 10.5 11 8 18 8C25 8 30 10.5 30 15H6Z',
-        fill: '#f6c453',
-        stroke: '#fff0b8',
-        'stroke-width': '1.4',
-      }),
-      createSvgElement(doc, 'path', {
-        d: 'M18 13L19.7 17.3L24 18.2L20.5 21L21.5 25.3L18 23L14.5 25.3L15.5 21L12 18.2L16.3 17.3Z',
-        fill: '#fff8d6',
-      }),
-    );
-    return svg;
-  }
-
-  if (kind === 'minigame') {
-    // Clockwork Gear Pavilion
-    svg.append(
-      createSvgElement(doc, 'path', {
-        d: 'M15.5 5H20.5L21.4 8.2C22.4 8.5 23.3 9 24.1 9.6L27.1 8.1L30.2 11.2L28.7 14.2C29.3 15 29.8 15.9 30.1 16.9L33 17.8V22.2L30.1 23.1C29.8 24.1 29.3 25 28.7 25.8L30.2 28.8L27.1 31.9L24.1 30.4C23.3 31 22.4 31.5 21.4 31.8L20.5 34.5H15.5L14.6 31.8C13.6 31.5 12.7 31 11.9 30.4L8.9 31.9L5.8 28.8L7.3 25.8C6.7 25 6.2 24.1 5.9 23.1L3 22.2V17.8L5.9 16.9C6.2 15.9 6.7 15 7.3 14.2L5.8 11.2L8.9 8.1L11.9 9.6C12.7 9 13.6 8.5 14.6 8.2Z',
-        fill: 'currentColor',
-        stroke: '#fff1c9',
-        'stroke-width': '1.4',
-        'stroke-linejoin': 'round',
-      }),
-      createSvgElement(doc, 'circle', {
-        cx: '18',
-        cy: '20',
-        r: '5.5',
-        fill: '#1b2234',
-        stroke: '#ffe285',
-        'stroke-width': '1.6',
-      }),
-      createSvgElement(doc, 'polygon', { points: '18,16 21,20 18,24 15,20', fill: '#7ef9ff' }),
-    );
-    return svg;
-  }
-
-  if (kind === 'elite') {
-    // Twin-Blade Bastion
-    svg.append(
-      createSvgElement(doc, 'path', {
-        d: 'M7 7L29 29M29 7L7 29',
-        stroke: '#ffe9a8',
-        'stroke-width': '2.6',
-        'stroke-linecap': 'round',
-      }),
-      createSvgElement(doc, 'path', {
-        d: 'M18 7L27 11V19.5C27 24.8 23.1 28.7 18 31C12.9 28.7 9 24.8 9 19.5V11L18 7Z',
-        fill: 'currentColor',
-        stroke: '#fff3cc',
-        'stroke-width': '1.6',
-        'stroke-linejoin': 'round',
-      }),
-      createSvgElement(doc, 'path', {
-        d: 'M18 12L21.5 18L18 25L14.5 18Z',
-        fill: '#ffd36b',
-      }),
-    );
-    return svg;
-  }
-
-  if (kind === 'puzzle') {
-    // Floating Rune-Monolith
-    svg.append(
-      createSvgElement(doc, 'polygon', {
-        points: '18,4 26,15 21,27 15,27 10,15',
-        fill: 'currentColor',
-        stroke: '#e3f7ff',
-        'stroke-width': '1.6',
-        'stroke-linejoin': 'round',
-      }),
-      createSvgElement(doc, 'path', {
-        d: 'M18 9V22M14 15H22',
-        stroke: '#a8f0ff',
-        'stroke-width': '1.8',
-        'stroke-linecap': 'round',
-      }),
-      createSvgElement(doc, 'ellipse', {
-        cx: '18',
-        cy: '31',
-        rx: '8',
-        ry: '2.2',
-        fill: 'rgba(130, 232, 255, 0.55)',
-      }),
-    );
-    return svg;
-  }
-
-  // Runestone Shrine (tutorial / standard / environment)
-  if (kind === 'environment') {
-    svg.append(
-      createSvgElement(doc, 'circle', {
-        cx: '18',
-        cy: '18',
-        r: '13.5',
-        fill: 'none',
-        stroke: 'rgba(255, 240, 185, 0.7)',
-        'stroke-width': '1.3',
-        'stroke-dasharray': '4 3',
-      }),
-    );
-  }
-  svg.append(
-    createSvgElement(doc, 'path', {
-      d: 'M11 29L13 11L18 6L23 11L25 29Z',
-      fill: 'currentColor',
-      stroke: '#fff2cc',
-      'stroke-width': '1.6',
-      'stroke-linejoin': 'round',
-    }),
-    createSvgElement(doc, 'rect', {
-      x: '8',
-      y: '28',
-      width: '20',
-      height: '3.8',
-      rx: '1.5',
-      fill: '#f5d484',
-    }),
-    createSvgElement(doc, 'polygon', { points: '18,12 21,17.5 18,23 15,17.5', fill: '#fff8d6' }),
-  );
-  return svg;
-}
-
 export interface OverworldHudController {
   open(): void;
   refresh(): void;
-  syncProgress(): void;
   dispose(): void;
 }
 
@@ -422,15 +192,15 @@ export function installOverworldHud(
   const mapImgEl = part<HTMLImageElement>('ow-map-img');
   const mapFxHostEl = part<HTMLElement>('ow-map-fx-canvas');
   const mapFxCanvas = doc.createElement('canvas');
-  mapFxCanvas.width = 1280;
-  mapFxCanvas.height = 720;
   mapFxCanvas.style.cssText = 'width:100%;height:100%;display:block;pointer-events:none;';
   mapFxHostEl.replaceChildren(mapFxCanvas);
-  const mapTrailsLayerEl = part<HTMLElement>('ow-map-trails-layer');
+  const paintAtlas = createAtlasEffects(mapFxCanvas);
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const mapNodesLayerEl = part<HTMLElement>('ow-map-nodes-layer');
   const mapRegionsLayerEl = part<HTMLElement>('ow-map-regions-layer');
+  const routeButton = part<HTMLButtonElement>('ow-route-toggle');
+  const routeNote = part<HTMLElement>('ow-route-note');
   const mapZoomValEl = part<HTMLElement>('ow-map-zoom-val');
-  const mapModeBtn = part<HTMLButtonElement>('ow-map-mode-btn');
 
   // Top bar
   const amberValEl = part<HTMLElement>('ow-amber-val');
@@ -474,8 +244,6 @@ export function installOverworldHud(
   const launchLabelEl = part<HTMLElement>('ow-launch-label');
 
   // Bottom dock
-  const stripChapterNameEl = part<HTMLElement>('ow-strip-chapter-name');
-  const stageStripEl = part<HTMLElement>('ow-stage-strip');
   const chapterRibbonEl = part<HTMLElement>('ow-chapter-ribbon');
   const toastEl = part<HTMLElement>('ow-toast');
 
@@ -559,7 +327,9 @@ export function installOverworldHud(
   ): string => resolveAsset(resolveCharacterBustPath(bustId, portraitCard, house, speakerName));
 
   // Resolve static illustrated story assets via ui.resourceUrl
-  mapImgEl.src = resolveAsset('images/story/crucible-world-map.webp');
+  mapImgEl.src = resolveAsset('images/story/forgespire-atlas.webp');
+  mapTransformEl.style.setProperty('--ow-ink-stroke', `url("${resolveAsset('images/story/atlas-ink.png')}")`);
+  const pennantUrl = resolveAsset('images/story/atlas-pennant.png');
   workshopBustEl.src = resolveAsset('images/story/bust-gluk.webp');
 
   const setModalOpen = (el: HTMLElement, open: boolean) => {
@@ -570,7 +340,6 @@ export function installOverworldHud(
   };
 
   let disposed = false;
-  let mapMode: 'illustrated' | '3d' = 'illustrated';
   let activeChapter: CampaignChapterId = 1;
   let selectedStageId: string | null = null;
   let podsModalTab: 'assembly' | 'tuner' = 'assembly';
@@ -598,6 +367,9 @@ export function installOverworldHud(
   let suppressNextClick = false;
   let fxRafId: number | null = null;
   let fxStartMs = 0;
+  let showChapterRoute = false;
+  let reducedFrameDrawn = false;
+  let lastRoute: CampaignChapterId | null = null;
 
   let activeCutscene: {
     slides: readonly CutsceneSlide[];
@@ -629,7 +401,7 @@ export function installOverworldHud(
     }, 2800);
   };
 
-  const getPinState = (save: CampaignSaveState, stage: StageConfig): { state: OverworldNodeState; stars: number } => {
+  const getLandmarkState = (save: CampaignSaveState, stage: StageConfig): { state: OverworldNodeState; stars: number } => {
     const rec = save.clearedStages[stage.id];
     if (rec) {
       return { state: rec.stars === 3 ? 'mastered' : 'cleared', stars: rec.stars };
@@ -641,7 +413,6 @@ export function installOverworldHud(
   };
 
   const computeProgressSummary = (save: CampaignSaveState) => {
-    const pins: OverworldStagePinStatus[] = [];
     const unlockedSet = new Set<CampaignChapterId>([1]);
     let clearedCount = 0;
     let totalStars = 0;
@@ -649,8 +420,7 @@ export function installOverworldHud(
     let foundFrontier = false;
 
     for (const s of ALL_CAMPAIGN_STAGES) {
-      const info = getPinState(save, s);
-      pins.push({ stageId: s.id, state: info.state, stars: info.stars });
+      const info = getLandmarkState(save, s);
       if (info.state !== 'locked') unlockedSet.add(s.chapter);
       if (info.state === 'cleared' || info.state === 'mastered') {
         clearedCount += 1;
@@ -669,7 +439,6 @@ export function installOverworldHud(
     }
 
     return {
-      pins,
       unlockedChapters: [...unlockedSet].sort((a, b) => a - b),
       currentStageId: frontierStageId,
       clearedCount,
@@ -684,7 +453,6 @@ export function installOverworldHud(
     postToEngine({
       channel: OVERWORLD_PORT_CHANNEL,
       kind: 'sync-progress',
-      pins: prog.pins,
       unlockedChapters: prog.unlockedChapters,
       currentStageId: prog.currentStageId,
     });
@@ -694,33 +462,47 @@ export function installOverworldHud(
   const getMapBaseSize = (): { baseW: number; baseH: number; vpW: number; vpH: number } => {
     const vpW = mapViewportEl.clientWidth || 1280;
     const vpH = mapViewportEl.clientHeight || 720;
-    const baseW = mapTransformEl.offsetWidth || vpW;
-    const baseH = mapTransformEl.offsetHeight || vpH;
+    const topInset = vpW <= 760 ? 110 : 0;
+    const bottomInset = vpW <= 760 ? 110 : 0;
+    const fit = Math.max(.08, Math.min(
+      vpW / ATLAS_SIZE.width,
+      (vpH - topInset - bottomInset) / ATLAS_SIZE.height,
+    ));
+    const baseW = ATLAS_SIZE.width * fit;
+    const baseH = ATLAS_SIZE.height * fit;
     return { baseW, baseH, vpW, vpH };
   };
 
   const clampPan = (px: number, py: number, z: number): { x: number; y: number } => {
     const { baseW, baseH, vpW, vpH } = getMapBaseSize();
-    const maxX = Math.max(0, (baseW * z - vpW) * 0.5);
-    const maxY = Math.max(0, (baseH * z - vpH) * 0.5);
+    const maxX = Math.max(0, (baseW * z - vpW) / 2);
+    // Leave space for the top bar when a chapter reaches the north edge.
+    const topGutter = vpH < 520 ? 76 * (z - MIN_MAP_ZOOM) : 0;
+    const maxY = Math.max(0, (baseH * z - vpH) / 2);
     return {
       x: clamp(px, -maxX, maxX),
-      y: clamp(py, -maxY, maxY),
+      y: clamp(py, -maxY, maxY + topGutter),
     };
   };
 
   const applyMapTransform = () => {
+    const { baseW, baseH } = getMapBaseSize();
+    mapTransformEl.style.width = `${baseW.toFixed(2)}px`;
+    mapTransformEl.style.height = `${baseH.toFixed(2)}px`;
     const clamped = clampPan(mapPanX, mapPanY, mapZoom);
     mapPanX = clamped.x;
     mapPanY = clamped.y;
-    mapTransformEl.style.transform = `translate3d(${mapPanX.toFixed(1)}px, ${mapPanY.toFixed(1)}px, 0) scale(${mapZoom.toFixed(4)})`;
+    mapTransformEl.style.transform = `translate(-50%, -50%) translate3d(${mapPanX.toFixed(1)}px, ${mapPanY.toFixed(1)}px, 0) scale(${mapZoom.toFixed(4)})`;
+    mapNodesLayerEl.style.setProperty('--ow-inscription-scale', (1 / mapZoom).toFixed(4));
     mapZoomValEl.textContent = `${Math.round(mapZoom * 100)}%`;
 
     const showRegions = mapZoom < REGION_BANNER_HIDE_ZOOM;
+    routeButton.hidden = showRegions;
+    routeNote.hidden = showRegions || !showChapterRoute || selectedStageId !== null;
     mapNodesLayerEl.classList.toggle('is-overview', showRegions);
     mapRegionsLayerEl.classList.toggle('is-zoomed-in', !showRegions);
     mapRegionsLayerEl.style.opacity = showRegions ? '1' : '0';
-    mapRegionsLayerEl.style.pointerEvents = showRegions ? '' : 'none';
+    mapRegionsLayerEl.inert = !showRegions;
   };
 
   const focusMapCoord = (coord: MapCoord, desiredZoom: number, drawerOffsetPx = 0) => {
@@ -735,279 +517,10 @@ export function installOverworldHud(
   };
 
   const resetWorldMapView = () => {
+    tooltipEl.hidden = true;
     targetZoom = MIN_MAP_ZOOM;
     targetPanX = 0;
     targetPanY = 0;
-  };
-
-  const setMapMode = (mode: 'illustrated' | '3d') => {
-    mapMode = mode;
-    screen.dataset.mapMode = mode;
-    mapModeBtn.textContent = mode === 'illustrated' ? '🗺️ 绘卷星陆 / 3D星盘' : '🌍 返回绘卷星陆';
-    tooltipEl.hidden = true;
-    syncFxLoop();
-  };
-
-  /* ==================== 60fps Dynamic Biome FX Canvas (1280×720) ==================== */
-  const fxCtx = mapFxCanvas.getContext('2d');
-  const FX_W = 1280;
-  const FX_H = 720;
-
-  // Deterministic pre-allocated particle seeds (zero per-frame allocations)
-  const untamedSpores = Array.from({ length: 20 }, (_, i) => ({
-    x: 245 + ((i * 37) % 280),
-    y: 470 + ((i * 53) % 175),
-    r: 1.6 + (i % 4) * 0.7,
-    speed: 10 + (i % 5) * 4.5,
-    phase: i * 0.9,
-  }));
-  const brobnarEmbers = Array.from({ length: 24 }, (_, i) => ({
-    x: 720 + ((i * 43) % 375),
-    y: 465 + ((i * 31) % 170),
-    r: 1.4 + (i % 3) * 0.85,
-    speed: 18 + (i % 6) * 5.2,
-    phase: i * 1.13,
-  }));
-  const spireEmbers = Array.from({ length: 16 }, (_, i) => ({
-    angle: (i / 16) * Math.PI * 2,
-    radius: 18 + (i % 4) * 14,
-    speed: 14 + (i % 5) * 4,
-    phase: i * 0.7,
-  }));
-  const sanctumClouds = Array.from({ length: 7 }, (_, i) => ({
-    baseX: 460 + i * 52,
-    y: 95 + (i % 3) * 28,
-    rx: 42 + (i % 3) * 18,
-    ry: 15 + (i % 2) * 7,
-    speed: 6.5 + (i % 3) * 2.6,
-  }));
-  const shadowMists = Array.from({ length: 6 }, (_, i) => ({
-    baseX: 955 + (i % 3) * 85,
-    y: 280 + Math.floor(i / 3) * 95 + (i % 2) * 22,
-    rx: 68 + (i % 3) * 22,
-    ry: 24 + (i % 2) * 10,
-    phase: i * 1.4,
-  }));
-  const leyOrigins: readonly { x: number; y: number; color: string }[] = [
-    { x: 31 * 12.8, y: 78 * 7.2, color: '#58e8a8' },
-    { x: 71 * 12.8, y: 77 * 7.2, color: '#ff8a48' },
-    { x: 84 * 12.8, y: 50 * 7.2, color: '#b478ff' },
-    { x: 76 * 12.8, y: 27 * 7.2, color: '#52dcff' },
-    { x: 22 * 12.8, y: 31 * 7.2, color: '#7aff68' },
-    { x: 19 * 12.8, y: 55 * 7.2, color: '#e45aff' },
-    { x: 48 * 12.8, y: 20 * 7.2, color: '#ffe48a' },
-  ];
-
-  const drawBiomeFxFrame = (t: number) => {
-    if (!fxCtx) return;
-    fxCtx.clearRect(0, 0, FX_W, FX_H);
-
-    // 1. Drifting sunlit clouds over Sanctum (48%, 20% -> 614, 144)
-    fxCtx.save();
-    for (const c of sanctumClouds) {
-      const span = 340;
-      const cx = 445 + (((c.baseX - 445 + t * c.speed) % span) + span) % span;
-      const g = fxCtx.createRadialGradient(cx, c.y - 3, 4, cx, c.y, c.rx);
-      g.addColorStop(0, 'rgba(255, 249, 224, 0.34)');
-      g.addColorStop(0.55, 'rgba(245, 228, 178, 0.16)');
-      g.addColorStop(1, 'rgba(255, 245, 210, 0)');
-      fxCtx.fillStyle = g;
-      fxCtx.beginPath();
-      fxCtx.ellipse(cx, c.y, c.rx, c.ry, 0, 0, Math.PI * 2);
-      fxCtx.fill();
-    }
-    fxCtx.restore();
-
-    // 2. Purple twilight mist over Shadows (84%, 50% -> 1075, 360)
-    fxCtx.save();
-    for (const m of shadowMists) {
-      const mx = m.baseX + Math.sin(t * 0.45 + m.phase) * 28;
-      const my = m.y + Math.cos(t * 0.35 + m.phase) * 10;
-      const g = fxCtx.createRadialGradient(mx, my, 6, mx, my, m.rx);
-      g.addColorStop(0, 'rgba(138, 72, 224, 0.24)');
-      g.addColorStop(0.6, 'rgba(84, 38, 152, 0.12)');
-      g.addColorStop(1, 'rgba(60, 20, 110, 0)');
-      fxCtx.fillStyle = g;
-      fxCtx.beginPath();
-      fxCtx.ellipse(mx, my, m.rx, m.ry, 0, 0, Math.PI * 2);
-      fxCtx.fill();
-    }
-    fxCtx.restore();
-
-    // 3. Turquoise waterfall shimmer & spore sparkles in Untamed (31%, 78% -> 397, 562)
-    fxCtx.save();
-    const fallX = 398;
-    const fallY = 555;
-    const fallG = fxCtx.createRadialGradient(fallX, fallY, 6, fallX, fallY, 64);
-    fallG.addColorStop(0, `rgba(96, 245, 230, ${0.18 + Math.sin(t * 2.2) * 0.06})`);
-    fallG.addColorStop(1, 'rgba(60, 220, 195, 0)');
-    fxCtx.fillStyle = fallG;
-    fxCtx.beginPath();
-    fxCtx.arc(fallX, fallY, 64, 0, Math.PI * 2);
-    fxCtx.fill();
-
-    for (const sp of untamedSpores) {
-      const life = ((t * sp.speed + sp.phase * 25) % 90) / 90;
-      const x = sp.x + Math.sin(t * 1.4 + sp.phase) * 11;
-      const y = sp.y - life * 58;
-      const alpha = Math.sin(life * Math.PI) * 0.85;
-      fxCtx.fillStyle = `rgba(116, 255, 228, ${alpha.toFixed(3)})`;
-      fxCtx.beginPath();
-      fxCtx.arc(x, y, sp.r, 0, Math.PI * 2);
-      fxCtx.fill();
-    }
-    fxCtx.restore();
-
-    // 4. Glowing rising lava embers in Brobnar (71%, 77% -> 909, 554)
-    fxCtx.save();
-    const lavaPulse = 0.16 + Math.sin(t * 2.6) * 0.05;
-    const lavaG = fxCtx.createRadialGradient(910, 560, 10, 910, 560, 95);
-    lavaG.addColorStop(0, `rgba(255, 118, 38, ${lavaPulse.toFixed(3)})`);
-    lavaG.addColorStop(1, 'rgba(255, 64, 16, 0)');
-    fxCtx.fillStyle = lavaG;
-    fxCtx.beginPath();
-    fxCtx.arc(910, 560, 95, 0, Math.PI * 2);
-    fxCtx.fill();
-
-    for (const em of brobnarEmbers) {
-      const life = ((t * em.speed + em.phase * 30) % 100) / 100;
-      const x = em.x + Math.sin(t * 2.1 + em.phase) * 14;
-      const y = em.y - life * 82;
-      const alpha = Math.sin(life * Math.PI) * 0.92;
-      fxCtx.fillStyle = life < 0.45
-        ? `rgba(255, 225, 115, ${alpha.toFixed(3)})`
-        : `rgba(255, 112, 42, ${alpha.toFixed(3)})`;
-      fxCtx.beginPath();
-      fxCtx.arc(x, y, em.r, 0, Math.PI * 2);
-      fxCtx.fill();
-    }
-    fxCtx.restore();
-
-    // 5. Rotating golden astrolabe rings over Logos (76%, 25% -> 973, 180)
-    fxCtx.save();
-    fxCtx.translate(76 * 12.8, 25 * 7.2);
-    fxCtx.strokeStyle = 'rgba(255, 218, 120, 0.48)';
-    fxCtx.lineWidth = 1.6;
-    fxCtx.save();
-    fxCtx.rotate(t * 0.32);
-    fxCtx.setLineDash([12, 8]);
-    fxCtx.beginPath();
-    fxCtx.arc(0, 0, 54, 0, Math.PI * 2);
-    fxCtx.stroke();
-    fxCtx.setLineDash([]);
-    fxCtx.fillStyle = 'rgba(126, 240, 255, 0.85)';
-    fxCtx.beginPath();
-    fxCtx.arc(54, 0, 3.2, 0, Math.PI * 2);
-    fxCtx.arc(-54, 0, 2.5, 0, Math.PI * 2);
-    fxCtx.fill();
-    fxCtx.restore();
-
-    fxCtx.save();
-    fxCtx.rotate(-t * 0.48);
-    fxCtx.strokeStyle = 'rgba(116, 232, 255, 0.44)';
-    fxCtx.lineWidth = 1.3;
-    fxCtx.setLineDash([6, 6]);
-    fxCtx.beginPath();
-    fxCtx.arc(0, 0, 35, 0, Math.PI * 2);
-    fxCtx.stroke();
-    fxCtx.restore();
-    fxCtx.restore();
-
-    // 6. Sweeping green UFO tractor beam over Mars (22%, 28% -> 282, 202)
-    fxCtx.save();
-    const ufoX = 22 * 12.8;
-    const ufoY = 28 * 7.2 - 18;
-    const sweepAngle = Math.sin(t * 1.15) * 0.26;
-    fxCtx.translate(ufoX, ufoY);
-    fxCtx.rotate(sweepAngle);
-    const beamG = fxCtx.createLinearGradient(0, 0, 0, 96);
-    beamG.addColorStop(0, 'rgba(130, 255, 118, 0.46)');
-    beamG.addColorStop(0.7, 'rgba(84, 240, 108, 0.16)');
-    beamG.addColorStop(1, 'rgba(64, 225, 96, 0)');
-    fxCtx.fillStyle = beamG;
-    fxCtx.beginPath();
-    fxCtx.moveTo(-7, 0);
-    fxCtx.lineTo(7, 0);
-    fxCtx.lineTo(36, 96);
-    fxCtx.lineTo(-36, 96);
-    fxCtx.closePath();
-    fxCtx.fill();
-
-    // Rising scan rings inside beam
-    for (let k = 0; k < 3; k += 1) {
-      const p = ((t * 0.65 + k / 3) % 1);
-      const ry = 88 - p * 78;
-      const rx = 8 + (ry / 96) * 26;
-      fxCtx.strokeStyle = `rgba(170, 255, 150, ${(Math.sin(p * Math.PI) * 0.55).toFixed(3)})`;
-      fxCtx.lineWidth = 1.2;
-      fxCtx.beginPath();
-      fxCtx.ellipse(0, ry, rx, rx * 0.28, 0, 0, Math.PI * 2);
-      fxCtx.stroke();
-    }
-    fxCtx.restore();
-
-    // 7. Swirling violet vortex rings in Dis (19%, 55% -> 243, 396)
-    fxCtx.save();
-    fxCtx.translate(19 * 12.8, 55 * 7.2);
-    for (let ring = 0; ring < 3; ring += 1) {
-      const phase = ((t * 0.45 + ring / 3) % 1);
-      const rad = 58 * (1 - phase * 0.68);
-      const alpha = Math.sin(phase * Math.PI) * 0.48;
-      fxCtx.save();
-      fxCtx.rotate(t * (0.7 + ring * 0.25) * (ring % 2 === 0 ? 1 : -1));
-      fxCtx.strokeStyle = `rgba(218, 92, 255, ${alpha.toFixed(3)})`;
-      fxCtx.lineWidth = 1.8;
-      fxCtx.beginPath();
-      fxCtx.ellipse(0, 0, rad, rad * 0.52, 0, 0, Math.PI * 1.45);
-      fxCtx.stroke();
-      fxCtx.restore();
-    }
-    fxCtx.restore();
-
-    // 8. Golden ley-line pulses + Spire embers at (50%, 48% -> 640, 346)
-    const spireX = SPIRE_CENTER.x * 12.8;
-    const spireY = SPIRE_CENTER.y * 7.2;
-    fxCtx.save();
-    for (let i = 0; i < leyOrigins.length; i += 1) {
-      const orig = leyOrigins[i]!;
-      const p = ((t * 0.28 + i * 0.17) % 1);
-      const mx = (orig.x + spireX) * 0.5 + (orig.y - spireY) * 0.08;
-      const my = (orig.y + spireY) * 0.5 - (orig.x - spireX) * 0.08;
-      const inv = 1 - p;
-      const px = inv * inv * orig.x + 2 * inv * p * mx + p * p * spireX;
-      const py = inv * inv * orig.y + 2 * inv * p * my + p * p * spireY;
-      const a = Math.sin(p * Math.PI) * 0.85;
-      const g = fxCtx.createRadialGradient(px, py, 0, px, py, 9);
-      g.addColorStop(0, `rgba(255, 245, 190, ${a.toFixed(3)})`);
-      g.addColorStop(0.5, orig.color + '88');
-      g.addColorStop(1, 'rgba(255, 215, 96, 0)');
-      fxCtx.fillStyle = g;
-      fxCtx.beginPath();
-      fxCtx.arc(px, py, 9, 0, Math.PI * 2);
-      fxCtx.fill();
-    }
-
-    const spirePulse = 0.24 + Math.sin(t * 2.1) * 0.08;
-    const spireG = fxCtx.createRadialGradient(spireX, spireY, 4, spireX, spireY, 68);
-    spireG.addColorStop(0, `rgba(255, 232, 138, ${spirePulse.toFixed(3)})`);
-    spireG.addColorStop(0.55, 'rgba(245, 184, 62, 0.09)');
-    spireG.addColorStop(1, 'rgba(245, 184, 62, 0)');
-    fxCtx.fillStyle = spireG;
-    fxCtx.beginPath();
-    fxCtx.arc(spireX, spireY, 68, 0, Math.PI * 2);
-    fxCtx.fill();
-
-    for (const se of spireEmbers) {
-      const life = ((t * se.speed * 0.012 + se.phase) % 1);
-      const x = spireX + Math.cos(se.angle + t * 0.4) * se.radius * (1 - life * 0.35);
-      const y = spireY + 12 - life * 72;
-      const a = Math.sin(life * Math.PI) * 0.9;
-      fxCtx.fillStyle = `rgba(255, 235, 148, ${a.toFixed(3)})`;
-      fxCtx.beginPath();
-      fxCtx.arc(x, y, 1.9, 0, Math.PI * 2);
-      fxCtx.fill();
-    }
-    fxCtx.restore();
   };
 
   const stopFxLoop = () => {
@@ -1018,7 +531,7 @@ export function installOverworldHud(
   };
 
   const stepFxAndCamera = (nowMs: number) => {
-    if (disposed || screen.hidden || mapMode !== 'illustrated') {
+    if (disposed || screen.hidden) {
       fxRafId = null;
       return;
     }
@@ -1031,9 +544,10 @@ export function installOverworldHud(
       const dx = targetPanX - mapPanX;
       const dy = targetPanY - mapPanY;
       if (Math.abs(dz) > 0.0008 || Math.abs(dx) > 0.25 || Math.abs(dy) > 0.25) {
-        mapZoom += dz * 0.16;
-        mapPanX += dx * 0.16;
-        mapPanY += dy * 0.16;
+        const blend = reduceMotion.matches ? 1 : .16;
+        mapZoom += dz * blend;
+        mapPanX += dx * blend;
+        mapPanY += dy * blend;
         applyMapTransform();
       } else if (mapZoom !== targetZoom || mapPanX !== targetPanX || mapPanY !== targetPanY) {
         mapZoom = targetZoom;
@@ -1043,157 +557,100 @@ export function installOverworldHud(
       }
     }
 
-    drawBiomeFxFrame(t);
+    const route = showChapterRoute && mapZoom >= REGION_BANNER_HIDE_ZOOM ? activeChapter : null;
+    if (!reduceMotion.matches || !reducedFrameDrawn || route !== lastRoute) {
+      paintAtlas(t, reduceMotion.matches, route);
+      lastRoute = route;
+      reducedFrameDrawn = reduceMotion.matches;
+    }
     fxRafId = requestAnimationFrame(stepFxAndCamera);
   };
 
   const syncFxLoop = () => {
-    const shouldRun = !disposed && !screen.hidden && mapMode === 'illustrated';
+    const shouldRun = !disposed && !screen.hidden;
     if (shouldRun && fxRafId === null) {
       applyMapTransform();
+      fxStartMs = 0;
+      reducedFrameDrawn = false;
       fxRafId = requestAnimationFrame(stepFxAndCamera);
     } else if (!shouldRun) {
       stopFxLoop();
     }
   };
 
+  const resizeObserver = new ResizeObserver(() => {
+    if (!screen.hidden) applyMapTransform();
+  });
+  resizeObserver.observe(mapViewportEl);
+
   const visibilityObserver = new MutationObserver(() => {
     syncFxLoop();
   });
   visibilityObserver.observe(screen, { attributes: true, attributeFilter: ['hidden'] });
 
-  /* ==================== Illustrated Map Rendering (Trails / Nodes / Regions) ==================== */
-  const renderMapTrails = (save: CampaignSaveState) => {
-    const svg = createSvgElement(doc, 'svg', {
-      class: 'ow-trails-svg',
-      viewBox: '0 0 1600 900',
-      preserveAspectRatio: 'none',
-    });
-
-    const toSvg = (c: MapCoord) => ({ x: c.x * 16, y: c.y * 9 });
-    const spirePt = toSvg(SPIRE_CENTER);
-
-    // 1. Golden ley-lines from chapters 1..7 to Central Forgespire (50, 48)
-    for (let ch = 1 as CampaignChapterId; ch <= 7; ch = (ch + 1) as CampaignChapterId) {
-      const bossId = `${ch}-7`;
-      const bossCoord = STAGE_MAP_COORDS[bossId] ?? CHAPTER_MAP_CENTERS[ch];
-      const p1 = toSvg(bossCoord);
-      const mx = (p1.x + spirePt.x) * 0.5 + (p1.y - spirePt.y) * 0.1;
-      const my = (p1.y + spirePt.y) * 0.5 - (p1.x - spirePt.x) * 0.1;
-      const bossCleared = Boolean(save.clearedStages[bossId]);
-      const chUnlocked = getStagesByChapter(ch).some((s) => getPinState(save, s).state !== 'locked');
-
-      svg.append(
-        createSvgElement(doc, 'path', {
-          class:
-            'ow-leyline-path' +
-            (chUnlocked ? ' is-unlocked' : '') +
-            (bossCleared ? ' is-cleared' : ''),
-          d: `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${spirePt.x.toFixed(1)} ${spirePt.y.toFixed(1)}`,
-          fill: 'none',
-        }),
-      );
-    }
-
-    // 2. Smooth Catmull-Rom winding trails inside each chapter (1..8)
-    for (let ch = 1 as CampaignChapterId; ch <= 8; ch = (ch + 1) as CampaignChapterId) {
-      const stages = getStagesByChapter(ch);
-      const pts = stages.map((st) => toSvg(STAGE_MAP_COORDS[st.id] ?? CHAPTER_MAP_CENTERS[ch]));
-
-      for (let i = 0; i < stages.length - 1; i += 1) {
-        const p0 = pts[Math.max(0, i - 1)]!;
-        const p1 = pts[i]!;
-        const p2 = pts[i + 1]!;
-        const p3 = pts[Math.min(pts.length - 1, i + 2)]!;
-
-        const c1x = p1.x + (p2.x - p0.x) / 6;
-        const c1y = p1.y + (p2.y - p0.y) / 6;
-        const c2x = p2.x - (p3.x - p1.x) / 6;
-        const c2y = p2.y - (p3.y - p1.y) / 6;
-
-        const nextStage = stages[i + 1]!;
-        const nextPin = getPinState(save, nextStage);
-        const unlocked = nextPin.state !== 'locked';
-        const cleared = Boolean(save.clearedStages[nextStage.id]);
-
-        svg.append(
-          createSvgElement(doc, 'path', {
-            class:
-              `ow-trail-path ch-${ch}` +
-              (unlocked ? ' is-unlocked' : '') +
-              (cleared ? ' is-cleared' : ''),
-            d: `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} C ${c1x.toFixed(1)} ${c1y.toFixed(1)} ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`,
-            fill: 'none',
-          }),
-        );
-      }
-    }
-
-    mapTrailsLayerEl.replaceChildren(svg);
-  };
-
+  /* ==================== Landmark interaction and region labels ==================== */
   const renderMapNodes = (save: CampaignSaveState, frontierStageId: string) => {
-    const chMetaMap = new Map(CHAPTER_META.map((m) => [m.id, m]));
     const nodes: HTMLElement[] = [];
 
     for (const stage of ALL_CAMPAIGN_STAGES) {
-      const coord = STAGE_MAP_COORDS[stage.id] ?? CHAPTER_MAP_CENTERS[stage.chapter];
-      const info = getPinState(save, stage);
-      const meta = chMetaMap.get(stage.chapter);
-      const shortName = (stage.name.split(' · ')[0] ?? stage.name).trim();
-
+      const coord = stageMapCoord(stage);
+      const info = getLandmarkState(save, stage);
+      const site = ATLAS_SITES[stage.id]!;
+      const bounds = site.bounds;
+      const isFrontier = stage.id === frontierStageId && info.state === 'available';
       const btn = doc.createElement('button');
       btn.type = 'button';
       btn.className =
-        `ow-map-node state-${info.state} is-${info.state} kind-${stage.kind} ch-${stage.chapter}` +
-        (stage.kind === 'boss' ? ' is-boss' : '') +
+        `ow-map-node is-${info.state}` +
         (stage.chapter === activeChapter ? ' is-active-chapter' : '') +
         (selectedStageId === stage.id ? ' is-selected' : '') +
-        (frontierStageId === stage.id ? ' is-frontier' : '');
+        (isFrontier ? ' is-frontier' : '');
       btn.setAttribute('data-stage-id', stage.id);
-      btn.setAttribute('data-kind', stage.kind);
+      btn.setAttribute('aria-label', `${stage.id} ${site.site} · ${stage.name} · ${LANDMARK_STATE_LABEL[info.state]}`);
       btn.setAttribute('data-chapter', String(stage.chapter));
       btn.style.left = `${coord.x}%`;
       btn.style.top = `${coord.y}%`;
-      if (meta) btn.style.setProperty('--ch-accent', meta.accentColor);
+      btn.style.width = `${bounds[2]}%`;
+      btn.style.height = `${bounds[3]}%`;
 
-      const beacon = doc.createElement('span');
-      beacon.className = 'ow-node-beacon';
-      beacon.setAttribute('aria-hidden', 'true');
-
-      const iconWrap = doc.createElement('span');
-      iconWrap.className = 'ow-node-icon';
-      iconWrap.append(buildLandmarkSvg(doc, stage.kind));
-
+      if (site.labelSide) btn.dataset.labelSide = site.labelSide;
+      if (isFrontier) {
+        const pennant = doc.createElement('img');
+        pennant.className = 'ow-frontier-pennant';
+        pennant.src = pennantUrl;
+        pennant.alt = '';
+        pennant.draggable = false;
+        btn.append(pennant);
+      }
       const label = doc.createElement('span');
       label.className = 'ow-node-label';
-      label.textContent = `${stage.id} ${shortName}`;
+      label.setAttribute('aria-hidden', 'true');
+      const seal = doc.createElement('span');
+      seal.className = 'ow-node-seal';
+      seal.textContent = info.state === 'mastered' ? '精' : info.state === 'cleared' ? '通' : String(stage.indexInChapter);
+      const placeName = doc.createElement('span');
+      placeName.className = 'ow-node-name';
+      placeName.textContent = site.caption ?? site.site;
+      label.append(seal, placeName);
 
-      const stars = doc.createElement('span');
-      stars.className = 'ow-node-stars';
-      if (info.state === 'locked') {
-        stars.textContent = '🔒';
-      } else if (info.stars > 0) {
-        stars.textContent = `${'★'.repeat(info.stars)}${'☆'.repeat(3 - info.stars)}`;
-      } else {
-        stars.textContent = '☆☆☆';
-      }
-
-      btn.append(beacon, iconWrap, label, stars);
+      btn.append(label);
       nodes.push(btn);
     }
 
+    const focusedStage = (root.activeElement as HTMLElement)?.dataset.stageId;
+    const restore = mapNodesLayerEl.contains(root.activeElement);
     mapNodesLayerEl.replaceChildren(...nodes);
+    if (restore) nodes.find((node) => node.dataset.stageId === focusedStage)?.focus({ preventScroll: true });
   };
 
   const renderMapRegions = (save: CampaignSaveState) => {
     const banners: HTMLElement[] = [];
 
     for (const meta of CHAPTER_META) {
-      const coord = CHAPTER_MAP_CENTERS[meta.id];
+      const coord = atlasCoord(CHAPTER_MAP[meta.id].label);
       const stages = getStagesByChapter(meta.id);
       const cleared = stages.filter((s) => Boolean(save.clearedStages[s.id])).length;
-      const unlocked = meta.id === 1 || stages.some((s) => getPinState(save, s).state !== 'locked');
+      const unlocked = meta.id === 1 || stages.some((s) => getLandmarkState(save, s).state !== 'locked');
 
       const btn = doc.createElement('button');
       btn.type = 'button';
@@ -1202,27 +659,19 @@ export function installOverworldHud(
         (activeChapter === meta.id ? ' is-active' : '') +
         (!unlocked ? ' is-locked' : '');
       btn.setAttribute('data-chapter', String(meta.id));
+      btn.setAttribute('aria-label', `聚焦${meta.name} · ${cleared}/${stages.length}`);
       btn.style.left = `${coord.x}%`;
       btn.style.top = `${coord.y}%`;
       btn.style.setProperty('--ch-accent', meta.accentColor);
-
-      const crest = doc.createElement('img');
-      crest.className = 'ow-region-crest';
-      crest.src = meta.houseId === 'spire' ? resolveAsset('images/crown-3.svg') : houseIconUrl(meta.houseId);
-      crest.alt = '';
-      crest.setAttribute('aria-hidden', 'true');
 
       const textCol = doc.createElement('span');
       textCol.className = 'ow-region-text';
       const title = doc.createElement('strong');
       title.className = 'ow-region-title';
-      title.textContent = meta.name;
-      const sub = doc.createElement('span');
-      sub.className = 'ow-region-sub';
-      sub.textContent = unlocked ? `${meta.biomeName} · ${cleared}/${stages.length}` : `${meta.biomeName} · 🔒`;
-      textCol.append(title, sub);
+      title.textContent = ATLAS_REGION_TITLES[meta.id];
+      textCol.append(title);
 
-      btn.append(crest, textCol);
+      btn.append(textCol);
       banners.push(btn);
     }
 
@@ -1230,8 +679,8 @@ export function installOverworldHud(
     applyMapTransform();
   };
 
-  const renderIllustratedMap = (save: CampaignSaveState, frontierStageId: string) => {
-    renderMapTrails(save);
+  const renderWorldMap = (save: CampaignSaveState, frontierStageId: string) => {
+    routeNote.textContent = CHAPTER_MAP[activeChapter].approach;
     renderMapNodes(save, frontierStageId);
     renderMapRegions(save);
   };
@@ -1252,48 +701,11 @@ export function installOverworldHud(
   };
 
   const renderBottomRibbon = (save: CampaignSaveState) => {
-    const chMeta = CHAPTER_META.find((c) => c.id === activeChapter) ?? CHAPTER_META[0]!;
-    stripChapterNameEl.textContent = chMeta.name;
-
-    // 1. Compact stage strip for activeChapter
-    const chStages = getStagesByChapter(activeChapter);
-    const stageNodes: HTMLElement[] = [];
-    for (const st of chStages) {
-      const info = getPinState(save, st);
-      const btn = doc.createElement('button');
-      btn.type = 'button';
-      btn.className =
-        `ow-stage-pill state-${info.state}` +
-        (selectedStageId === st.id ? ' is-selected' : '');
-      btn.setAttribute('data-stage-id', st.id);
-
-      const idSpan = doc.createElement('span');
-      idSpan.textContent = st.id;
-      const nameSpan = doc.createElement('span');
-      const shortName = st.name.split(' · ')[0] ?? st.name;
-      nameSpan.textContent = st.kind === 'boss' ? `👑${shortName}` : shortName;
-      btn.append(idSpan, nameSpan);
-
-      if (info.stars > 0) {
-        const starSpan = doc.createElement('span');
-        starSpan.className = 'ow-stage-stars';
-        starSpan.textContent = '★'.repeat(info.stars);
-        btn.append(starSpan);
-      } else if (info.state === 'locked') {
-        const lockSpan = doc.createElement('span');
-        lockSpan.textContent = '🔒';
-        btn.append(lockSpan);
-      }
-      stageNodes.push(btn);
-    }
-    stageStripEl.replaceChildren(...stageNodes);
-
-    // 2. 8 Chapter pills
     const chNodes: HTMLElement[] = [];
     for (const meta of CHAPTER_META) {
       const stages = getStagesByChapter(meta.id);
       const cleared = stages.filter((s) => Boolean(save.clearedStages[s.id])).length;
-      const unlocked = meta.id === 1 || stages.some((s) => getPinState(save, s).state !== 'locked');
+      const unlocked = meta.id === 1 || stages.some((s) => getLandmarkState(save, s).state !== 'locked');
 
       const btn = doc.createElement('button');
       btn.type = 'button';
@@ -1302,6 +714,8 @@ export function installOverworldHud(
         (activeChapter === meta.id ? ' active' : '') +
         (!unlocked ? ' is-locked' : '');
       btn.setAttribute('data-chapter', String(meta.id));
+      btn.setAttribute('aria-pressed', String(activeChapter === meta.id));
+      btn.setAttribute('aria-label', `${CHAPTER_SHORT_NAMES[meta.id]} · ${cleared}/${stages.length} 关已通关`);
 
       const ico = doc.createElement('img');
       ico.src = meta.houseId === 'spire' ? resolveAsset('images/crown-3.svg') : houseIconUrl(meta.houseId);
@@ -1313,7 +727,7 @@ export function installOverworldHud(
 
       const prog = doc.createElement('span');
       prog.className = 'ow-ch-prog';
-      prog.textContent = unlocked ? `${cleared}/${stages.length}` : '🔒';
+      prog.textContent = unlocked ? `${cleared}/${stages.length}` : '';
 
       btn.append(ico, lbl, prog);
       chNodes.push(btn);
@@ -1329,10 +743,10 @@ export function installOverworldHud(
   const showHoverTooltipForStage = (stageId: string, clientX: number, clientY: number) => {
     try {
       const st = getStageById(stageId);
-      const info = getPinState(loadCampaignSave(), st);
+      const info = getLandmarkState(loadCampaignSave(), st);
       tipIdEl.textContent = st.id;
       tipNameEl.textContent = st.name;
-      tipKindEl.textContent = STAGE_KIND_LABEL[st.kind];
+      tipKindEl.textContent = ATLAS_SITES[stageId]?.site ?? STAGE_KIND_LABEL[st.kind];
       tipDiffEl.textContent = renderDifficultyStars(st.difficulty);
       tipStatusEl.textContent =
         info.state === 'mastered'
@@ -1416,14 +830,14 @@ export function installOverworldHud(
       return;
     }
     const stage = getStageById(selectedStageId);
-    const info = getPinState(save, stage);
+    const info = getLandmarkState(save, stage);
     const unlocked = info.state !== 'locked';
 
     drawerIdEl.textContent = stage.id;
     drawerKindEl.textContent = STAGE_KIND_LABEL[stage.kind];
     drawerDiffEl.textContent = renderDifficultyStars(stage.difficulty);
     drawerTitleEl.textContent = stage.name;
-    drawerSubEl.textContent = stage.subtitle;
+    drawerSubEl.textContent = [ATLAS_SITES[stage.id]?.site, stage.subtitle].filter(Boolean).join(' · ');
 
     // Frameless painted bust (ZERO raw card portraits!)
     enemyPortraitEl.src = bustUrl(
@@ -1784,9 +1198,8 @@ export function installOverworldHud(
 
           const finishVictory = () => {
             if (nextId) {
-              const coord = STAGE_MAP_COORDS[nextId];
-              if (coord) focusMapCoord(coord, Math.max(targetZoom, 1.55), 110);
-              postToEngine({ channel: OVERWORLD_PORT_CHANNEL, kind: 'focus-stage', stageId: nextId });
+              focusMapCoord(stageMapCoord(getStageById(nextId)), Math.max(targetZoom, 1.55), 110);
+              postToEngine({ channel: OVERWORLD_PORT_CHANNEL, kind: 'focus-stage', stageId: nextId, chapter: activeChapter });
             }
             renderAllOverworld();
           };
@@ -2218,7 +1631,7 @@ export function installOverworldHud(
 
     const buildCards = (stages: readonly StageConfig[]) =>
       stages.map((st) => {
-        const info = getPinState(save, st);
+        const info = getLandmarkState(save, st);
         const unlocked = info.state !== 'locked';
         const card = doc.createElement('div');
         card.className = 'ow-arcade-card' + (!unlocked ? ' is-locked' : '');
@@ -2262,7 +1675,7 @@ export function installOverworldHud(
     const save = loadCampaignSave();
     const prog = computeProgressSummary(save);
     renderTopBar(save, prog);
-    renderIllustratedMap(save, prog.currentStageId);
+    renderWorldMap(save, prog.currentStageId);
     renderBottomRibbon(save);
     renderDrawer(save);
     if (!podsModalEl.hidden) renderPodsModal();
@@ -2272,7 +1685,7 @@ export function installOverworldHud(
 
   /* ==================== Illustrated Map Pointer Drag, Wheel Zoom & Hover ==================== */
   mapViewportEl.addEventListener('pointerdown', (event) => {
-    if (mapMode !== 'illustrated' || event.button !== 0) return;
+    if (!event.isPrimary || event.button !== 0) return;
     isDragging = true;
     didDrag = false;
     dragPointerId = event.pointerId;
@@ -2302,6 +1715,7 @@ export function installOverworldHud(
     const dy = event.clientY - dragStartY;
     if (!didDrag && Math.hypot(dx, dy) > 5) {
       didDrag = true;
+      mapViewportEl.setPointerCapture?.(event.pointerId);
       tooltipEl.hidden = true;
     }
     if (didDrag) {
@@ -2321,7 +1735,6 @@ export function installOverworldHud(
   }, { signal: ui.signal });
 
   mapViewportEl.addEventListener('wheel', (event) => {
-    if (mapMode !== 'illustrated') return;
     event.preventDefault();
     const factor = event.deltaY < 0 ? 1.14 : 1 / 1.14;
     const nextZoom = clamp(targetZoom * factor, MIN_MAP_ZOOM, MAX_MAP_ZOOM);
@@ -2352,6 +1765,17 @@ export function installOverworldHud(
     showHoverTooltipForStage(stageId, rect.left + rect.width * 0.5, rect.top);
   }, { signal: ui.signal });
 
+  mapNodesLayerEl.addEventListener('focusin', (event) => {
+    if (!(event.target instanceof HTMLElement) || !event.target.matches(':focus-visible')) return;
+    const bounds = event.target.getBoundingClientRect();
+    const viewport = mapViewportEl.getBoundingClientRect();
+    if (bounds.left < viewport.left || bounds.right > viewport.right ||
+        bounds.top < viewport.top + 56 || bounds.bottom > viewport.bottom - 65) {
+      const id = event.target.dataset.stageId;
+      if (id) focusMapCoord(stageMapCoord(getStageById(id)), targetZoom);
+    }
+  }, { signal: ui.signal });
+
   mapNodesLayerEl.addEventListener('pointerout', (event) => {
     const target = event.target instanceof Element ? event.target : null;
     const node = target?.closest<HTMLElement>('.ow-map-node');
@@ -2360,40 +1784,6 @@ export function installOverworldHud(
     if (related && node.contains(related)) return;
     tooltipEl.hidden = true;
   }, { signal: ui.signal });
-
-  /* ==================== Engine Port Listener ==================== */
-  if (port) {
-    const onPortMsg = (event: MessageEvent) => {
-      const msg = event.data;
-      if (!isOverworldToUiMsg(msg)) return;
-      if (msg.kind === 'state') {
-        if (msg.activeChapter !== activeChapter) {
-          activeChapter = msg.activeChapter;
-          renderBottomRibbon(loadCampaignSave());
-        }
-      } else if (msg.kind === 'node-hovered') {
-        if (mapMode !== '3d') return;
-        if (!msg.stageId) {
-          tooltipEl.hidden = true;
-          return;
-        }
-        const rect = screen.getBoundingClientRect();
-        showHoverTooltipForStage(msg.stageId, rect.left + msg.screenX, rect.top + msg.screenY);
-      } else if (msg.kind === 'node-selected') {
-        try {
-          const st = getStageById(msg.stageId);
-          activeChapter = st.chapter;
-          selectedStageId = st.id;
-          tooltipEl.hidden = true;
-          renderAllOverworld();
-        } catch {
-          // ignore unknown pin
-        }
-      }
-    };
-    port.addEventListener('message', onPortMsg, { signal: ui.signal });
-    port.start?.();
-  }
 
   /* ==================== Click Delegation ==================== */
   screen.addEventListener('click', (event) => {
@@ -2452,7 +1842,13 @@ export function installOverworldHud(
       return;
     }
 
-    // Map zoom & mode controls
+    // Map navigation
+    if (action === 'ow-toggle-route') {
+      showChapterRoute = !showChapterRoute;
+      routeButton.setAttribute('aria-pressed', String(showChapterRoute));
+      applyMapTransform();
+      return;
+    }
     if (action === 'ow-zoom-world') {
       resetWorldMapView();
       return;
@@ -2473,20 +1869,11 @@ export function installOverworldHud(
       targetPanY = clamped.y;
       return;
     }
-    if (action === 'ow-toggle-map-mode') {
-      setMapMode(mapMode === 'illustrated' ? '3d' : 'illustrated');
-      return;
-    }
 
     if (action === 'ow-back-menu') {
       tooltipEl.hidden = true;
       drawerEl.hidden = true;
       callbacks.showMenu();
-      return;
-    }
-    if (action === 'ow-reset-camera') {
-      resetWorldMapView();
-      postToEngine({ channel: OVERWORLD_PORT_CHANNEL, kind: 'reset-camera' });
       return;
     }
     if (action === 'ow-open-pods') {
@@ -2530,6 +1917,7 @@ export function installOverworldHud(
     }
     if (action === 'ow-drawer-close') {
       selectedStageId = null;
+      postToEngine({ channel: OVERWORLD_PORT_CHANNEL, kind: 'focus-stage', stageId: null, chapter: activeChapter });
       drawerEl.hidden = true;
       renderAllOverworld();
       return;
@@ -2540,7 +1928,7 @@ export function installOverworldHud(
     }
     if (action === 'ow-launch-stage' && selectedStageId) {
       const stage = getStageById(selectedStageId);
-      if (getPinState(loadCampaignSave(), stage).state === 'locked') {
+      if (getLandmarkState(loadCampaignSave(), stage).state === 'locked') {
         showToast(`🔒 需先通关前置关卡 ${stage.prereqStageId ?? ''}`);
         return;
       }
@@ -2580,13 +1968,18 @@ export function installOverworldHud(
     if (chBtn && !chBtn.hasAttribute('data-stage-id')) {
       const ch = Number(chBtn.getAttribute('data-chapter')) as CampaignChapterId;
       activeChapter = ch;
-      focusMapCoord(CHAPTER_MAP_CENTERS[ch], 1.75, selectedStageId ? 90 : 0);
+      if (selectedStageId) {
+        selectedStageId = null;
+        postToEngine({ channel: OVERWORLD_PORT_CHANNEL, kind: 'focus-stage', stageId: null, chapter: ch });
+      }
+      tooltipEl.hidden = true;
+      focusMapCoord(chapterFocus(ch), ch === 7 ? 2.05 : 1.85);
       postToEngine({ channel: OVERWORLD_PORT_CHANNEL, kind: 'focus-chapter', chapter: ch });
       renderAllOverworld();
       return;
     }
 
-    // Map landmark node OR bottom compact stage pill click
+    // Open a briefing by selecting the corresponding landmark.
     const stBtn = target.closest<HTMLButtonElement>('[data-stage-id]');
     if (stBtn) {
       const stageId = stBtn.getAttribute('data-stage-id')!;
@@ -2594,9 +1987,8 @@ export function installOverworldHud(
       activeChapter = st.chapter;
       selectedStageId = stageId;
       tooltipEl.hidden = true;
-      const coord = STAGE_MAP_COORDS[stageId] ?? CHAPTER_MAP_CENTERS[st.chapter];
-      focusMapCoord(coord, Math.max(targetZoom, 1.65), 115);
-      postToEngine({ channel: OVERWORLD_PORT_CHANNEL, kind: 'focus-stage', stageId });
+      focusMapCoord(stageMapCoord(st), Math.max(targetZoom, 1.65), 115);
+      postToEngine({ channel: OVERWORLD_PORT_CHANNEL, kind: 'focus-stage', stageId, chapter: activeChapter });
       renderAllOverworld();
       return;
     }
@@ -2737,6 +2129,7 @@ export function installOverworldHud(
     disposed = true;
     stopFxLoop();
     visibilityObserver.disconnect();
+    resizeObserver.disconnect();
     if (toastTimer !== null) {
       clearTimeout(toastTimer);
       toastTimer = null;
@@ -2751,6 +2144,7 @@ export function installOverworldHud(
       const prog = computeProgressSummary(save);
       const frontier = getStageById(prog.currentStageId);
       activeChapter = frontier.chapter;
+      selectedStageId = null;
       tooltipEl.hidden = true;
       activeCutscene = null;
       activeDialogue = null;
@@ -2759,7 +2153,6 @@ export function installOverworldHud(
       setModalOpen(podsModalEl, false);
       setModalOpen(workshopModalEl, false);
       setModalOpen(arcadeModalEl, false);
-      screen.dataset.mapMode = mapMode;
       mapZoom = MIN_MAP_ZOOM;
       targetZoom = MIN_MAP_ZOOM;
       mapPanX = 0;
@@ -2767,7 +2160,7 @@ export function installOverworldHud(
       targetPanX = 0;
       targetPanY = 0;
       syncProgressToEngine();
-      postToEngine({ channel: OVERWORLD_PORT_CHANNEL, kind: 'sync' });
+      postToEngine({ channel: OVERWORLD_PORT_CHANNEL, kind: 'focus-stage', stageId: selectedStageId, chapter: activeChapter });
       renderAllOverworld();
       applyMapTransform();
       syncFxLoop();
@@ -2775,9 +2168,6 @@ export function installOverworldHud(
     refresh() {
       renderAllOverworld();
       syncFxLoop();
-    },
-    syncProgress() {
-      syncProgressToEngine();
     },
     dispose() {
       cleanup();

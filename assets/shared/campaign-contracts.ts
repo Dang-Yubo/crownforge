@@ -451,54 +451,20 @@ export interface CampaignSaveState {
   battleSpeed: 1 | 2;
 }
 
-/* ==================== 3D Diorama Overworld <-> Frontend UI Port Protocol ==================== */
+/* ==================== Campaign map port ==================== */
 
 export const OVERWORLD_PORT_CHANNEL = 'crownforge/overworld' as const;
 
-export type GameScreenId = 'menu' | 'overworld3d' | 'battle';
+export type GameScreenId = 'menu' | 'overworld' | 'battle';
 export type OverworldNodeState = 'locked' | 'available' | 'cleared' | 'mastered';
 
-export interface OverworldStagePinStatus {
-  readonly stageId: string;
-  readonly state: OverworldNodeState;
-  readonly stars: number;
-}
-
 export type OverworldToEngineMsg =
-  | { readonly channel: typeof OVERWORLD_PORT_CHANNEL; readonly kind: 'sync' }
   | { readonly channel: typeof OVERWORLD_PORT_CHANNEL; readonly kind: 'set-screen'; readonly screen: GameScreenId }
   | { readonly channel: typeof OVERWORLD_PORT_CHANNEL; readonly kind: 'focus-chapter'; readonly chapter: CampaignChapterId }
-  | { readonly channel: typeof OVERWORLD_PORT_CHANNEL; readonly kind: 'focus-stage'; readonly stageId: string }
-  | { readonly channel: typeof OVERWORLD_PORT_CHANNEL; readonly kind: 'reset-camera' }
+  | { readonly channel: typeof OVERWORLD_PORT_CHANNEL; readonly kind: 'focus-stage'; readonly stageId: string | null; readonly chapter: CampaignChapterId }
   | {
       readonly channel: typeof OVERWORLD_PORT_CHANNEL;
       readonly kind: 'sync-progress';
-      readonly pins: readonly OverworldStagePinStatus[];
       readonly unlockedChapters: readonly CampaignChapterId[];
       readonly currentStageId: string;
-    };
-
-export type OverworldToUiMsg =
-  | {
-      readonly channel: typeof OVERWORLD_PORT_CHANNEL;
-      readonly kind: 'state';
-      readonly screen: GameScreenId;
-      readonly activeChapter: CampaignChapterId;
-      readonly hoveredStageId: string | null;
-      readonly selectedStageId: string | null;
-      readonly cameraZoom: number;
-    }
-  | {
-      readonly channel: typeof OVERWORLD_PORT_CHANNEL;
-      readonly kind: 'node-hovered';
-      readonly stageId: string | null;
-      readonly screenX: number;
-      readonly screenY: number;
-    }
-  | {
-      readonly channel: typeof OVERWORLD_PORT_CHANNEL;
-      readonly kind: 'node-selected';
-      readonly stageId: string;
-      readonly screenX: number;
-      readonly screenY: number;
     };

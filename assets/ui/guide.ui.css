@@ -5367,38 +5367,25 @@
 }
 
 /* ============================================================================
- * CrownForge Story Campaign M5: 3D Overworld HUD, Visual Novel Theater,
+ * CrownForge Story Campaign M5: Relief map HUD, Visual Novel Theater,
  * Meta Modals (Pod Library, Ekwidon Workshop, Arcade Hall), Battle Coach,
  * 12 Minigame Tactical Strips & Expanded 《熔炉秘典》 Lore Encyclopedia
  * ============================================================================ */
 
-/* ---------- 1. Living Illustrated World Map + 3D Astrolabe Toggle & Top Chrome ---------- */
+/* ---------- 1. Relief world map and navigation ---------- */
 .stage-overworld {
-  background: transparent;
-  pointer-events: none;
+  background: #1c3239;
   padding: 0;
   overflow: hidden;
   display: block;
-}
-
-.stage-overworld[data-map-mode="illustrated"] {
-  pointer-events: auto;
-}
-
-.stage-overworld[data-map-mode="3d"] .ow-world-stage {
-  display: none;
 }
 
 .ow-world-stage {
   position: absolute;
   inset: 0;
   z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 48%, #1a1530 0%, #090713 75%, #040308 100%);
-  pointer-events: auto;
+  background: radial-gradient(ellipse at 52% 62%, #426963 0%, #223d43 57%, #172a35 100%);
 }
 
 .ow-map-viewport {
@@ -5411,496 +5398,334 @@
   user-select: none;
 }
 
-.ow-map-viewport.is-dragging {
+.ow-map-viewport.is-dragging,
+.ow-map-viewport.is-dragging .ow-map-node {
   cursor: grabbing;
 }
 
 .ow-map-transform {
   position: absolute;
-  left: 0;
-  top: 0;
+  left: 50%;
+  top: 50%;
   width: 100%;
-  height: 100%;
+  aspect-ratio: 16 / 9;
   transform-origin: 50% 50%;
-}
-
-.ow-map-transform.is-smooth {
-  transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.ow-map-viewport.is-dragging .ow-map-transform,
-.ow-map-transform.is-dragging {
-  transition: none;
+  transform: translate(-50%, -50%);
 }
 
 .ow-map-img,
 .ow-map-fx-canvas,
-.ow-map-trails-layer,
 .ow-map-nodes-layer,
 .ow-map-regions-layer {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  pointer-events: none;
 }
 
 .ow-map-img {
-  z-index: 1;
   display: block;
   object-fit: fill;
-  pointer-events: none;
   user-select: none;
 }
 
-.ow-map-fx-canvas {
-  z-index: 2;
-  display: block;
-  pointer-events: none;
-}
-
-.ow-map-trails-layer {
-  z-index: 3;
-  pointer-events: none;
-}
-
-.ow-map-trails-layer svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.ow-trail-bg {
-  opacity: 0.65;
-}
-
-.ow-trail-path {
-  color: #a89476;
-  opacity: 0.45;
-  transition: opacity 0.25s ease, color 0.25s ease;
-}
-
-.ow-trail-path.is-unlocked,
-.ow-trail-path.is-available {
-  color: #f6c95e;
-  opacity: 0.92;
-  filter: drop-shadow(0 0 6px rgb(255 208 72 / 80%));
-  animation: owTrailFlow 1.8s ease-in-out infinite;
-}
-
-.ow-trail-path.is-cleared,
-.ow-trail-path.is-mastered {
-  color: #ffe78f;
-  opacity: 1;
-  filter: drop-shadow(0 0 9px rgb(255 224 106 / 92%));
-  animation: owTrailFlow 1.5s ease-in-out infinite;
-}
-
-.ow-leyline-path {
-  color: #86b6f6;
-  opacity: 0.36;
-  transition: opacity 0.25s ease, color 0.25s ease;
-}
-
-.ow-leyline-path.is-unlocked,
-.ow-leyline-path.is-cleared {
-  color: #7ae8ff;
-  opacity: 0.96;
-  filter: drop-shadow(0 0 8px rgb(104 226 255 / 88%));
-  animation: owTrailFlow 2.1s ease-in-out infinite;
-}
-
-@keyframes owTrailFlow {
-  0%, 100% {
-    opacity: 0.78;
-    filter: drop-shadow(0 0 5px rgb(255 208 72 / 65%));
-  }
-  50% {
-    opacity: 1;
-    filter: drop-shadow(0 0 11px rgb(255 232 128 / 98%));
-  }
-}
-
 .ow-map-regions-layer {
-  z-index: 4;
-  pointer-events: none;
+  z-index: 2;
+  transition: opacity .18s ease;
 }
 
 .ow-map-nodes-layer {
-  z-index: 5;
-  pointer-events: none;
+  z-index: 3;
 }
 
-/* Diegetic Map Stage Landmark Pin */
 .ow-map-node {
   position: absolute;
   transform: translate(-50%, -50%);
   pointer-events: auto;
   background: transparent;
-  border: none;
+  border: 0;
   padding: 0;
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
   cursor: pointer;
+}
+
+.ow-map-node:hover,
+.ow-map-node.is-selected,
+.ow-map-node:focus-visible {
   z-index: 2;
-  filter: drop-shadow(0 6px 10px rgb(0 0 0 / 82%));
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, filter 0.2s ease;
 }
 
-.ow-map-node:hover {
-  transform: translate(-50%, -50%) scale(1.16);
-  z-index: 12;
+.ow-map-node:focus-visible {
+  outline: none;
 }
 
-.ow-map-node.is-boss {
-  z-index: 4;
+.ow-region-banner:focus-visible {
+  outline: 2px solid #e7bb73;
 }
 
-.ow-map-node.is-locked {
-  opacity: 0.62;
-  filter: grayscale(0.88);
-}
-
-.ow-map-node.is-locked:hover {
-  opacity: 0.82;
-}
-
-.ow-map-node.is-available {
-  z-index: 6;
-  filter: drop-shadow(0 0 12px rgb(255 208 72 / 90%));
-}
-
-.ow-map-node.is-cleared {
-  z-index: 5;
-  filter: drop-shadow(0 0 10px rgb(104 228 255 / 82%));
-}
-
-.ow-map-node.is-mastered {
-  z-index: 6;
-  filter: drop-shadow(0 0 13px rgb(255 218 92 / 95%));
-}
-
-.ow-map-node.is-selected {
-  transform: translate(-50%, -50%) scale(1.2);
-  z-index: 14;
-  filter: drop-shadow(0 0 16px rgb(255 232 128 / 98%));
-}
-
-.ow-map-node.is-available::before,
-.ow-map-node.is-selected::before {
-  content: "";
+.ow-frontier-pennant {
   position: absolute;
-  left: 50%;
-  top: 20px;
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  border: 2.5px solid #ffe47e;
-  box-shadow: 0 0 14px rgb(255 210 72 / 86%), inset 0 0 8px rgb(255 232 132 / 48%);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  animation: owNodeBeaconPulse 1.7s ease-out infinite;
-}
-
-.ow-map-node.is-selected::before {
-  border-color: #fff6be;
-  border-width: 3px;
-}
-
-@keyframes owNodeBeaconPulse {
-  0% {
-    transform: translate(-50%, -50%) scale(0.74);
-    opacity: 0.95;
-  }
-  70% {
-    transform: translate(-50%, -50%) scale(1.36);
-    opacity: 0.32;
-  }
-  100% {
-    transform: translate(-50%, -50%) scale(1.54);
-    opacity: 0;
-  }
-}
-
-.ow-node-icon,
-.ow-node-pin {
-  position: relative;
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  border: 1.5px solid rgb(255 224 136 / 78%);
-  background: radial-gradient(circle at 50% 35%, rgb(38 24 18 / 68%) 0%, rgb(14 8 12 / 78%) 100%);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 72%), 0 0 12px rgb(255 204 88 / 28%);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff6d6;
-  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
-  font-size: 14px;
-  font-weight: 900;
-}
-
-.ow-map-nodes-layer.is-overview .ow-map-node:not(.is-frontier):not(.is-selected):not(:hover) {
-  transform: translate(-50%, -50%) scale(0.66);
-  opacity: 0.72;
-}
-
-.ow-map-nodes-layer.is-overview .ow-map-node:not(.is-frontier):not(.is-selected):not(:hover) .ow-node-label,
-.ow-map-nodes-layer.is-overview .ow-map-node:not(.is-frontier):not(.is-selected):not(:hover) .ow-node-stars {
-  display: none;
-}
-
-.ow-map-nodes-layer:not(.is-overview) .ow-map-node:not(.is-active-chapter):not(.is-selected):not(:hover) {
-  opacity: 0.28;
-  transform: translate(-50%, -50%) scale(0.76);
-}
-
-.ow-map-nodes-layer:not(.is-overview) .ow-map-node:not(.is-active-chapter):not(.is-selected):not(:hover) .ow-node-label,
-.ow-map-nodes-layer:not(.is-overview) .ow-map-node:not(.is-active-chapter):not(.is-selected):not(:hover) .ow-node-stars {
-  display: none;
-}
-
-.ow-map-node.is-boss .ow-node-icon,
-.ow-map-node.is-boss .ow-node-pin {
-  width: 48px;
-  height: 48px;
-  border-width: 3px;
-  border-color: #ffe284;
-  background: radial-gradient(circle at 40% 28%, #a61e2a 0%, #520a12 72%, #240408 100%);
-  font-size: 16px;
-}
-
-.ow-map-node.is-locked .ow-node-icon,
-.ow-map-node.is-locked .ow-node-pin {
-  border-color: #7d7368;
-  background: radial-gradient(circle at 40% 30%, #4b4540 0%, #262220 75%, #161312 100%);
-  color: #b7ada0;
-}
-
-.ow-map-node.is-available .ow-node-icon,
-.ow-map-node.is-available .ow-node-pin {
-  border-color: #ffe688;
-  background: radial-gradient(circle at 38% 28%, #b8421e 0%, #661710 72%, #2d0907 100%);
-}
-
-.ow-map-node.is-cleared .ow-node-icon,
-.ow-map-node.is-cleared .ow-node-pin {
-  border-color: #82eaff;
-  background: radial-gradient(circle at 38% 28%, #28759e 0%, #113b54 72%, #081e2c 100%);
-  box-shadow: 0 0 12px rgb(116 232 255 / 55%), inset 0 1px 0 rgb(214 250 255 / 45%);
-}
-
-.ow-map-node.is-mastered .ow-node-icon,
-.ow-map-node.is-mastered .ow-node-pin {
-  border-color: #fff2a6;
-  background: radial-gradient(circle at 38% 28%, #d49622 0%, #7d4a0a 72%, #3a2004 100%);
-  box-shadow: 0 0 14px rgb(255 216 92 / 65%), inset 0 1px 0 rgb(255 248 202 / 55%);
-}
-
-.ow-node-icon img,
-.ow-node-pin img,
-.ow-node-icon svg,
-.ow-node-pin svg {
-  width: 22px;
-  height: 22px;
-  object-fit: contain;
-  display: block;
+  left: 67%;
+  bottom: 54%;
+  width: 37px;
+  height: auto;
+  transform: scale(var(--ow-inscription-scale, 1));
+  transform-origin: 14% 100%;
+  pointer-events: auto;
 }
 
 .ow-node-label {
-  padding: 2px 7px;
-  border-radius: 6px;
-  border: 1px solid rgb(236 188 86 / 82%);
-  background: linear-gradient(180deg, rgb(44 19 11 / 94%) 0%, rgb(20 8 5 / 96%) 100%);
-  color: #fff4d0;
-  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
-  font-size: 10.5px;
-  font-weight: 800;
-  line-height: 1.25;
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%) scale(var(--ow-inscription-scale, 1));
+  transform-origin: 50% 0;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  padding: 3px 10px 4px;
+  background-image: var(--ow-ink-stroke);
+  background-size: 100% 100%;
+  color: #eddfbc;
+  font-family: "Kaiti SC", "STKaiti", "Songti SC", "Noto Serif CJK SC", serif;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 18px;
+  letter-spacing: .04em;
   white-space: nowrap;
-  box-shadow: 0 3px 10px rgb(0 0 0 / 80%);
-  pointer-events: none;
+  pointer-events: auto;
 }
 
-.ow-map-node.is-locked .ow-node-label {
-  border-color: rgb(146 132 112 / 52%);
-  color: #b8aa92;
+.ow-map-node[data-label-side="left"] .ow-node-label {
+  left: 0;
+  top: 50%;
+  transform: translate(-100%, -50%) scale(var(--ow-inscription-scale, 1));
+  transform-origin: 100% 50%;
 }
 
+.ow-map-node[data-label-side="right"] .ow-node-label {
+  left: 100%;
+  top: 50%;
+  transform: translateY(-50%) scale(var(--ow-inscription-scale, 1));
+  transform-origin: 0 50%;
+}
+
+.ow-map-node[data-label-side="above"] .ow-node-label {
+  top: 0;
+  transform: translate(-50%, -100%) scale(var(--ow-inscription-scale, 1));
+  transform-origin: 50% 100%;
+}
+
+.ow-node-seal {
+  box-sizing: border-box;
+  min-width: 14px;
+  padding: 0 1px;
+  border: 1px solid #a39473;
+  background: #343c32;
+  color: #dcc9a3;
+  font: 700 10px/12px "Songti SC", Georgia, serif;
+  letter-spacing: 0;
+  text-align: center;
+}
+
+.ow-map-node.is-frontier .ow-node-label,
 .ow-map-node.is-selected .ow-node-label,
-.ow-map-node.is-available .ow-node-label {
-  border-color: #ffe68c;
-  color: #fff9df;
+.ow-map-node:hover .ow-node-label,
+.ow-map-node:focus-visible .ow-node-label,
+.ow-map-nodes-layer:not(.is-overview) .ow-map-node.is-active-chapter .ow-node-label {
+  display: flex;
 }
 
-.ow-node-stars {
-  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
-  font-size: 9.5px;
-  line-height: 1;
-  letter-spacing: 1px;
-  color: #ffd859;
-  text-shadow: 0 1px 4px rgb(0 0 0 / 95%);
-  pointer-events: none;
+.ow-map-node.is-available .ow-node-seal,
+.ow-map-node.is-selected .ow-node-seal,
+.ow-map-node:focus-visible .ow-node-seal {
+  background: #a63c2d;
+  border-color: #e5ae70;
+  color: #ffebbb;
 }
 
-/* Biome Floating Crest Banner */
+.ow-map-node.is-cleared .ow-node-seal {
+  background: #3e6953;
+  border-color: #9db494;
+  color: #fff0c9;
+}
+
+.ow-map-node.is-mastered .ow-node-seal {
+  background: #bc9454;
+  border-color: #f4d48c;
+  color: #332714;
+}
+
+.ow-map-node:hover .ow-node-label,
+.ow-map-node:focus-visible .ow-node-label,
+.ow-map-node.is-selected .ow-node-label {
+  color: #ffe3a2;
+}
+
+.ow-map-node:focus-visible .ow-node-label {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .ow-region-banner {
   position: absolute;
   transform: translate(-50%, -50%);
   pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 12px 5px 8px;
-  border-radius: 999px;
-  border: 1.5px solid #e6b858;
-  background: linear-gradient(180deg, rgb(46 21 15 / 92%) 0%, rgb(20 9 9 / 95%) 100%);
-  box-shadow: 0 8px 20px rgb(0 0 0 / 78%), inset 0 1px 0 rgb(255 240 190 / 32%);
-  color: #fff5d8;
-  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
-  cursor: pointer;
+  padding: 6px 13px;
+  border: 0;
+  background: radial-gradient(ellipse at center, rgb(15 30 33 / 53%) 0%, transparent 70%);
+  font-family: Georgia, "Songti SC", "Noto Serif CJK SC", serif;
   white-space: nowrap;
-  animation: owBannerBob 3.6s ease-in-out infinite;
-  transition: opacity 0.28s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  cursor: pointer;
 }
 
-.ow-region-banner:hover {
-  border-color: #fff0ad;
-  box-shadow: 0 10px 24px rgb(0 0 0 / 85%), 0 0 16px rgb(255 212 88 / 45%);
-  z-index: 8;
-}
-
-.ow-region-banner.is-active,
-.ow-region-banner.is-current {
-  border-color: #ffe896;
-  background: linear-gradient(180deg, rgb(124 28 34 / 94%) 0%, rgb(62 12 18 / 96%) 100%);
-  box-shadow: 0 10px 24px rgb(0 0 0 / 84%), 0 0 18px rgb(255 204 72 / 48%);
-}
-
-.ow-region-banner.is-locked {
-  opacity: 0.72;
-  border-color: rgb(164 140 102 / 55%);
-}
-
-.ow-map-transform.is-zoomed-in .ow-region-banner,
-.ow-map-viewport.is-zoomed-in .ow-region-banner,
-.ow-region-banner.is-zoomed-in {
-  opacity: 0;
+.ow-map-regions-layer.is-zoomed-in .ow-region-banner {
   pointer-events: none;
 }
 
-.ow-region-banner img,
-.ow-region-ico {
-  width: 24px;
-  height: 24px;
-  object-fit: contain;
-  flex-shrink: 0;
+.ow-region-title {
+  color: #f6ead1;
+  text-shadow: 0 1px 4px #122421, 0 2px 7px #162521, 0 -1px 4px #182821;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: .18em;
 }
 
-.ow-region-title,
-.ow-region-name {
-  font-size: 12.5px;
-  font-weight: 900;
-  color: #fff5d6;
-  letter-spacing: 0.04em;
+.ow-region-banner:hover .ow-region-title,
+.ow-region-banner.is-active .ow-region-title {
+  color: #ffe296;
 }
 
-.ow-region-prog,
-.ow-region-pill {
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: rgb(18 7 5 / 88%);
-  border: 1px solid rgb(236 188 86 / 58%);
-  color: #ffd970;
-  font-size: 10.5px;
-  font-weight: 800;
-}
-
-@keyframes owBannerBob {
-  0%, 100% {
-    transform: translate(-50%, calc(-50% - 3px));
+@media (max-width: 760px) {
+  .ow-region-banner {
+    padding: 4px;
   }
-  50% {
-    transform: translate(-50%, calc(-50% + 3px));
+
+  .ow-region-title {
+    font-size: 9px;
+    letter-spacing: .035em;
+  }
+
+  .ow-frontier-pennant {
+    width: 26px;
+  }
+
+  .ow-node-label {
+    gap: 2px;
+    padding: 2px 6px;
+    font-size: 11px;
+    line-height: 15px;
+  }
+
+  .ow-node-seal {
+    min-width: 11px;
+    font-size: 9px;
+    line-height: 10px;
   }
 }
 
-/* Floating Illustrated Map Navigation Pill */
+/* In a small chapter view leave room for the painting between close-set sites. */
+@media (max-width: 960px), (max-height: 520px) {
+  .ow-map-node:not(.is-frontier):not(.is-selected):not(:hover):not(:focus-visible) .ow-node-label {
+    padding: 1px 3px;
+  }
+
+  .ow-map-node:not(.is-frontier):not(.is-selected):not(:hover):not(:focus-visible) .ow-node-name {
+    display: none;
+  }
+}
+
 .ow-map-controls {
   position: absolute;
-  top: 66px;
+  top: 68px;
   left: 16px;
   z-index: 22;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 8px;
-  border-radius: 999px;
-  border: 1.5px solid rgb(232 182 78 / 74%);
-  background: linear-gradient(180deg, rgb(36 16 12 / 92%) 0%, rgb(18 8 6 / 95%) 100%);
-  box-shadow: 0 8px 22px rgb(0 0 0 / 76%), inset 0 1px 0 rgb(255 236 184 / 24%);
-  pointer-events: auto;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 7px;
+  border: 1px solid rgb(217 201 165 / 51%);
+  background: rgb(20 34 36 / 91%);
+  box-shadow: 0 3px 12px rgb(7 15 16 / 42%);
+}
+
+@media (max-height: 650px), (max-width: 960px) {
+  .ow-map-controls {
+    top: auto;
+    bottom: 58px;
+  }
+
+  .ow-world-stage .ow-route-note {
+    bottom: 105px;
+  }
 }
 
 .ow-zoom-world-btn {
-  padding: 5px 11px;
-  border-radius: 999px;
+  padding: 4px 9px;
+  border-radius: 4px;
   font-size: 12px;
+}
+
+.ow-route-note {
+  position: absolute;
+  left: 18px;
+  bottom: 65px;
+  z-index: 5;
+  max-width: min(390px, 78%);
+  margin: 0;
+  padding: 6px 10px;
+  border-left: 2px solid #dec58c;
+  border-radius: 2px;
+  background: rgb(26 39 41 / 89%);
+  color: #fff0ce;
+  font-size: 12px;
+  line-height: 1.6;
+  pointer-events: none;
+}
+
+.ow-route-toggle {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.ow-route-toggle[hidden],
+.ow-route-note[hidden] {
+  display: none;
+}
+
+.ow-route-toggle[aria-pressed="true"] {
+  color: #ffe6a9;
+  border-color: #ccae73;
 }
 
 .ow-zoom-stepper {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 4px;
-  border-radius: 999px;
-  border: 1px solid rgb(224 172 72 / 48%);
-  background: rgb(22 9 6 / 88%);
+  gap: 2px;
 }
 
 .ow-zoom-step-btn {
-  width: 24px;
-  height: 24px;
-  border-radius: 999px;
-  border: 1px solid rgb(232 182 78 / 60%);
-  background: linear-gradient(180deg, #5c2214 0%, #311008 100%);
-  color: #fff2c6;
-  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
-  font-size: 14px;
-  font-weight: 900;
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  border: 1px solid rgb(217 201 165 / 48%);
+  color: #f1e3bc;
+  background: #263d3d;
+  border-radius: 4px;
+  width: 27px;
+  height: 26px;
   cursor: pointer;
-  transition: transform 0.12s ease, border-color 0.12s ease;
 }
 
 .ow-zoom-step-btn:hover {
-  transform: scale(1.08);
   border-color: #fff0ad;
 }
 
 .ow-zoom-readout {
-  min-width: 44px;
+  min-width: 41px;
   text-align: center;
-  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
-  font-size: 11.5px;
-  font-weight: 800;
-  color: #ffe69c;
-}
-
-.ow-btn-map-toggle {
-  border-color: #b492ff;
-  background: linear-gradient(180deg, #43246b 0%, #24113d 100%);
-  color: #f4ecff;
-}
-
-.ow-btn-map-toggle:hover:not(:disabled) {
-  border-color: #e3d2ff;
-  box-shadow: 0 5px 14px rgb(0 0 0 / 68%), 0 0 14px rgb(164 126 255 / 45%);
+  font-size: 11px;
+  font-weight: 700;
+  color: #f0e4c6;
 }
 
 .ow-topbar {
@@ -6594,161 +6419,114 @@
   object-fit: contain;
 }
 
-/* ---------- 4. Bottom Stage Strip + 8-Chapter Ribbon ---------- */
+/* Chapter navigation stays at the edge of the atlas. */
 .ow-bottom-dock {
   position: absolute;
-  left: 16px;
-  right: 16px;
+  left: 12px;
+  right: 12px;
   bottom: 12px;
   z-index: 20;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
+  justify-content: center;
   pointer-events: none;
-}
-
-.ow-stage-strip-wrap {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: 100%;
-  padding: 6px 12px;
-  border-radius: 12px;
-  border: 1.5px solid rgb(228 176 72 / 65%);
-  background: linear-gradient(180deg, rgb(42 17 10 / 92%) 0%, rgb(20 8 5 / 95%) 100%);
-  box-shadow: 0 8px 22px rgb(0 0 0 / 72%);
-  pointer-events: auto;
-  overflow-x: auto;
-}
-
-.ow-strip-chapter-name {
-  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
-  font-size: 12px;
-  font-weight: 900;
-  color: #ffe69c;
-  white-space: nowrap;
-  padding-right: 8px;
-  border-right: 1px solid rgb(228 176 72 / 35%);
-}
-
-.ow-stage-strip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.ow-stage-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 9px;
-  border-radius: 8px;
-  border: 1.5px solid rgb(196 150 68 / 50%);
-  background: rgb(32 13 8 / 92%);
-  color: #f3dfb8;
-  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
-  font-size: 12px;
-  font-weight: 800;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: transform 0.12s ease, border-color 0.12s ease;
-}
-
-.ow-stage-pill:hover {
-  transform: translateY(-1px);
-  border-color: #ffe89e;
-}
-
-.ow-stage-pill.state-available {
-  border-color: #ffcf5c;
-  background: linear-gradient(180deg, #6e2218 0%, #3d100c 100%);
-  color: #fff6d4;
-}
-
-.ow-stage-pill.state-cleared {
-  border-color: #7ee39b;
-  background: linear-gradient(180deg, #214a2c 0%, #112a18 100%);
-  color: #e2ffe8;
-}
-
-.ow-stage-pill.state-mastered {
-  border-color: #ffe896;
-  background: linear-gradient(180deg, #8b5c14 0%, #4d2e08 100%);
-  color: #fff9db;
-}
-
-.ow-stage-pill.state-locked {
-  opacity: 0.56;
-  border-color: rgb(146 118 82 / 40%);
-  color: #b79c74;
-}
-
-.ow-stage-pill.is-selected {
-  box-shadow: 0 0 0 2px #ffe68e, 0 0 14px rgb(255 212 88 / 55%);
-}
-
-.ow-stage-stars {
-  color: #ffd859;
-  font-size: 10px;
 }
 
 .ow-chapter-ribbon {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 2px;
   max-width: 100%;
-  padding: 6px 10px;
-  border-radius: 999px;
-  border: 1.5px solid rgb(228 176 72 / 68%);
-  background: linear-gradient(180deg, rgb(38 15 9 / 94%) 0%, rgb(18 7 5 / 96%) 100%);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 76%);
+  padding: 3px 6px;
+  border: 1px solid #b3aa88;
+  border-radius: 6px;
+  background: rgb(26 43 43 / 93%);
+  box-shadow: 0 3px 12px rgb(13 28 28 / 40%);
   pointer-events: auto;
+  overflow-x: auto;
 }
 
 .ow-ch-pill {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 5px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  border: 1.5px solid rgb(206 158 72 / 44%);
-  background: rgb(42 18 10 / 88%);
-  color: #f3dfb8;
-  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: #e8e4ce;
+  font-family: "PingFang SC", system-ui, sans-serif;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
-  transition: transform 0.12s ease, border-color 0.12s ease;
 }
 
 .ow-ch-pill img {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   object-fit: contain;
 }
 
-.ow-ch-pill:hover {
-  transform: translateY(-1px);
-  border-color: #ffe89e;
+.ow-ch-pill:hover,
+.ow-ch-pill:focus-visible {
+  border-color: #c2bd9a;
 }
 
 .ow-ch-pill.active {
-  border-color: #ffe68e;
-  background: linear-gradient(180deg, #9a242b 0%, #571016 100%);
-  color: #fff8de;
-  box-shadow: 0 0 12px rgb(245 190 66 / 45%);
+  color: #fff4cc;
+  background: #495a4c;
+  border-color: #bba977;
 }
 
 .ow-ch-pill.is-locked {
-  opacity: 0.62;
+  color: #c1c5b7;
 }
 
 .ow-ch-prog {
-  font-size: 10.5px;
-  color: #f5cd74;
+  color: #cdbb90;
+  font-size: 10px;
+}
+
+.ow-ch-prog:empty {
+  display: none;
+}
+
+.ow-topbar .ow-btn,
+.ow-topbar .ow-stat-pill,
+.ow-map-controls .ow-zoom-world-btn {
+  border: 1px solid rgb(201 194 159 / 75%);
+  border-radius: 5px;
+  background: rgb(30 48 47 / 92%);
+  color: #f1ead4;
+  box-shadow: 0 2px 8px rgb(12 28 29 / 38%);
+}
+
+.ow-topbar .ow-btn:hover,
+.ow-map-controls .ow-zoom-world-btn:hover {
+  background: #3b514d;
+  border-color: #ead9a6;
+}
+
+@media (max-height: 520px) and (min-width: 761px) {
+  .ow-topbar {
+    top: 6px;
+    left: 8px;
+    right: 8px;
+    gap: 5px;
+  }
+
+  .ow-top-left,
+  .ow-top-actions {
+    gap: 4px;
+  }
+
+  .ow-topbar .ow-btn,
+  .ow-topbar .ow-stat-pill {
+    padding: 4px 6px;
+    gap: 4px;
+    font-size: 11px;
+  }
 }
 
 .ow-toast {

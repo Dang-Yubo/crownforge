@@ -1,5 +1,7 @@
 # CrownForge Story Campaign Harness Ledger (`feat/story-campaign`)
 
+> **★ Narrative & World Map v2.0 Master Harness**: See [`docs/narrative-harness/00-INDEX-HARNESS.md`](narrative-harness/00-INDEX-HARNESS.md) for the complete v2.0 World Map Topography Blueprint (`01-world-map-blueprint.md` + rendered PNG sketches), Millennium Worldview & Faction Web (`02-worldview-and-factions.md`), Full Literary Script (`03-literary-script-full.md`), and 52-Stage Story-to-Level Mapping (`04-stage-level-mapping.md`).
+
 ## 1. Architecture & Context Discipline
 - **Single Source of Truth**: `assets/shared/campaign-contracts.ts` (all cross-module types, 52-stage schema, 12 minigame IDs, `BattleMatchConfig`, `OverworldPortMessage`).
 - **Rule**: Subagents read `campaign-contracts.ts` + their assigned files ONLY, fix all errors inside their own context via Gate A/B/C, and return <= 30-line summaries to the orchestrator.
@@ -20,7 +22,7 @@
 ## 3. Milestone Status & Verification Gates
 - **Gate A** (fast sandbox-safe): `./node_modules/.bin/tsc --noEmit && FORGEAX_HISTORY_DIR=.forgeax/history ./node_modules/.bin/forgeax project check --json`
 - **Gate B**: `./node_modules/.bin/vitest run tests/campaign-verify.test.ts` (validates 23 pods, 52 stage schemas, 1-1/1-2/2-1 progression, and deterministic golden solutions for all puzzles)
-- **Gate C**: `FORGEAX_HISTORY_DIR=.forgeax/history ./node_modules/.bin/forgeax dev look --hide-ui true --json` visual self-review (3D diorama & UI)
+- **Gate C**: `FORGEAX_HISTORY_DIR=.forgeax/history ./node_modules/.bin/forgeax dev look --hide-ui true --json` visual self-review (orthographic relief and campaign UI)
 - **Gate D**: `FORGEAX_HISTORY_DIR=.forgeax/history ./node_modules/.bin/forgeax project play scripts/playthrough.mjs --json` end-to-end acceptance
 
 | Milestone | Scope / Owned Files | Status | Commit |

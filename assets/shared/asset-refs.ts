@@ -16,7 +16,5 @@ export const PACKAGE_IDS = Object.freeze({
   geometry: definePackageId('019fb7ce-3300-7000-8000-000000000000'),
   scene: definePackageId('019fb7ce-3400-7000-8000-000000000000'),
   ui: definePackageId('019fb7ce-3600-7000-8000-000000000000'),
-  overworldMaterials: definePackageId('019fb7ce-4100-7000-8000-000000000000'),
-  overworldModels: definePackageId('019fb7ce-4200-7000-8000-000000000000'),
   overworld: definePackageId('019fb7ce-4300-7000-8000-000000000000'),
 });

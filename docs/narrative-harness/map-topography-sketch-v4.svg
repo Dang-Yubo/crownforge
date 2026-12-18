@@ -1,0 +1,512 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1120" width="1800" height="1120">
+  <defs>
+    <!-- 1. Deep Stratosphere to Horizon Sky Gradient -->
+    <linearGradient id="skyGrad" x1="0%" y1="0%" x2="0%" y2="42%">
+      <stop offset="0%" stop-color="#04060e"/>
+      <stop offset="35%" stop-color="#0b132b"/>
+      <stop offset="72%" stop-color="#1c2a4a"/>
+      <stop offset="100%" stop-color="#2c3e58"/>
+    </linearGradient>
+
+    <!-- Base Continent Atmosphere / Seamless Landmass Base -->
+    <linearGradient id="continentBase" x1="0%" y1="30%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#222b3d"/>
+      <stop offset="45%" stop-color="#1a2c28"/>
+      <stop offset="100%" stop-color="#0f1d1d"/>
+    </linearGradient>
+
+    <!-- Spire Divine Pillar Glow (x=760) -->
+    <radialGradient id="spireHeavenGlow" cx="42%" cy="10%" r="36%">
+      <stop offset="0%" stop-color="#fffbeb" stop-opacity="0.92"/>
+      <stop offset="22%" stop-color="#fde047" stop-opacity="0.45"/>
+      <stop offset="55%" stop-color="#60a5fa" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#04060e" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Spire Shaft Gradient -->
+    <linearGradient id="spireShaft" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#94a3b8"/>
+      <stop offset="28%" stop-color="#f8fafc"/>
+      <stop offset="52%" stop-color="#ffffff"/>
+      <stop offset="78%" stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#64748b"/>
+    </linearGradient>
+
+    <!-- Western Snow Mountain Range (Brobnar Rotated Clockwise ~20°, Hugging NW Arc to Spire) -->
+    <linearGradient id="snowRidgeGrad" x1="0%" y1="15%" x2="50%" y2="85%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="32%" stop-color="#dbeafe"/>
+      <stop offset="62%" stop-color="#7c6f64"/>
+      <stop offset="85%" stop-color="#5c4033"/>
+      <stop offset="100%" stop-color="#2d4c2b"/>
+    </linearGradient>
+
+    <!-- Brobnar Foothill Transition to Untamed Forest -->
+    <linearGradient id="brobnarToUntamed" x1="15%" y1="35%" x2="55%" y2="85%">
+      <stop offset="0%" stop-color="#7c3f2c"/>
+      <stop offset="42%" stop-color="#4d5e34"/>
+      <stop offset="100%" stop-color="#1b5e37"/>
+    </linearGradient>
+
+    <!-- Untamed Giant Forest + Swamp Seamless Gradient (Rotated CW ~20° toward SW/Bottom-Left) -->
+    <linearGradient id="untamedSeamless" x1="20%" y1="58%" x2="68%" y2="95%">
+      <stop offset="0%" stop-color="#165b33"/>
+      <stop offset="48%" stop-color="#156545"/>
+      <stop offset="82%" stop-color="#115e59"/>
+      <stop offset="100%" stop-color="#164e63"/>
+    </linearGradient>
+
+    <!-- Logos Tech City Seamless Gradient (Rotated CW ~20° toward Bottom-Right) -->
+    <linearGradient id="logosSeamless" x1="48%" y1="68%" x2="95%" y2="95%">
+      <stop offset="0%" stop-color="#164e63"/>
+      <stop offset="35%" stop-color="#1e3a5f"/>
+      <stop offset="75%" stop-color="#1d4ed8" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#172554"/>
+    </linearGradient>
+
+    <!-- Mars Space Base Seamless Gradient (Rotated CW ~20° Slightly Lower on Far East) -->
+    <linearGradient id="marsSeamless" x1="65%" y1="85%" x2="92%" y2="40%">
+      <stop offset="0%" stop-color="#2a385c"/>
+      <stop offset="28%" stop-color="#5c3a41"/>
+      <stop offset="65%" stop-color="#882924"/>
+      <stop offset="100%" stop-color="#611818"/>
+    </linearGradient>
+
+    <!-- Shadows Valley (Moved Closer to Center, Directly Under Spire Shadow) -->
+    <linearGradient id="shadowsUmbra" x1="50%" y1="0%" x2="45%" y2="100%">
+      <stop offset="0%" stop-color="#070510" stop-opacity="0.94"/>
+      <stop offset="50%" stop-color="#1d1135" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#233831" stop-opacity="0.85"/>
+    </linearGradient>
+
+    <!-- Dis Multi-Tier Sunken Abyss (Upper-Right Between Forgespire & Mars) -->
+    <radialGradient id="disSinkOuter" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#040107"/>
+      <stop offset="35%" stop-color="#16061f"/>
+      <stop offset="68%" stop-color="#33123d"/>
+      <stop offset="88%" stop-color="#4c2448"/>
+      <stop offset="100%" stop-color="#523442" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Sanctum Floating Island Gold-Alabaster -->
+    <linearGradient id="sanctumIsland" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="50%" stop-color="#fef3c7"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+
+    <!-- UFO Tractor Beam -->
+    <linearGradient id="ufoTractor" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#4ade80" stop-opacity="0.72"/>
+      <stop offset="60%" stop-color="#22c55e" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#22c55e" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Sanctum-Dis Soul Siphon / Ascent Beam -->
+    <linearGradient id="soulSiphon" x1="50%" y1="100%" x2="50%" y2="0%">
+      <stop offset="0%" stop-color="#e879f9" stop-opacity="0.52"/>
+      <stop offset="50%" stop-color="#fde047" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.75"/>
+    </linearGradient>
+
+    <filter id="dropShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#000000" flood-opacity="0.7"/>
+    </filter>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="6" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <marker id="arrowGold" viewBox="0 0 12 12" refX="8" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 2 L 10 6 L 1 10 z" fill="#fde047" stroke="#451a03" stroke-width="1"/>
+    </marker>
+    <marker id="arrowCyan" viewBox="0 0 12 12" refX="8" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 2 L 10 6 L 1 10 z" fill="#38bdf8" stroke="#082f49" stroke-width="1"/>
+    </marker>
+  </defs>
+
+  <!-- ========================================================================= -->
+  <!-- 1. SKY, STRATOSPHERE & HORIZON (y: 0 .. 430)                              -->
+  <!-- ========================================================================= -->
+  <rect width="1800" height="1120" fill="#070c16"/>
+  <rect width="1800" height="460" fill="url(#skyGrad)"/>
+  <circle cx="760" cy="115" r="560" fill="url(#spireHeavenGlow)"/>
+
+  <!-- Stars in High Stratosphere -->
+  <g fill="#ffffff" opacity="0.75">
+    <circle cx="120" cy="45" r="1.5"/><circle cx="240" cy="78" r="1.2"/><circle cx="390" cy="32" r="2"/>
+    <circle cx="520" cy="68" r="1.4"/><circle cx="640" cy="25" r="1.8"/><circle cx="1290" cy="48" r="1.4"/>
+    <circle cx="1450" cy="36" r="2"/><circle cx="1640" cy="55" r="1.5"/><circle cx="1520" cy="95" r="1.2"/>
+    <circle cx="310" cy="115" r="1.3"/><circle cx="940" cy="48" r="1.6"/>
+  </g>
+
+  <!-- Distant Horizon Atmospheric Haze -->
+  <ellipse cx="900" cy="420" rx="880" ry="90" fill="#38bdf8" fill-opacity="0.08"/>
+
+  <!-- ========================================================================= -->
+  <!-- 2. UNIFIED CONTINENT MASS (ONE CONTINUOUS LANDMASS, ZERO GAPS!)           -->
+  <!-- ========================================================================= -->
+  <path d="M 700 295
+           C 530 305, 345 330, 210 390
+           C 95 445, 42 535, 38 680
+           C 32 825, 85 955, 205 1025
+           C 350 1095, 595 1108, 905 1102
+           C 1230 1095, 1545 1065, 1685 968
+           C 1770 908, 1780 770, 1755 620
+           C 1730 480, 1635 390, 1465 352
+           C 1280 310, 960 292, 825 295 Z"
+        fill="url(#continentBase)" stroke="#475569" stroke-width="2"/>
+
+  <!-- ========================================================================= -->
+  <!-- 3. SEAMLESS TERRAIN LAYERS (OUTER 4 FACTIONS ROTATED CW ~20°)             -->
+  <!-- ========================================================================= -->
+
+  <!-- (A) BROBNAR (Rotated CW ~20° higher along NW edge -> straight into Spire Base x=760!) -->
+  <path d="M 725 295
+           C 545 305, 355 330, 210 390
+           C 95 445, 42 535, 38 665
+           C 35 745, 65 815, 135 845
+           C 225 875, 345 815, 425 715
+           C 485 635, 515 535, 595 440
+           C 655 370, 700 328, 740 302 Z"
+        fill="url(#snowRidgeGrad)"/>
+
+  <!-- Brobnar Lower Slopes -> Foothill Transition Zone (Blending smoothly down-east into Untamed Forest) -->
+  <path d="M 115 830
+           C 225 795, 315 725, 385 640
+           C 445 570, 520 595, 555 695
+           C 585 785, 505 905, 385 960
+           C 255 1005, 145 925, 115 830 Z"
+        fill="url(#brobnarToUntamed)" opacity="0.92"/>
+
+  <!-- (B) UNTAMED (Rotated CW ~20° toward SW/Bottom-Left: Giant Forest + Swamp around World Tree) -->
+  <path d="M 195 795
+           C 275 685, 435 635, 615 655
+           C 785 675, 905 745, 955 845
+           C 995 925, 935 1035, 795 1085
+           C 615 1112, 345 1090, 215 1015
+           C 125 960, 145 865, 195 795 Z"
+        fill="url(#untamedSeamless)"/>
+
+  <!-- (C) LOGOS (Rotated CW ~20° toward Bottom-Right: Tech City joined to Untamed & Mars) -->
+  <path d="M 905 745
+           C 995 690, 1175 675, 1385 690
+           C 1565 705, 1705 765, 1720 870
+           C 1732 965, 1615 1045, 1425 1080
+           C 1235 1108, 1005 1098, 905 1048
+           C 855 1000, 855 810, 905 745 Z"
+        fill="url(#logosSeamless)"/>
+
+  <!-- (D) MARS (Rotated CW ~20° Slightly Lower on Far East, Directly Above & Connected to Logos!) -->
+  <path d="M 1295 455
+           C 1425 435, 1595 460, 1705 535
+           C 1775 588, 1780 690, 1725 760
+           C 1665 815, 1505 775, 1365 755
+           C 1265 738, 1225 685, 1235 590
+           C 1245 510, 1258 468, 1295 455 Z"
+        fill="url(#marsSeamless)"/>
+
+  <!-- (E) SHADOWS (MOVED CLOSER TO CENTER: Between Brobnar/Untamed/Dis, Directly Under Spire Foot-Shadow!) -->
+  <path d="M 535 455
+           C 625 402, 795 400, 885 458
+           C 950 502, 945 615, 875 668
+           C 785 722, 605 720, 535 655
+           C 478 602, 485 505, 535 455 Z"
+        fill="url(#shadowsUmbra)"/>
+
+  <!-- Long Dramatic Shadow Cone Cast from the Left-Shifted Forgespire (x=760) Down Across Center-Shifted Shadows! -->
+  <polygon points="705,285 815,285 905,695 485,635" fill="url(#shadowsUmbra)" opacity="0.64"/>
+
+  <!-- (F) DIS (Upper-Right Between Forgespire & Mars, Seamlessly Linked to Center Shadows & East Mars!) -->
+  <ellipse cx="1145" cy="455" rx="228" ry="118" fill="url(#disSinkOuter)"/>
+  <!-- Terrace Step 1 (-300m) -->
+  <path d="M 950 435 C 990 360, 1300 360, 1340 435 C 1368 502, 1290 558, 1145 558 C 1000 558, 922 502, 950 435 Z"
+        fill="#2a1033" fill-opacity="0.88" stroke="#7e22ce" stroke-width="2" stroke-dasharray="10 5"/>
+  <!-- Terrace Step 2 (-800m) -->
+  <path d="M 995 446 C 1025 392, 1265 392, 1295 446 C 1316 494, 1252 536, 1145 536 C 1038 536, 974 494, 995 446 Z"
+        fill="#190721" stroke="#a21caf" stroke-width="2"/>
+  <!-- Terrace Step 3 (-1500m Deep Maw) -->
+  <ellipse cx="1145" cy="468" rx="104" ry="44" fill="#09010d" stroke="#e11d48" stroke-width="2.5"/>
+  <ellipse cx="1145" cy="472" rx="58" ry="23" fill="#020003" stroke="#fb7185" stroke-width="1.5"/>
+  <!-- Terraced Downward Slope Hatching Lines & Chains -->
+  <g stroke="#c084fc" stroke-opacity="0.48" stroke-width="1.5">
+    <line x1="940" y1="428" x2="995" y2="444"/><line x1="960" y1="485" x2="1008" y2="474"/>
+    <line x1="1350" y1="428" x2="1295" y2="444"/><line x1="1330" y1="485" x2="1282" y2="474"/>
+    <line x1="1065" y1="370" x2="1085" y2="406"/><line x1="1225" y1="370" x2="1205" y2="406"/>
+    <line x1="1010" y1="432" x2="1280" y2="494" stroke="#94a3b8" stroke-opacity="0.7" stroke-width="3" stroke-dasharray="6 5"/>
+    <line x1="1020" y1="498" x2="1270" y2="432" stroke="#94a3b8" stroke-opacity="0.7" stroke-width="3" stroke-dasharray="6 5"/>
+  </g>
+  <!-- Continuous Underground Fault Tunnel: Center Shadows (East) -> Dis (Southwest) -->
+  <path d="M 855 545 Q 925 512, 995 488" fill="none" stroke="#a855f7" stroke-width="4" stroke-dasharray="7 5" opacity="0.75"/>
+  <!-- Continuous Deep Crater Mining Trench: Mars (Northwest) -> Dis (Southeast) -->
+  <path d="M 1395 575 Q 1325 535, 1265 495" fill="none" stroke="#f87171" stroke-width="4" stroke-dasharray="7 5" opacity="0.75"/>
+
+  <!-- ========================================================================= -->
+  <!-- 4. DETAILED BIOME TOPOGRAPHY ARTWORK (SNOW PEAKS, TREES, CITY, BASE)      -->
+  <!-- ========================================================================= -->
+
+  <!-- BROBNAR SNOW MOUNTAIN PEAKS (Rotated CW ~20° Tighter Along NW Rim into Spire Base x=760!) -->
+  <g>
+    <polygon points="620,192 550,328 695,328" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+    <polygon points="620,192 584,265 618,250 656,270" fill="#ffffff"/>
+
+    <polygon points="505,222 425,365 588,365" fill="#cbd5e1" stroke="#64748b" stroke-width="1.5"/>
+    <polygon points="505,222 462,298 502,280 545,302" fill="#ffffff"/>
+
+    <polygon points="385,268 300,415 475,415" fill="#cbd5e1" stroke="#64748b" stroke-width="1.5"/>
+    <polygon points="385,268 342,344 384,328 428,350" fill="#ffffff"/>
+
+    <polygon points="270,332 178,488 365,488" fill="#b8c7d9" stroke="#64748b" stroke-width="1.5"/>
+    <polygon points="270,332 224,412 268,395 316,418" fill="#ffffff"/>
+
+    <polygon points="175,420 85,578 270,578" fill="#9fb3c8" stroke="#475569" stroke-width="1.5"/>
+    <polygon points="175,420 130,500 174,484 220,506" fill="#f8fafc"/>
+
+    <polygon points="108,528 32,682 195,682" fill="#8da2b8" stroke="#475569" stroke-width="1.5"/>
+    <polygon points="108,528 70,605 108,590 148,612" fill="#f1f5f9"/>
+
+    <!-- Brobnar Mid-Slope Lava Forge Crater (Rotated CW ~20° upward to 238, 608) -->
+    <ellipse cx="238" cy="608" rx="58" ry="30" fill="#431407" stroke="#f97316" stroke-width="3"/>
+    <ellipse cx="238" cy="608" rx="34" ry="16" fill="#ff4500"/>
+    <!-- Lava & Warm Spring Streams flowing down southeast into Untamed Forest -->
+    <path d="M 262 632 Q 305 690, 345 745" fill="none" stroke="#fb923c" stroke-width="4" stroke-dasharray="8 4"/>
+    <path d="M 220 638 Q 238 712, 275 772" fill="none" stroke="#38bdf8" stroke-width="3" stroke-dasharray="6 4"/>
+
+    <!-- Pine Foothill Trees -->
+    <g fill="#1e4620" stroke="#4ade80" stroke-width="1">
+      <polygon points="315,695 300,735 330,735"/>
+      <polygon points="348,722 333,762 363,762"/>
+      <polygon points="278,745 263,785 293,785"/>
+      <polygon points="368,672 353,712 383,712"/>
+    </g>
+  </g>
+
+  <!-- UNTAMED GIANT FOREST + SWAMP (Rotated CW ~20°: World Tree at 515, 835) -->
+  <g>
+    <g fill="#14532d" stroke="#22c55e" stroke-width="1.5">
+      <circle cx="325" cy="830" r="28"/><circle cx="355" cy="805" r="32"/><circle cx="305" cy="872" r="26"/>
+      <circle cx="395" cy="765" r="30"/><circle cx="435" cy="738" r="28"/><circle cx="370" cy="912" r="30"/>
+      <circle cx="430" cy="935" r="26"/>
+    </g>
+    <!-- Swamp Pools (East/Southeast of World Tree, seamlessly meeting Logos) -->
+    <ellipse cx="685" cy="908" rx="95" ry="36" fill="#0d3b3e" stroke="#2dd4bf" stroke-width="2"/>
+    <ellipse cx="790" cy="852" rx="75" ry="28" fill="#0d3b3e" stroke="#2dd4bf" stroke-width="1.8"/>
+    <ellipse cx="585" cy="978" rx="85" ry="30" fill="#0d3b3e" stroke="#2dd4bf" stroke-width="1.5"/>
+    <circle cx="665" cy="902" r="5" fill="#5eead4"/><circle cx="710" cy="915" r="4" fill="#5eead4"/>
+    <circle cx="778" cy="848" r="5" fill="#5eead4"/><circle cx="812" cy="858" r="4" fill="#5eead4"/>
+
+    <!-- HERO LANDMARK: THE WORLD TREE (#344) at (515, 835) -->
+    <g filter="url(#dropShadow)">
+      <path d="M 455 915 Q 495 885, 502 835 L 528 835 Q 535 885, 575 915" fill="#78350f" stroke="#f59e0b" stroke-width="2"/>
+      <path d="M 475 925 Q 515 895, 515 855 Q 515 895, 555 925" fill="none" stroke="#b45309" stroke-width="4"/>
+      <ellipse cx="515" cy="785" rx="86" ry="52" fill="#15803d" stroke="#86efac" stroke-width="3"/>
+      <ellipse cx="485" cy="775" rx="52" ry="32" fill="#22c55e" opacity="0.8"/>
+      <ellipse cx="548" cy="782" rx="48" ry="30" fill="#4ade80" opacity="0.75"/>
+      <circle cx="515" cy="775" r="11" fill="#fef08a" filter="url(#glow)"/>
+      <text x="515" y="780" text-anchor="middle" fill="#052e16" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="15" font-weight="bold">世界之树 (1-7)</text>
+    </g>
+  </g>
+
+  <!-- ★ ARRIVAL LANDING SITE (Border between Untamed & Logos, Rotated CW ~20° to 888, 882) -->
+  <g filter="url(#glow)">
+    <circle cx="888" cy="882" r="28" fill="#0284c7" fill-opacity="0.55" stroke="#fde047" stroke-width="3.5"/>
+    <polygon points="888,856 895,873 913,873 898,884 904,901 888,890 872,901 878,884 863,873 881,873"
+             fill="#fde047" stroke="#713f12" stroke-width="1.2"/>
+  </g>
+  <rect x="773" y="916" width="230" height="46" rx="8" fill="#090d16" stroke="#fde047" stroke-width="2"/>
+  <text x="888" y="936" text-anchor="middle" fill="#fde047" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="14" font-weight="bold">★ 降临者降落点 (1-1 起点)</text>
+  <text x="888" y="954" text-anchor="middle" fill="#7dd3fc" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="12">狂兽与逻机交界处 · 开局遇书顿博士</text>
+
+  <!-- LOGOS TECH METROPOLIS (Rotated CW ~20° Toward Bottom-Right: Center 1335, 895) -->
+  <g>
+    <ellipse cx="1335" cy="895" rx="185" ry="92" fill="#0f172a" fill-opacity="0.55" stroke="#38bdf8" stroke-width="2"/>
+    <ellipse cx="1335" cy="895" rx="125" ry="62" fill="none" stroke="#7dd3fc" stroke-width="1.5" stroke-dasharray="12 6"/>
+    <polygon points="1310,905 1322,775 1335,750 1348,775 1360,905" fill="#0284c7" stroke="#bae6fd" stroke-width="2"/>
+    <rect x="1245" y="825" width="32" height="80" fill="#1e3a8a" stroke="#38bdf8" stroke-width="1.5"/>
+    <rect x="1390" y="815" width="36" height="90" fill="#1e3a8a" stroke="#38bdf8" stroke-width="1.5"/>
+    <circle cx="1335" cy="775" r="9" fill="#fde047" filter="url(#glow)"/>
+    <text x="1335" y="926" text-anchor="middle" fill="#bae6fd" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="14" font-weight="bold">通天图书馆高塔 (4-5 / 4-7)</text>
+  </g>
+
+  <!-- MARS SPACE BASE (Rotated CW ~20° Lower on Far East: Center 1545, 640) + LOWERED HOVERING UFO (1558, 415) -->
+  <g>
+    <!-- Cyber-Mechanical Corridor Connecting Logos Northeast to Mars South -->
+    <path d="M 1405 785 L 1465 695 M 1445 790 L 1505 700 M 1485 795 L 1545 705" stroke="#60a5fa" stroke-width="3" stroke-dasharray="6 4"/>
+    <!-- Mars Red Biodomes & Spaceport Launchpads -->
+    <ellipse cx="1545" cy="640" rx="168" ry="74" fill="#450a0a" fill-opacity="0.55" stroke="#f87171" stroke-width="2"/>
+    <path d="M 1405 648 A 55 38 0 0 1 1515 648 Z" fill="#dc2626" fill-opacity="0.55" stroke="#fca5a5" stroke-width="2"/>
+    <path d="M 1525 666 A 65 44 0 0 1 1655 666 Z" fill="#dc2626" fill-opacity="0.55" stroke="#fca5a5" stroke-width="2"/>
+    <path d="M 1625 618 A 42 28 0 0 1 1709 618 Z" fill="#dc2626" fill-opacity="0.55" stroke="#fca5a5" stroke-width="2"/>
+
+    <!-- HERO LANDMARK: HOVERING UFO MOTHERSHIP (LOWERED ALTITUDE to y=415, Clearly Below Sanctum!) -->
+    <polygon points="1522,438 1594,438 1648,630 1455,630" fill="url(#ufoTractor)"/>
+    <g filter="url(#dropShadow)">
+      <ellipse cx="1558" cy="422" rx="112" ry="30" fill="#334155" stroke="#4ade80" stroke-width="3.5"/>
+      <ellipse cx="1558" cy="415" rx="78" ry="19" fill="#0f172a" stroke="#86efac" stroke-width="2"/>
+      <path d="M 1506 411 C 1514 373, 1602 373, 1610 411 Z" fill="#4ade80" fill-opacity="0.7" stroke="#dcfce7" stroke-width="2"/>
+      <circle cx="1475" cy="425" r="5.5" fill="#4ade80"/><circle cx="1514" cy="435" r="5.5" fill="#4ade80"/>
+      <circle cx="1558" cy="438" r="5.5" fill="#4ade80"/><circle cx="1602" cy="435" r="5.5" fill="#4ade80"/>
+      <circle cx="1641" cy="425" r="5.5" fill="#4ade80"/>
+    </g>
+    <rect x="1405" y="325" width="320" height="36" rx="8" fill="#090d16" stroke="#4ade80" stroke-width="2"/>
+    <text x="1565" y="348" text-anchor="middle" fill="#86efac" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="14" font-weight="bold">▲ UFO 佐格母舰 (高度下降 · 5-7 决战处)</text>
+  </g>
+
+  <!-- SHADOWS BUILDINGS IN CENTER-SHIFTED SPIRE SHADOW (x=650..810, y=500..615) -->
+  <g>
+    <polygon points="658,605 671,525 688,525 698,605" fill="#2e1065" stroke="#c084fc" stroke-width="1.5"/>
+    <polygon points="708,615 725,508 745,508 758,615" fill="#3b0764" stroke="#e9d5ff" stroke-width="1.5"/>
+    <polygon points="768,605 781,538 798,538 808,605" fill="#2e1065" stroke="#c084fc" stroke-width="1.5"/>
+    <circle cx="679" cy="555" r="4" fill="#fde047"/><circle cx="735" cy="545" r="5" fill="#a855f7"/>
+    <circle cx="788" cy="562" r="4" fill="#fde047"/>
+  </g>
+
+  <!-- ========================================================================= -->
+  <!-- 5. LEFT-SHIFTED FORGESPIRE (x=760) & HIGHER UPPER-RIGHT FLOATING SANCTUM  -->
+  <!-- ========================================================================= -->
+
+  <!-- Vertical Soul-Siphon / Ascent Beam connecting Dis (1145,455) Straight Up to Raised Sanctum (1145,235) -->
+  <rect x="1133" y="232" width="24" height="225" fill="url(#soulSiphon)"/>
+
+  <!-- (A) FORGESPIRE (x=760, HIGHEST POINT IN THE SKY: Summit y=12!) -->
+  <g filter="url(#dropShadow)">
+    <polygon points="595,340 695,210 760,170 825,210 925,340" fill="#475569" stroke="#cbd5e1" stroke-width="2"/>
+    <polygon points="635,340 715,220 760,180 805,220 885,340" fill="#64748b"/>
+
+    <!-- Towering Sky-Piercing Spire Main Shaft -->
+    <polygon points="698,332 742,50 760,12 778,50 822,332" fill="url(#spireShaft)" stroke="#fbbf24" stroke-width="2.5"/>
+    <polygon points="732,332 753,40 760,12 767,40 788,332" fill="#ffffff" opacity="0.9"/>
+
+    <!-- Three Stratospheric Cloud Layers -->
+    <ellipse cx="760" cy="242" rx="145" ry="18" fill="#cbd5e1" fill-opacity="0.45"/>
+    <ellipse cx="760" cy="162" rx="115" ry="14" fill="#e2e8f0" fill-opacity="0.5"/>
+    <ellipse cx="760" cy="92" rx="85" ry="11" fill="#ffffff" fill-opacity="0.55"/>
+
+    <!-- Celestial Astrolabe Rings -->
+    <ellipse cx="760" cy="66" rx="58" ry="14" fill="none" stroke="#fde047" stroke-width="3"/>
+    <ellipse cx="760" cy="110" rx="76" ry="18" fill="none" stroke="#38bdf8" stroke-width="2"/>
+
+    <!-- Pure-White Order Mirror at Zenith -->
+    <circle cx="760" cy="46" r="16" fill="#ffffff" stroke="#f59e0b" stroke-width="3.5" filter="url(#glow)"/>
+  </g>
+
+  <!-- Spire Top Callout Banner -->
+  <rect x="845" y="16" width="445" height="62" rx="10" fill="#090d16" fill-opacity="0.94" stroke="#fde047" stroke-width="2.5"/>
+  <text x="1067" y="40" text-anchor="middle" fill="#fde047" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="17" font-weight="bold">⑧ 熔炉尖塔 · 最高峰 (Ch8 · 远端偏左)</text>
+  <text x="1067" y="63" text-anchor="middle" fill="#e2e8f0" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="13">高度层级第1 · 塔顶为「纯白秩序镜像」(含圣堂碎片)</text>
+  <line x1="778" y1="46" x2="845" y2="46" stroke="#fde047" stroke-width="2"/>
+
+  <!-- (B) SANCTUM FLOATING ISLAND (MOVED FURTHER UPPER-RIGHT TO x=1145 AND HIGHER TO y=195, CLEARLY LOWER THAN SPIRE PEAK y=12!) -->
+  <g filter="url(#dropShadow)">
+    <!-- Sweeping Golden Light Bridge Arching Upward-Left from Raised Sanctum (1035, 185) to Forgespire Upper Terrace (788, 118) -->
+    <path d="M 1035 185 Q 920 135, 788 118" fill="none" stroke="#fde047" stroke-width="8" opacity="0.9"/>
+    <path d="M 1035 185 Q 920 135, 788 118" fill="none" stroke="#ffffff" stroke-width="3" stroke-dasharray="6 4"/>
+
+    <!-- Floating Clouds Wrapping the Elevated Island Base -->
+    <ellipse cx="1145" cy="245" rx="152" ry="30" fill="#f8fafc" fill-opacity="0.45"/>
+    <!-- Inverted Conical Rock Roots Floating High Above Dis -->
+    <polygon points="1020,198 1106,274 1145,296 1184,270 1270,198" fill="#64748b" stroke="#fbbf24" stroke-width="1.8"/>
+    <!-- Gleaming White-and-Gold Upper Floating Platform -->
+    <ellipse cx="1145" cy="195" rx="138" ry="37" fill="url(#sanctumIsland)" stroke="#fbbf24" stroke-width="3"/>
+    <!-- Grand Cathedral & Golden Spires (Pinnacle at y=122, High & Prominent yet Clearly Below Spire Peak y=12!) -->
+    <polygon points="1102,193 1145,122 1188,193" fill="#ffffff" stroke="#d97706" stroke-width="2"/>
+    <polygon points="1075,193 1096,148 1112,193" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+    <polygon points="1178,193 1194,148 1215,193" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+    <circle cx="1145" cy="158" r="8" fill="#38bdf8" stroke="#fbbf24" stroke-width="1.5"/>
+  </g>
+
+  <!-- Sanctum Floating Island Callout (Cleanly Placed on Far Upper-Right) -->
+  <rect x="1345" y="108" width="335" height="68" rx="10" fill="#1e1b4b" fill-opacity="0.94" stroke="#fde047" stroke-width="2.5"/>
+  <text x="1512" y="132" text-anchor="middle" fill="#fde047" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="16" font-weight="bold">⑦ 圣堂浮空岛 (Ch7 · 右上抬升)</text>
+  <text x="1512" y="151" text-anchor="middle" fill="#fef3c7" font-size="12" font-family="PingFang SC, Microsoft YaHei, sans-serif">高度层级第2：明显高于UFO，但不高过尖塔</text>
+  <text x="1512" y="168" text-anchor="middle" fill="#fde68a" font-size="11" font-family="PingFang SC, Microsoft YaHei, sans-serif">7-7 击败大教主天启夺回【暗影碎片】</text>
+  <line x1="1345" y1="150" x2="1235" y2="175" stroke="#fde047" stroke-width="2"/>
+
+  <!-- ========================================================================= -->
+  <!-- 6. PLAYER CAMPAIGN ROUTE (1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8)           -->
+  <!-- ========================================================================= -->
+  <g fill="none" stroke="#fde047" stroke-width="4.5" marker-end="url(#arrowGold)" filter="url(#dropShadow)">
+    <!-- Start (888,882) -> Ch1 Untamed World Tree (560,838) -->
+    <path d="M 858 880 Q 725 892, 588 842"/>
+    <!-- Ch1 Untamed (465,795) -> Ch2 Brobnar Volcano (265,638) -->
+    <path d="M 465 792 Q 350 725, 272 642"/>
+    <!-- Ch2 Brobnar (288,595) -> Ch3 Center Shadows (645,575) -->
+    <path d="M 292 595 Q 460 555, 642 572"/>
+    <!-- Ch3 Center Shadows (785,612) -> Ch4 Logos Tech City (1250,875) via Underground Minecart -->
+    <path d="M 790 618 Q 1035 768, 1245 872" stroke="#38bdf8" stroke-dasharray="14 7" marker-end="url(#arrowCyan)"/>
+    <!-- Ch4 Logos (1368,815) -> Ch5 Mars Space Base (1460,675) -->
+    <path d="M 1368 810 Q 1408 738, 1458 678"/>
+    <!-- Ch5 Mars Base (1548,605) -> Ch5-7 Lowered Hovering UFO (1558,458) -->
+    <path d="M 1548 600 L 1558 462"/>
+    <!-- Ch5-7 UFO (1455,428) -> Ch6 Sunken Dis (1248,458) -->
+    <path d="M 1450 428 Q 1352 440, 1255 456"/>
+    <!-- Ch6 Sunken Dis (1145,422) -> Ch7 Elevated Floating Sanctum (1145,255) -->
+    <path d="M 1145 418 L 1145 258"/>
+    <!-- Ch7 Floating Sanctum (1048,180) -> Ch8 Forgespire Peak (782,82) -->
+    <path d="M 1045 178 Q 915 118, 785 84"/>
+  </g>
+
+  <!-- Step Badges along Route -->
+  <g font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="13" font-weight="bold" text-anchor="middle">
+    <circle cx="722" cy="874" r="14" fill="#fde047" stroke="#451a03" stroke-width="2"/><text x="722" y="879" fill="#451a03">1</text>
+    <circle cx="362" cy="722" r="14" fill="#fde047" stroke="#451a03" stroke-width="2"/><text x="362" y="727" fill="#451a03">2</text>
+    <circle cx="465" cy="568" r="14" fill="#fde047" stroke="#451a03" stroke-width="2"/><text x="465" y="573" fill="#451a03">3</text>
+    <circle cx="1032" cy="762" r="14" fill="#38bdf8" stroke="#082f49" stroke-width="2"/><text x="1032" y="767" fill="#082f49">4</text>
+    <circle cx="1412" cy="742" r="14" fill="#fde047" stroke="#451a03" stroke-width="2"/><text x="1412" y="747" fill="#451a03">5</text>
+    <circle cx="1352" cy="442" r="14" fill="#fde047" stroke="#451a03" stroke-width="2"/><text x="1352" y="447" fill="#451a03">6</text>
+    <circle cx="1145" cy="338" r="14" fill="#fde047" stroke="#451a03" stroke-width="2"/><text x="1145" y="343" fill="#451a03">7</text>
+    <circle cx="912" cy="126" r="14" fill="#fde047" stroke="#451a03" stroke-width="2"/><text x="912" y="131" fill="#451a03">8</text>
+  </g>
+
+  <!-- ========================================================================= -->
+  <!-- 7. REGION CALLOUT CARDS                                                   -->
+  <!-- ========================================================================= -->
+  <g font-family="PingFang SC, Microsoft YaHei, sans-serif">
+    <!-- Ch1 Untamed Callout -->
+    <rect x="335" y="968" width="320" height="82" rx="10" fill="#052e16" fill-opacity="0.94" stroke="#4ade80" stroke-width="2"/>
+    <text x="495" y="993" text-anchor="middle" fill="#86efac" font-size="16" font-weight="bold">① 狂兽势力 (顺时针微调至西南偏下)</text>
+    <text x="495" y="1014" text-anchor="middle" fill="#d1fae5" font-size="12">巨树森林(西)+沼泽(东) · 中央为【世界之树】</text>
+    <text x="495" y="1034" text-anchor="middle" fill="#fde047" font-size="12">★ 1-7 击败双生巨魔获得【狂兽碎片】</text>
+
+    <!-- Ch2 Brobnar Callout -->
+    <rect x="28" y="692" width="310" height="86" rx="10" fill="#3b1610" fill-opacity="0.94" stroke="#fb923c" stroke-width="2"/>
+    <text x="183" y="716" text-anchor="middle" fill="#fdba74" font-size="16" font-weight="bold">② 蛮族势力 (顺时针微调至西北沿线)</text>
+    <text x="183" y="736" text-anchor="middle" fill="#ffedd5" font-size="12">边界雪山紧贴西北弧线直抵偏左尖塔</text>
+    <text x="183" y="754" text-anchor="middle" fill="#fed7aa" font-size="12">地势向东南缓降与狂兽森林自然相接</text>
+    <text x="183" y="771" text-anchor="middle" fill="#fde047" font-size="12">★ 2-7 击败暴君洛尔获得【蛮族碎片】</text>
+
+    <!-- Ch3 Shadows Callout -->
+    <rect x="485" y="405" width="325" height="78" rx="10" fill="#1e0b36" fill-opacity="0.94" stroke="#c084fc" stroke-width="2"/>
+    <text x="647" y="429" text-anchor="middle" fill="#e9d5ff" font-size="16" font-weight="bold">③ 暗影势力 (向中部靠拢 · 尖塔阴影)</text>
+    <text x="647" y="449" text-anchor="middle" fill="#f3e8ff" font-size="12">居中衔接蛮族、狂兽、冥府与逻机暗道</text>
+    <text x="647" y="469" text-anchor="middle" fill="#fde047" font-size="12">★ 3-7 得知【暗影碎片】已卖给圣堂教主天启</text>
+
+    <!-- Ch4 Logos Callout -->
+    <rect x="1165" y="968" width="345" height="82" rx="10" fill="#0c2a42" fill-opacity="0.94" stroke="#38bdf8" stroke-width="2"/>
+    <text x="1337" y="993" text-anchor="middle" fill="#7dd3fc" font-size="16" font-weight="bold">④ 逻机势力 (顺时针微调至东南 · 科技城)</text>
+    <text x="1337" y="1014" text-anchor="middle" fill="#e0f2fe" font-size="12">崇尚理性 · 各势力理性个体定居（最融合势力）</text>
+    <text x="1337" y="1034" text-anchor="middle" fill="#fde047" font-size="12">★ 4-5 旧部「时间旅行者」剧情直接赠【逻机碎片】</text>
+
+    <!-- Ch5 Mars Callout -->
+    <rect x="1455" y="728" width="322" height="82" rx="10" fill="#451212" fill-opacity="0.94" stroke="#f87171" stroke-width="2"/>
+    <text x="1616" y="753" text-anchor="middle" fill="#fca5a5" font-size="16" font-weight="bold">⑤ 火星势力 (顺时针微调至东缘太空基地)</text>
+    <text x="1616" y="774" text-anchor="middle" fill="#fee2e2" font-size="12">紧接逻机北侧 · 排外但亲近机械 · 飞船高度下调</text>
+    <text x="1616" y="794" text-anchor="middle" fill="#fde047" font-size="12">★ 5-7 在悬空 UFO 击败佐尔克获得【火星碎片】</text>
+
+    <!-- Ch6 Dis Callout -->
+    <rect x="975" y="538" width="335" height="82" rx="10" fill="#240529" fill-opacity="0.95" stroke="#f472b6" stroke-width="2"/>
+    <text x="1142" y="563" text-anchor="middle" fill="#f9a8d4" font-size="16" font-weight="bold">⑥ 冥府势力 (火星与尖塔之间下沉深渊)</text>
+    <text x="1142" y="584" text-anchor="middle" fill="#fce7f3" font-size="12">东接火星、西连中部暗影 · 阶梯下沉幽深连贯</text>
+    <text x="1142" y="604" text-anchor="middle" fill="#fde047" font-size="12">★ 6-7 击败深渊领主克鲁尔获得【冥府碎片】</text>
+  </g>
+
+  <!-- Title Banner (Top-Left) -->
+  <rect x="28" y="20" width="600" height="86" rx="12" fill="#090d16" fill-opacity="0.92" stroke="#d4af37" stroke-width="2"/>
+  <text x="48" y="49" fill="#fde047" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="22" font-weight="bold">《王冠锻炉》全新大陆全景地形与动线草图（修正版 v4）</text>
+  <text x="48" y="73" fill="#cbd5e1" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="13">• 蛮族/狂兽/逻机/火星整体顺时针旋转约20°，暗影向中部靠拢，空间衔接更紧凑</text>
+  <text x="48" y="93" fill="#cbd5e1" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="13">• 空中三阶高度清晰拉开：熔炉尖塔(最高) &gt; 右上抬升的圣堂浮空岛 &gt; 下降悬停的火星UFO</text>
+</svg>
