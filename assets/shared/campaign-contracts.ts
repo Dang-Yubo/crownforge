@@ -116,19 +116,31 @@ export type CharacterBustId =
   | 'bust-archon'
   | 'bust-bookton'
   | 'bust-quixo'
+  | 'bust-timetraveller'
   | 'bust-witch'
   | 'bust-bear'
+  | 'bust-faerie'
+  | 'bust-snufflegator'
+  | 'bust-kindrith'
+  | 'bust-niffle-queen'
+  | 'bust-mushroom'
+  | 'bust-bigtwig'
   | 'bust-chief'
   | 'bust-dragon'
   | 'bust-gluk'
   | 'bust-bruno'
+  | 'bust-mack'
+  | 'bust-ruth'
   | 'bust-mother'
   | 'bust-smyth'
   | 'bust-zorg'
   | 'bust-pitlord'
+  | 'bust-imp'
   | 'bust-remiel'
+  | 'bust-maxena'
   | 'bust-horsemen'
-  | 'bust-claudius';
+  | 'bust-claudius'
+  | 'bust-hoke';
 
 export type ComicEmotion = 'normal' | 'exclaim' | 'laugh' | 'idea' | 'angry' | 'shock';
 
@@ -147,38 +159,47 @@ const CARD_TO_BUST_MAP: Readonly<Record<string, CharacterBustId>> = {
   '139': 'bust-bookton',
   '144': 'bust-quixo',
   '145': 'bust-mother',
-  '153': 'bust-mother',
+  '153': 'bust-timetraveller',
+  '345': 'bust-bear',
+  '346': 'bust-bigtwig',
   '347': 'bust-witch',
   '367': 'bust-witch',
   '368': 'bust-witch',
-  '345': 'bust-bear',
-  '362': 'bust-bear',
-  '364': 'bust-bear',
+  '350': 'bust-faerie',
+  '351': 'bust-faerie',
+  '357': 'bust-kindrith',
+  '358': 'bust-snufflegator',
+  '362': 'bust-mushroom',
+  '364': 'bust-niffle-queen',
   '033': 'bust-chief',
   '038': 'bust-chief',
-  '042': 'bust-chief',
   '037': 'bust-dragon',
   '307': 'bust-bruno',
-  '300': 'bust-bruno',
-  '302': 'bust-bruno',
+  '302': 'bust-mack',
+  '312': 'bust-ruth',
   '195': 'bust-smyth',
-  '201': 'bust-smyth',
-  '192': 'bust-zorg',
   '206': 'bust-zorg',
   '093': 'bust-pitlord',
-  '087': 'bust-pitlord',
-  '094': 'bust-pitlord',
+  '083': 'bust-imp',
+  '085': 'bust-imp',
   '241': 'bust-remiel',
-  '239': 'bust-remiel',
-  '244': 'bust-remiel',
-  '251': 'bust-remiel',
-  '252': 'bust-remiel',
-  '261': 'bust-remiel',
+  '251': 'bust-maxena',
   '246': 'bust-horsemen',
   '247': 'bust-horsemen',
   '248': 'bust-horsemen',
   '249': 'bust-horsemen',
 };
+
+/** Clean borderless official card-art portrait crops (`images/story/portrait-<num>.webp`) for distinct stage enemies & speakers. */
+const CARD_PORTRAIT_SET = new Set<string>([
+  '348', '349', '359',
+  '030', '044', '036', '041', '032', '035', '042', '046',
+  '306', '309', '314', '303', '297', '300', '315',
+  '142', '140', '156', '152', '154', '136', '147', '155',
+  '202', '201', '169', '192', '197', '166',
+  '092', '099', '059', '087', '094', '104',
+  '238', '239', '244', '256', '261', '231',
+]);
 
 const HOUSE_TO_BUST_FALLBACK: Readonly<Record<HouseId, CharacterBustId>> = {
   untamed: 'bust-witch',
@@ -190,7 +211,7 @@ const HOUSE_TO_BUST_FALLBACK: Readonly<Record<HouseId, CharacterBustId>> = {
   sanctum: 'bust-remiel',
 };
 
-/** Resolves any speaker or boss to a custom hand-painted frameless character bust (`images/story/bust-*.webp`) — NEVER a raw card! */
+/** Resolves any speaker or stage enemy to their exact matching painted bust (`bust-*.webp`) or borderless character portrait (`portrait-<num>.webp`). */
 export function resolveCharacterBustPath(
   bustId?: CharacterBustId,
   portraitCard?: string,
@@ -198,26 +219,41 @@ export function resolveCharacterBustPath(
   speakerName?: string,
 ): string {
   if (bustId) return `images/story/${bustId}.webp`;
-  if (speakerName) {
-    if (/格鲁克|蝰蜳|行商/.test(speakerName)) return 'images/story/bust-gluk.webp';
-    if (/克劳狄|蜥蜴|学者|元老/.test(speakerName)) return 'images/story/bust-claudius.webp';
-    if (/统御者|降临者|你|我|纯白|镜像|建筑师/.test(speakerName)) return 'images/story/bust-archon.webp';
-    if (/书顿/.test(speakerName)) return 'images/story/bust-bookton.webp';
-    if (/吉诃|霍克/.test(speakerName)) return 'images/story/bust-quixo.webp';
-    if (/森巫|妖精/.test(speakerName)) return 'images/story/bust-witch.webp';
-    if (/巨熊|蘑菇|粗枝/.test(speakerName)) return 'images/story/bust-bear.webp';
-    if (/巨龙|凯里菲/.test(speakerName)) return 'images/story/bust-dragon.webp';
-    if (/酋长|峭壁|蛮族/.test(speakerName)) return 'images/story/bust-chief.webp';
-    if (/布鲁诺|费金|麦克|暗影/.test(speakerName)) return 'images/story/bust-bruno.webp';
-    if (/母机|时间/.test(speakerName)) return 'images/story/bust-mother.webp';
-    if (/佐格/.test(speakerName)) return 'images/story/bust-zorg.webp';
-    if (/史密斯|乌兹|火星/.test(speakerName)) return 'images/story/bust-smyth.webp';
-    if (/深渊|格利金|恶魔|小鬼/.test(speakerName)) return 'images/story/bust-pitlord.webp';
-    if (/天启|审讯|主教/.test(speakerName)) return 'images/story/bust-horsemen.webp';
-    if (/雷米尔|阿纳菲尔|修道|圣堂/.test(speakerName)) return 'images/story/bust-remiel.webp';
-  }
   if (portraitCard && CARD_TO_BUST_MAP[portraitCard]) {
     return `images/story/${CARD_TO_BUST_MAP[portraitCard]}.webp`;
+  }
+  if (portraitCard && CARD_PORTRAIT_SET.has(portraitCard)) {
+    return `images/story/portrait-${portraitCard}.webp`;
+  }
+  if (speakerName) {
+    if (/霍克/.test(speakerName)) return 'images/story/bust-hoke.webp';
+    if (/时间旅行者|破表/.test(speakerName)) return 'images/story/bust-timetraveller.webp';
+    if (/格鲁克|蝰蜳|行商/.test(speakerName)) return 'images/story/bust-gluk.webp';
+    if (/克劳狄|蜥蜴/.test(speakerName)) return 'images/story/bust-claudius.webp';
+    if (/书顿/.test(speakerName)) return 'images/story/bust-bookton.webp';
+    if (/吉诃/.test(speakerName)) return 'images/story/bust-quixo.webp';
+    if (/蘑菇/.test(speakerName)) return 'images/story/bust-mushroom.webp';
+    if (/粗枝/.test(speakerName)) return 'images/story/bust-bigtwig.webp';
+    if (/尼弗女王/.test(speakerName)) return 'images/story/bust-niffle-queen.webp';
+    if (/嗅鼻鳄/.test(speakerName)) return 'images/story/bust-snufflegator.webp';
+    if (/金德里丝/.test(speakerName)) return 'images/story/bust-kindrith.webp';
+    if (/妖精|仙子|林萤/.test(speakerName)) return 'images/story/bust-faerie.webp';
+    if (/巨熊/.test(speakerName)) return 'images/story/bust-bear.webp';
+    if (/森巫/.test(speakerName)) return 'images/story/bust-witch.webp';
+    if (/巨龙|凯里菲/.test(speakerName)) return 'images/story/bust-dragon.webp';
+    if (/酋长|峭壁/.test(speakerName)) return 'images/story/bust-chief.webp';
+    if (/麦克/.test(speakerName)) return 'images/story/bust-mack.webp';
+    if (/露丝/.test(speakerName)) return 'images/story/bust-ruth.webp';
+    if (/布鲁诺/.test(speakerName)) return 'images/story/bust-bruno.webp';
+    if (/母机/.test(speakerName)) return 'images/story/bust-mother.webp';
+    if (/佐格/.test(speakerName)) return 'images/story/bust-zorg.webp';
+    if (/史密斯/.test(speakerName)) return 'images/story/bust-smyth.webp';
+    if (/小鬼/.test(speakerName)) return 'images/story/bust-imp.webp';
+    if (/深渊领主/.test(speakerName)) return 'images/story/bust-pitlord.webp';
+    if (/玛可西娜/.test(speakerName)) return 'images/story/bust-maxena.webp';
+    if (/天启/.test(speakerName)) return 'images/story/bust-horsemen.webp';
+    if (/雷米尔/.test(speakerName)) return 'images/story/bust-remiel.webp';
+    if (/统御者|降临者|你|我|纯白|镜像|建筑师|旁白/.test(speakerName)) return 'images/story/bust-archon.webp';
   }
   if (house && house !== 'neutral' && HOUSE_TO_BUST_FALLBACK[house]) {
     return `images/story/${HOUSE_TO_BUST_FALLBACK[house]}.webp`;
