@@ -105,11 +105,37 @@ const ENVIRONMENT_LABELS: Readonly<Record<EnvironmentId, string>> = {
   'spire-allies': '✦ 锻塔盟友：七族友军每回合轮替为你降下专属赐福',
 };
 
-const BOWLING_LABELS: Readonly<Record<BoulderThrowKind, string>> = {
-  boulder: '🪨 苍穹滚石 (6伤贯穿)',
-  barrel: '🛢 烈焰酒桶 (3伤溅射)',
-  horn: '📯 震荡号角 (互换敌阵)',
+const BOWLING_SKILL_META: Readonly<Record<BoulderThrowKind, {
+  readonly icon: string;
+  readonly name: string;
+  readonly desc: string;
+  readonly bonus: string;
+  readonly tourDesc: string;
+}>> = {
+  boulder: {
+    icon: '🪨',
+    name: '苍穹滚石',
+    desc: '对 1 名敌方生物造成 6 点伤害；击杀后的溢出伤害沿敌方战线继续向旁贯穿。',
+    bonus: '连倒 2 / 3 敌奖 +2 / +3 琥珀 · 每回合补满',
+    tourDesc: '对 1 名敌方生物造成 6 点伤害，溢出伤害沿战线继续贯穿。',
+  },
+  barrel: {
+    icon: '🛢',
+    name: '烈焰酒桶',
+    desc: '轰击主目标与左右相邻敌方生物，各造成 3 点范围伤害。',
+    bonus: '连倒 2 / 3 敌奖 +2 / +3 琥珀 · 每回合补满',
+    tourDesc: '对目标与左右相邻敌人各造成 3 点范围伤害。',
+  },
+  horn: {
+    icon: '📯',
+    name: '震荡号角',
+    desc: '将指定敌方生物与相邻生物互换站位，用来调整阵型制造连倒全中。',
+    bonus: '不限势力免费发动 · 每回合补满',
+    tourDesc: '将指定敌人与相邻敌人互换站位，聚拢脆皮打出连倒全中（2/3 连倒奖 +2/+3 琥珀）。',
+  },
 };
+
+const BOWLING_TOUR_ORDER: readonly BoulderThrowKind[] = ['boulder', 'barrel', 'horn'];
 
 const COMIC_EMOTION_BADGE: Readonly<Record<ComicEmotion, string>> = {
   normal: '',
@@ -263,6 +289,13 @@ export function installBattleUi(
   const vaultAltarLogEl = part<HTMLElement>('vault-altar-log');
   const vaultAltarDoneBtnEl = part<HTMLButtonElement>('vault-altar-done-btn');
   const minigameStripEl = part<HTMLElement>('minigame-strip');
+  const bowlingDockEl = part<HTMLElement>('bowling-dock');
+  const bowlingTourScrimEl = part<HTMLElement>('bowling-tour-scrim');
+  const bowlingTourPopoverEl = part<HTMLElement>('bowling-tour-popover');
+  const btpTitleEl = part<HTMLElement>('btp-title');
+  const btpStepEl = part<HTMLElement>('btp-step');
+  const btpDescEl = part<HTMLElement>('btp-desc');
+  const btpNextBtnEl = part<HTMLButtonElement>('btp-next-btn');
   const bossPhaseBannerEl = part<HTMLElement>('boss-phase-banner');
   const bossPhasePortraitEl = part<HTMLImageElement>('boss-phase-portrait');
   const bossPhaseTagEl = part<HTMLElement>('boss-phase-tag');
@@ -396,6 +429,8 @@ export function installBattleUi(
     hintUsedInSession: boolean;
     savedMask: readonly [boolean, boolean, boolean];
     selectedBowlingThrow: BoulderThrowKind | null;
+    bowlingTourStep: number | null;
+    bowlingTourCompleted: boolean;
   } | null = null;
   let currentBattleSpeed: 1 | 2 = loadCampaignSave().battleSpeed;
   let selectedItem: { kind: 'hand' | 'creature' | 'artifact'; uid: string } | null = null;
@@ -3605,7 +3640,7 @@ export function installBattleUi(
       const pending = state.pending;
       targetingBannerTitleEl.textContent = `🎯 正在发动「${pending.sourceName}」`;
       targetingBannerTextEl.textContent = renderPerspectiveText(pending.prompt, 'player');
-      const canCancel = pending.kind === 'fight-target' || Boolean(pending.optional);
+      const canCancel = Boolean(pending.optional);
       targetingCancelBtnEl.hidden = !canCancel;
       if (canCancel) {
         targetingCancelBtnEl.textContent = pending.skipLabel ?? (pending.kind === 'fight-target' ? '取消战斗' : '跳过');
@@ -3954,15 +3989,165 @@ export function installBattleUi(
     setModalOpen(vaultModalEl, true);
   };
 
+  const positionBowlingTourPopover = () => {
+    if (!activeCampaign || activeCampaign.bowlingTourStep === null || bowlingTourPopoverEl.hidden) return;
+    const kind = BOWLING_TOUR_ORDER[activeCampaign.bowlingTourStep];
+    if (!kind) return;
+    const btn = bowlingDockEl.querySelector<HTMLElement>(`[data-bowling-throw="${kind}"]`);
+    if (!btn) return;
+    const fieldRect = battlefieldEl.getBoundingClientRect();
+    const btnRect = btn.getBoundingClientRect();
+    if (fieldRect.width === 0 || btnRect.width === 0) return;
+    const popWidth = 280;
+    const rawLeft = btnRect.left + btnRect.width / 2 - fieldRect.left;
+    const clampedLeft = Math.max(popWidth / 2 + 12, Math.min(fieldRect.width - popWidth / 2 - 12, rawLeft));
+    const topPx = Math.max(120, btnRect.top - fieldRect.top - 14);
+    bowlingTourPopoverEl.style.left = `${clampedLeft}px`;
+    bowlingTourPopoverEl.style.top = `${topPx}px`;
+    const arrowEl = bowlingTourPopoverEl.querySelector<HTMLElement>('.btp-arrow');
+    if (arrowEl) {
+      const arrowOffset = Math.max(24, Math.min(popWidth - 24, popWidth / 2 + (rawLeft - clampedLeft)));
+      arrowEl.style.left = `${arrowOffset}px`;
+    }
+  };
+
+  const renderBowlingDockAndTour = () => {
+    if (!state || state.matchConfig?.minigameId !== 'boulder-bowling') {
+      bowlingDockEl.hidden = true;
+      bowlingDockEl.classList.remove('is-tour-active');
+      bowlingTourScrimEl.hidden = true;
+      bowlingTourPopoverEl.hidden = true;
+      return;
+    }
+
+    const bag = state.customState ?? {};
+    const wave = Number(bag.bowlingWave ?? 1);
+    const kills = Number(bag.bowlingTotalKills ?? 0);
+    const hand = Array.isArray(bag.bowlingHand) ? (bag.bowlingHand as BoulderThrowKind[]) : [];
+
+    // Trigger the 3-button in-battle spotlight tour once on entering Turn 1 main phase!
+    if (
+      activeCampaign &&
+      !activeCampaign.bowlingTourCompleted &&
+      activeCampaign.bowlingTourStep === null &&
+      state.activeSide === 'player' &&
+      state.phase === 'main'
+    ) {
+      activeCampaign.bowlingTourStep = 0;
+    }
+
+    const tourStep = activeCampaign?.bowlingTourStep ?? null;
+    const spotlightKind = tourStep !== null ? BOWLING_TOUR_ORDER[tourStep] ?? null : null;
+
+    const metaPill = doc.createElement('span');
+    metaPill.className = 'bowling-dock-meta';
+    metaPill.textContent = `🎳 第 ${wave} 波 · 击倒 ${kills}`;
+
+    const skillsRow = doc.createElement('div');
+    skillsRow.className = 'bowling-dock-skills';
+
+    for (const kind of BOWLING_TOUR_ORDER) {
+      const meta = BOWLING_SKILL_META[kind];
+      const count = hand.filter((k) => k === kind).length;
+
+      const wrap = doc.createElement('div');
+      wrap.className = 'bowling-skill-wrap';
+
+      const btn = doc.createElement('button');
+      btn.type = 'button';
+      btn.className =
+        'bowling-skill-btn' +
+        (activeCampaign?.selectedBowlingThrow === kind ? ' active' : '') +
+        (spotlightKind === kind ? ' is-tour-spotlight' : '');
+      btn.disabled =
+        spotlightKind !== kind &&
+        (count <= 0 || state.phase === 'game-over' || state.players.ai.battleline.length === 0);
+      btn.setAttribute('data-bowling-throw', kind);
+
+      const ico = doc.createElement('span');
+      ico.className = 'bowling-skill-ico';
+      ico.textContent = meta.icon;
+      const nm = doc.createElement('span');
+      nm.className = 'bowling-skill-name';
+      nm.textContent = meta.name;
+      const badge = doc.createElement('span');
+      badge.className = 'bowling-skill-count';
+      badge.textContent = String(count);
+      btn.append(ico, nm, badge);
+
+      const tip = doc.createElement('div');
+      tip.className = 'bowling-skill-tip';
+      tip.setAttribute('role', 'tooltip');
+      const tipHead = doc.createElement('div');
+      tipHead.className = 'bowling-tip-head';
+      const tipTitle = doc.createElement('strong');
+      tipTitle.textContent = `${meta.icon} ${meta.name}`;
+      const tipTag = doc.createElement('span');
+      tipTag.className = 'bowling-tip-tag';
+      tipTag.textContent = '免费投掷';
+      tipHead.append(tipTitle, tipTag);
+      const tipDesc = doc.createElement('p');
+      tipDesc.className = 'bowling-tip-desc';
+      tipDesc.textContent = meta.desc;
+      const tipNote = doc.createElement('p');
+      tipNote.className = 'bowling-tip-note';
+      tipNote.textContent = meta.bonus;
+      tip.append(tipHead, tipDesc, tipNote);
+
+      wrap.append(btn, tip);
+      skillsRow.append(wrap);
+    }
+
+    const dockNodes: HTMLElement[] = [metaPill, skillsRow];
+
+    if (activeCampaign?.selectedBowlingThrow && spotlightKind === null) {
+      const aimPill = doc.createElement('span');
+      aimPill.className = 'bowling-aim-pill';
+      aimPill.textContent = '点选敌方生物投掷';
+      dockNodes.push(aimPill);
+    }
+
+    const helpBtn = doc.createElement('button');
+    helpBtn.type = 'button';
+    helpBtn.className = 'bowling-help-btn';
+    helpBtn.setAttribute('data-ui-action', 'bowling-tour-replay');
+    helpBtn.setAttribute('aria-label', '查看技能指引');
+    helpBtn.textContent = '?';
+    dockNodes.push(helpBtn);
+
+    bowlingDockEl.replaceChildren(...dockNodes);
+    bowlingDockEl.hidden = false;
+    bowlingDockEl.classList.toggle('is-tour-active', spotlightKind !== null);
+
+    if (spotlightKind !== null && tourStep !== null) {
+      const meta = BOWLING_SKILL_META[spotlightKind];
+      btpTitleEl.textContent = `${meta.icon} ${meta.name}`;
+      btpStepEl.textContent = `${tourStep + 1} / ${BOWLING_TOUR_ORDER.length}`;
+      btpDescEl.textContent = meta.tourDesc;
+      btpNextBtnEl.textContent =
+        tourStep + 1 < BOWLING_TOUR_ORDER.length ? '下一个 ▸' : '开始投掷 ▸';
+      bowlingTourScrimEl.hidden = false;
+      bowlingTourPopoverEl.hidden = false;
+      positionBowlingTourPopover();
+      requestAnimationFrame(() => positionBowlingTourPopover());
+    } else {
+      bowlingTourScrimEl.hidden = true;
+      bowlingTourPopoverEl.hidden = true;
+    }
+  };
+
   const renderMinigameStrip = () => {
     if (!state) {
       minigameStripEl.hidden = true;
       setModalOpen(vaultModalEl, false);
+      renderBowlingDockAndTour();
       return;
     }
     const mg = state.matchConfig?.minigameId;
     const envId = state.matchConfig?.environmentId;
     const bag = state.customState ?? {};
+
+    renderBowlingDockAndTour();
 
     if (!mg && (!envId || envId === 'none')) {
       minigameStripEl.hidden = true;
@@ -3996,30 +4181,7 @@ export function installBattleUi(
     }
 
     if (mg === 'boulder-bowling') {
-      const wave = Number(bag.bowlingWave ?? 1);
-      const kills = Number(bag.bowlingTotalKills ?? 0);
-      const hand = Array.isArray(bag.bowlingHand) ? (bag.bowlingHand as BoulderThrowKind[]) : [];
-      const lbl = doc.createElement('span');
-      lbl.className = 'mg-label';
-      lbl.textContent = `🎳 巨石保龄球 · 第 ${wave} 波 · 击倒 ${kills}`;
-      const ctrls = doc.createElement('div');
-      ctrls.className = 'mg-controls';
-      for (const kind of ['boulder', 'barrel', 'horn'] as const) {
-        const count = hand.filter((k) => k === kind).length;
-        const btn = doc.createElement('button');
-        btn.type = 'button';
-        btn.className = 'mg-btn' + (activeCampaign?.selectedBowlingThrow === kind ? ' active' : '');
-        btn.disabled = count <= 0 || state.phase === 'game-over' || state.players.ai.battleline.length === 0;
-        btn.setAttribute('data-bowling-throw', kind);
-        btn.textContent = `${BOWLING_LABELS[kind]} ×${count}`;
-        ctrls.append(btn);
-      }
-      const sub = doc.createElement('span');
-      sub.className = 'mg-sub';
-      sub.textContent = activeCampaign?.selectedBowlingThrow
-        ? '→ 请点击任意敌方战线生物掷出！'
-        : '点击投掷道具后选择敌方生物目标';
-      children.push(lbl, ctrls, sub);
+      // Rendered in the dedicated mid-arena sculpted `.bowling-dock` instead of the cramped top strip!
     } else if (mg === 'minecart-tug') {
       const cartPos = Number(bag.cartPos ?? 0);
       const brakes = (bag.cartBrake as Record<PlayerSide, number> | undefined) ?? { player: 0, ai: 0 };
@@ -4734,6 +4896,8 @@ export function installBattleUi(
       hintUsedInSession: prevHintUsed,
       savedMask,
       selectedBowlingThrow: null,
+      bowlingTourStep: null,
+      bowlingTourCompleted: false,
     };
 
     state = createBattleState(playerDeck, enemyDeck, 'player', 'pve', matchConfig);
@@ -5271,8 +5435,45 @@ export function installBattleUi(
 
     const bowlingBtn = target.closest<HTMLButtonElement>('[data-bowling-throw]');
     if (bowlingBtn && activeCampaign) {
+      if (activeCampaign.bowlingTourStep !== null) {
+        // Clicking the highlighted skill button during the spotlight tour advances smoothly
+        const nextStep = activeCampaign.bowlingTourStep + 1;
+        if (nextStep < BOWLING_TOUR_ORDER.length) {
+          activeCampaign.bowlingTourStep = nextStep;
+        } else {
+          activeCampaign.bowlingTourStep = null;
+          activeCampaign.bowlingTourCompleted = true;
+        }
+        renderAll();
+        return;
+      }
       const kind = bowlingBtn.getAttribute('data-bowling-throw') as BoulderThrowKind;
       activeCampaign.selectedBowlingThrow = activeCampaign.selectedBowlingThrow === kind ? null : kind;
+      renderAll();
+      return;
+    }
+
+    const bowlingAction = target.closest<HTMLElement>('[data-ui-action]')?.getAttribute('data-ui-action');
+    if (activeCampaign && bowlingAction === 'bowling-tour-next') {
+      const cur = activeCampaign.bowlingTourStep ?? 0;
+      if (cur + 1 < BOWLING_TOUR_ORDER.length) {
+        activeCampaign.bowlingTourStep = cur + 1;
+      } else {
+        activeCampaign.bowlingTourStep = null;
+        activeCampaign.bowlingTourCompleted = true;
+      }
+      renderAll();
+      return;
+    }
+    if (activeCampaign && bowlingAction === 'bowling-tour-skip') {
+      activeCampaign.bowlingTourStep = null;
+      activeCampaign.bowlingTourCompleted = true;
+      renderAll();
+      return;
+    }
+    if (activeCampaign && bowlingAction === 'bowling-tour-replay') {
+      activeCampaign.selectedBowlingThrow = null;
+      activeCampaign.bowlingTourStep = 0;
       renderAll();
       return;
     }

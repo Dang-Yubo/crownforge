@@ -517,7 +517,15 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         side: 'right',
         portraitCard: '044',
         house: 'brobnar',
-        text: '打打杀杀太累了，小个子！来玩一局蛮族最受欢迎的「巨石保龄球」吧——滚球砸穿对面整条战线！',
+        text: '打打杀杀太累了，小个子！来玩一局蛮族最受欢迎的「巨石保龄球」吧——抬头看战场顶部的专属道具栏，我每回合都会白送你三件神技！',
+      },
+      {
+        speaker: '抛石巨人',
+        role: '火山保龄球冠军',
+        side: 'right',
+        portraitCard: '044',
+        house: 'brobnar',
+        text: '「苍穹滚石」6 伤溢出贯穿整条战线、「烈焰酒桶」轰炸主目标与左右相邻各 3 伤、「震荡号角」强行互换敌方站位！不耗手牌、不限势力，先用号角把脆皮聚拢，再一发砸出三连全中白赚 +3 琥珀！',
       },
       {
         speaker: '“冒险家”吉诃',
@@ -525,7 +533,7 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         side: 'left',
         portraitCard: '144',
         house: 'logos',
-        text: '哇，这颗熔岩巨石比我还高！抓准时机抛出去，一球全倒的感觉肯定爽爆了！',
+        text: '每回合顶部三大神技都会自动补满，而且本关只要 5 琥珀熔铸 2 枚王冠就能赢——抓准角度滚出全中吧！',
       },
     ],
     postVictory: [

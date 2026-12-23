@@ -9,7 +9,7 @@ export const BROBNAR_HANDLERS: Record<string, CardHandler> = {
   '001': {
     onPlay(api, state, side, ctx) {
       const p = state.players[side];
-      if (p.battleline.length > 0 && state.players[api.otherSide(side)].battleline.length > 0) {
+      if (p.battleline.length > 0) {
         api.promptCreature(state, side, ctx.sourceUid, ctx.card.name, p.battleline, '001', 'ready-fight', '选择「怒火中烧」要重整并战斗的友方生物');
       }
     },
@@ -91,12 +91,8 @@ export const BROBNAR_HANDLERS: Record<string, CardHandler> = {
         api.addLog(state, side, `「冠军挑战」保留了${api.sideLabel(s)}最强生物「${champ.card.name}」，其余全部摧毁！`, 'combat');
       }
       const myRemain = state.players[side].battleline[0];
-      const oppRemain = state.players[api.otherSide(side)].battleline[0];
-      if (myRemain && oppRemain) {
-        myRemain.exhausted = false;
-        api.forceFightTarget(state, side, myRemain, oppRemain);
-      } else if (myRemain) {
-        myRemain.exhausted = false;
+      if (myRemain) {
+        api.readyAndFight(state, side, myRemain);
       }
     },
   },
@@ -185,29 +181,26 @@ export const BROBNAR_HANDLERS: Record<string, CardHandler> = {
   '013': {
     onPlay(api, state, side, ctx) {
       const p = state.players[side];
-      const opp = state.players[api.otherSide(side)];
-      if (p.battleline.length > 0 && opp.battleline.length > 0) {
-        api.promptCreature(state, side, ctx.sourceUid, ctx.card.name, p.battleline, '013', 'assault-pick', '「无情突袭」(最多 3 个)：选择第 1 个重整并战斗的友方生物（可随时结束）', {
+      if (p.battleline.length > 0) {
+        api.promptCreature(state, side, ctx.sourceUid, ctx.card.name, p.battleline, '013', 'assault-pick', '「无情突袭」(1/3)：选择第 1 个要重整并战斗的友方生物（可随时结束）', {
           optional: true,
           skipLabel: '结束选择',
-          extra: { step: 1, used: '' },
+          extra: { step: 1, used: '', originSourceUid: ctx.sourceUid },
         });
       }
     },
     onResolvePending(api, state, side, pending, choice) {
       const usedSet = new Set(String(pending.extra?.used || '').split(',').filter(Boolean));
       const step = Number(pending.extra?.step || 1);
+      const originSourceUid = String(pending.extra?.originSourceUid || pending.sourceUid || '');
       const f = api.findCreature(state, choice);
       if (f && f.side === side) {
         usedSet.add(f.creature.uid);
-        f.creature.exhausted = false;
-        const oppBl = state.players[api.otherSide(side)].battleline;
-        if (oppBl.length > 0) {
-          const nextStep = step + 1;
-          api.readyAndFight(state, side, f.creature, {
-            onDoneKey: nextStep <= 3 ? `013:${nextStep}:${[...usedSet].join(',')}` : undefined,
-          });
-        }
+        const nextStep = step + 1;
+        api.readyAndFight(state, side, f.creature, {
+          onDoneKey: nextStep <= 3 ? `013:${nextStep}:${[...usedSet].join(',')}` : undefined,
+          originSourceUid,
+        });
       }
     },
   },
@@ -315,7 +308,7 @@ export const BROBNAR_HANDLERS: Record<string, CardHandler> = {
     hasAction: true,
     onArtifactAction(api, state, side, art) {
       const p = state.players[side];
-      if (p.battleline.length > 0 && state.players[api.otherSide(side)].battleline.length > 0) {
+      if (p.battleline.length > 0) {
         api.promptCreature(state, side, art.uid, art.card.name, p.battleline, '022', 'gauntlet', '选择「律令拳套」重整并战斗的友方生物');
       }
     },
@@ -417,7 +410,7 @@ export const BROBNAR_HANDLERS: Record<string, CardHandler> = {
     onPlay(api, state, side, ctx) {
       if (!ctx.creature) return;
       const neighbors = api.getNeighbors(state.players[side].battleline, ctx.creature);
-      if (neighbors.length > 0 && state.players[api.otherSide(side)].battleline.length > 0) {
+      if (neighbors.length > 0) {
         api.promptCreature(state, side, ctx.sourceUid, ctx.card.name, neighbors, '033', 'head-fight', '「酋长头领」：可选择 1 个相邻友方生物重整并战斗（或跳过）', {
           optional: true,
           skipLabel: '跳过不发动',

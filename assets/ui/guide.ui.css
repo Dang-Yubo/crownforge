@@ -8273,6 +8273,385 @@
   box-shadow: 0 0 0 2px #ffe68e, 0 0 12px rgb(255 212 80 / 60%);
 }
 
+/* Stage 2-4 Prominent Mid-Arena Bowling Skill Medallion Dock */
+.bowling-dock {
+  position: relative;
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 4px auto;
+  padding: 8px 16px;
+  width: fit-content;
+  max-width: 96%;
+  border-radius: 14px;
+  border: 2px solid rgb(245 198 92 / 82%);
+  background: linear-gradient(180deg, rgb(64 24 14 / 96%) 0%, rgb(30 10 7 / 98%) 100%);
+  box-shadow:
+    0 8px 24px rgb(0 0 0 / 72%),
+    0 0 18px rgb(255 170 52 / 24%),
+    inset 0 1px 0 rgb(255 232 166 / 38%);
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+}
+
+.bowling-dock[hidden] {
+  display: none;
+}
+
+.bowling-dock.is-tour-active {
+  z-index: 46;
+}
+
+.bowling-dock-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgb(242 194 92 / 42%);
+  background: rgb(18 6 4 / 72%);
+  color: #ffe399;
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.bowling-dock-skills {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bowling-skill-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.bowling-skill-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px 9px 14px;
+  border-radius: 11px;
+  border: 2px solid #e4ad4b;
+  background: linear-gradient(180deg, #873219 0%, #52180c 58%, #340e07 100%);
+  color: #fff6dc;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 13.5px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow:
+    0 4px 12px rgb(0 0 0 / 55%),
+    inset 0 1px 0 rgb(255 234 176 / 42%);
+  transition: transform 0.14s ease, box-shadow 0.16s ease, border-color 0.14s ease, opacity 0.16s ease;
+}
+
+.bowling-skill-btn:hover:not(:disabled) {
+  border-color: #fff0a8;
+  transform: translateY(-2px);
+  box-shadow:
+    0 6px 18px rgb(0 0 0 / 62%),
+    0 0 16px rgb(255 196 68 / 45%),
+    inset 0 1px 0 rgb(255 245 204 / 65%);
+}
+
+.bowling-skill-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  filter: grayscale(0.45);
+}
+
+.bowling-skill-btn.active {
+  border-color: #fff3b0;
+  background: linear-gradient(180deg, #c24b1d 0%, #7d220e 60%, #4e1107 100%);
+  box-shadow:
+    0 0 0 2.5px #ffe98a,
+    0 0 22px rgb(255 186 58 / 82%),
+    inset 0 1px 0 rgb(255 250 224 / 75%);
+  transform: translateY(-2px);
+}
+
+.bowling-dock.is-tour-active .bowling-skill-btn:not(.is-tour-spotlight) {
+  opacity: 0.34;
+  pointer-events: none;
+}
+
+.bowling-dock.is-tour-active .bowling-dock-meta,
+.bowling-dock.is-tour-active .bowling-help-btn {
+  opacity: 0.34;
+  pointer-events: none;
+}
+
+.bowling-skill-btn.is-tour-spotlight {
+  z-index: 2;
+  opacity: 1;
+  border-color: #fff6be;
+  background: linear-gradient(180deg, #c9511f 0%, #80230f 62%, #4d1208 100%);
+  box-shadow:
+    0 0 0 3px #ffea88,
+    0 0 28px rgb(255 208 72 / 94%);
+  transform: translateY(-2px) scale(1.06);
+}
+
+.bowling-skill-ico {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.bowling-skill-name {
+  white-space: nowrap;
+}
+
+.bowling-skill-count {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  border: 1.5px solid #fff0ad;
+  background: linear-gradient(180deg, #e59c24 0%, #a55b0b 100%);
+  color: #210a02;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 17px;
+  text-align: center;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 60%);
+}
+
+.bowling-skill-btn:disabled .bowling-skill-count {
+  border-color: rgb(180 156 124 / 45%);
+  background: #3d2c22;
+  color: #a8937c;
+}
+
+/* Instant Custom Hover Tooltip above each Bowling Skill Button */
+.bowling-skill-tip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 12px);
+  transform: translateX(-50%) translateY(4px);
+  width: 248px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1.5px solid #f0be60;
+  background: linear-gradient(180deg, rgb(42 16 10 / 98%) 0%, rgb(20 7 5 / 98%) 100%);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 78%), 0 0 14px rgb(255 190 72 / 22%);
+  color: #fff2d4;
+  text-align: left;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.14s ease, transform 0.14s ease, visibility 0.14s ease;
+  z-index: 60;
+}
+
+.bowling-skill-tip::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: #f0be60;
+}
+
+.bowling-skill-wrap:hover .bowling-skill-tip,
+.bowling-skill-wrap:focus-within .bowling-skill-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+
+.bowling-dock.is-tour-active .bowling-skill-tip {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.bowling-tip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+
+.bowling-tip-head strong {
+  color: #ffe28c;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.bowling-tip-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #ffd370;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgb(255 196 72 / 14%);
+  border: 1px solid rgb(255 196 72 / 36%);
+}
+
+.bowling-tip-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #f8e6c2;
+}
+
+.bowling-tip-note {
+  margin: 6px 0 0;
+  padding-top: 5px;
+  border-top: 1px solid rgb(240 190 96 / 24%);
+  font-size: 11px;
+  color: #f3c86c;
+}
+
+.bowling-aim-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 220 112 / 75%);
+  background: rgb(146 42 16 / 88%);
+  color: #fff6cf;
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.bowling-help-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1.5px solid rgb(236 188 94 / 62%);
+  background: rgb(32 12 7 / 86%);
+  color: #ffe299;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.14s ease, transform 0.14s ease;
+}
+
+.bowling-help-btn:hover {
+  border-color: #fff0a8;
+  transform: scale(1.06);
+}
+
+/* Stage 2-4 In-Battle Spotlight Tour Scrim & Anchored Callout Popover */
+.bowling-tour-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 44;
+  background: rgb(8 3 2 / 64%);
+  pointer-events: auto;
+}
+
+.bowling-tour-scrim[hidden],
+.bowling-tour-popover[hidden] {
+  display: none;
+}
+
+.bowling-tour-popover {
+  position: absolute;
+  z-index: 48;
+  width: 280px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 2px solid #f7ca68;
+  background: linear-gradient(180deg, #3c170d 0%, #1e0a06 100%);
+  box-shadow: 0 14px 34px rgb(0 0 0 / 82%), 0 0 22px rgb(255 196 72 / 32%);
+  color: #fff3d6;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  transform: translate(-50%, -100%);
+}
+
+.btp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.btp-title {
+  color: #ffe48f;
+  font-size: 14.5px;
+  font-weight: 900;
+}
+
+.btp-step {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgb(247 202 104 / 45%);
+  background: rgb(255 204 82 / 14%);
+  color: #ffd978;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.btp-desc {
+  margin: 0 0 11px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #faead0;
+}
+
+.btp-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.btp-skip-btn {
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid rgb(214 174 114 / 38%);
+  background: rgb(24 10 6 / 80%);
+  color: #cbb088;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btp-skip-btn:hover {
+  border-color: #f3c86c;
+  color: #fff0d0;
+}
+
+.btp-next-btn {
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1.5px solid #fff0ab;
+  background: linear-gradient(180deg, #efb139 0%, #bd7214 100%);
+  color: #260d03;
+  font-size: 12.5px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 45%);
+}
+
+.btp-next-btn:hover {
+  filter: brightness(1.08);
+}
+
+.btp-arrow {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border: 8px solid transparent;
+  border-top-color: #f7ca68;
+}
+
 /* Vault Cracker 9 Crates */
 .mg-crate-row {
   display: flex;
@@ -9151,6 +9530,7 @@
   font-size: 13.5px;
   line-height: 1.55;
   color: #fff2d6;
+  white-space: pre-line;
 }
 
 .tut-modal-footer {

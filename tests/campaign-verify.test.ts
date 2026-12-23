@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { HouseId } from '../assets/shared/keyforge-cards.ts';
 import type { StageConfig } from '../assets/shared/campaign-contracts.ts';
 import {
+  cancelPendingChoice,
   chooseHouse,
   createBattleState,
   discardHandCard,
@@ -1451,5 +1452,79 @@ describe('Gate B · Live Deterministic Simulation of ALL 6 Puzzles', () => {
     // Scripted tutorial 1-2 still keeps its exact scenario deck
     const deck12 = buildPlayerArchonDeckForStage(save, getStageById('1-2'));
     expect(deck12.cards).toContain('345');
+  });
+
+  it('Stage 2-4 uses boulder-bowling minigame without blocking wall-of-text tutorial modal', () => {
+    const stage24 = getStageById('2-4');
+    expect(stage24.matchConfig.minigameId).toBe('boulder-bowling');
+    expect(stage24.matchConfig.tutorialId).toBeUndefined();
+    const state = createStageBattle('2-4');
+    expect(getActiveTutorialStep(state)).toBeNull();
+    expect(state.customState?.bowlingHand).toEqual(['boulder', 'barrel', 'horn']);
+  });
+
+  it('Relentless Assault (#013) keeps original action card UID as sourceUid on chained ally picks and enforces mandatory fight when enemy exists', () => {
+    const state = createStageBattle('2-4');
+    chooseHouse(state, 'brobnar');
+    state.players.player.battleline = [];
+    state.players.ai.battleline = [];
+    const api = getEngineApi();
+    const ally1 = api.putCreatureIntoPlay(state, 'player', { uid: 'ally-1', card: getCardByNumber('030'), owner: 'player' }, { ready: false })!;
+    const ally2 = api.putCreatureIntoPlay(state, 'player', { uid: 'ally-2', card: getCardByNumber('035'), owner: 'player' }, { ready: false })!;
+    const enemy1 = api.putCreatureIntoPlay(state, 'ai', { uid: 'enemy-1', card: getCardByNumber('351'), owner: 'ai' }, { ready: false })!;
+    const assaultUid = 'hand-013-card';
+    state.players.player.hand.push({ uid: assaultUid, card: getCardByNumber('013'), owner: 'player' });
+
+    // Play #013 -> Step 1 ally pick originates from the played action card in hand!
+    expect(playHandCard(state, 'player', assaultUid)).toBe(true);
+    expect(state.pending?.effectKey).toBe('assault-pick');
+    expect(state.pending?.sourceUid).toBe(assaultUid);
+
+    // Pick ally1 -> ally1 readies and MUST fight enemy1 (sourceUid = ally1, non-cancellable!)
+    resolvePendingChoice(state, ally1.uid);
+    expect(ally1.exhausted).toBe(false);
+    expect(state.pending?.kind).toBe('fight-target');
+    expect(state.pending?.sourceUid).toBe(ally1.uid);
+    expect(state.pending?.optional).toBe(false);
+    cancelPendingChoice(state);
+    expect(state.pending?.kind).toBe('fight-target'); // Mandatory fight cannot be cancelled!
+
+    // Resolve fight against enemy1 (kills enemy1, leaving enemy board empty) -> Step 2 ally pick MUST originate from assaultUid (hand), NOT ally1!
+    resolvePendingChoice(state, enemy1.uid);
+    expect(state.players.ai.battleline).toHaveLength(0);
+    expect(state.pending?.effectKey).toBe('assault-pick');
+    expect(state.pending?.sourceUid).toBe(assaultUid);
+
+    // Pick ally2 while enemy board is empty -> ally2 readies and STAYS READY (can reap since activeHouse is brobnar!)
+    resolvePendingChoice(state, ally2.uid);
+    expect(state.pending).toBeNull();
+    expect(ally2.exhausted).toBe(false);
+    expect(reapWithCreature(state, 'player', ally2.uid)).toBe(true);
+  });
+
+  it('Ready-and-Fight (#001 Anger) readies friendly creature even with no enemies: active-house can reap, off-house stays ready but cannot reap', () => {
+    const state = createStageBattle('2-4');
+    chooseHouse(state, 'brobnar');
+    state.players.player.battleline = [];
+    state.players.ai.battleline = [];
+    const api = getEngineApi();
+    const activeHouseAlly = api.putCreatureIntoPlay(state, 'player', { uid: 'brob-ally', card: getCardByNumber('030'), owner: 'player' }, { ready: false })!;
+    const offHouseAlly = api.putCreatureIntoPlay(state, 'player', { uid: 'unt-ally', card: getCardByNumber('345'), owner: 'player' }, { ready: false })!;
+
+    // Anger #1 on active-house Brobnar ally with empty enemy line -> stays ready & CAN reap!
+    state.players.player.hand.push({ uid: 'anger-1', card: getCardByNumber('001'), owner: 'player' });
+    expect(playHandCard(state, 'player', 'anger-1')).toBe(true);
+    expect(state.pending?.handlerCardNumber).toBe('001');
+    resolvePendingChoice(state, activeHouseAlly.uid);
+    expect(activeHouseAlly.exhausted).toBe(false);
+    expect(state.pending).toBeNull();
+    expect(reapWithCreature(state, 'player', activeHouseAlly.uid)).toBe(true);
+
+    // Anger #2 on off-house Untamed ally with empty enemy line -> stays ready, CANNOT reap because off-house!
+    state.players.player.hand.push({ uid: 'anger-2', card: getCardByNumber('001'), owner: 'player' });
+    expect(playHandCard(state, 'player', 'anger-2')).toBe(true);
+    resolvePendingChoice(state, offHouseAlly.uid);
+    expect(offHouseAlly.exhausted).toBe(false);
+    expect(reapWithCreature(state, 'player', offHouseAlly.uid)).toBe(false);
   });
 });

@@ -2738,6 +2738,8 @@ export function fightWithCreature(state: BattleState, side: PlayerSide, attacker
       sourceName: cr.card.name,
       validCreatureUids: targets.map((t) => t.uid),
       effectKey: 'fight-resolve',
+      optional: true,
+      skipLabel: '取消战斗',
     };
     return true;
   }
@@ -3016,11 +3018,11 @@ export function useArtifactAction(state: BattleState, side: PlayerSide, uid: str
   return true;
 }
 
-/** Cancel a cancellable or optional ("可以..." / "最多N个...") pending prompt. */
+/** Cancel a cancellable or optional ("可以..." / "最多N个..." / manual fight) pending prompt. */
 export function cancelPendingChoice(state: BattleState): void {
   if (!state.pending) return;
-  if (state.pending.kind === 'flank' || state.pending.kind === 'fight-target' || state.pending.optional) {
-    if (state.pending.optional) {
+  if (state.pending.kind === 'flank' || state.pending.optional) {
+    if (state.pending.optional && state.pending.kind !== 'fight-target') {
       addLog(state, state.activeSide, `${sideLabel(state.activeSide)}结束了「${state.pending.sourceName}」的可选选择。`, 'info');
     }
     state.pending = null;
@@ -3084,25 +3086,27 @@ export function resolvePendingChoice(state: BattleState, choiceValue: string): v
         }
       }
       const onDoneKey = pending.extra?.onDoneKey ? String(pending.extra.onDoneKey) : '';
+      const chainSourceUid = String(pending.extra?.originSourceUid ?? '') || 'action-hand-origin';
       if (onDoneKey.startsWith('013:')) {
         const [, stepStr, usedCsv] = onDoneKey.split(':');
         const step = Number(stepStr || 2);
         const usedSet = new Set((usedCsv || '').split(',').filter(Boolean));
         const nextAllies = p.battleline.filter((c) => !usedSet.has(c.uid));
-        if (step <= 3 && nextAllies.length > 0 && state.players[otherSide(side)].battleline.length > 0) {
-          engineApi.promptCreature(state, side, pending.sourceUid, '无情突袭', nextAllies, '013', 'assault-pick', `「无情突袭」(${step}/3)：可继续选择重整并战斗的友方生物（或结束）`, {
+        if (step <= 3 && nextAllies.length > 0) {
+          engineApi.promptCreature(state, side, chainSourceUid, '无情突袭', nextAllies, '013', 'assault-pick', `「无情突袭」(${step}/3)：可继续选择要重整并战斗的友方生物（或结束）`, {
             optional: true,
             skipLabel: '结束选择',
-            extra: { step, used: [...usedSet].join(',') },
+            extra: { step, used: [...usedSet].join(','), originSourceUid: chainSourceUid },
           });
         }
       } else if (onDoneKey.startsWith('334:')) {
         const firstUid = onDoneKey.slice(4);
         const nextAllies = p.battleline.filter((c) => c.uid !== firstUid);
-        if (nextAllies.length > 0 && state.players[otherSide(side)].battleline.length > 0) {
-          engineApi.promptCreature(state, side, pending.sourceUid, '侦察', nextAllies, '334', 'scout-2', '「侦察」(2/2)：可继续选择第 2 个获得游击并战斗的友方生物（或结束）', {
+        if (nextAllies.length > 0) {
+          engineApi.promptCreature(state, side, chainSourceUid, '侦察', nextAllies, '334', 'scout-2', '「侦察」(2/2)：可继续选择第 2 个获得游击并战斗的友方生物（或结束）', {
             optional: true,
             skipLabel: '结束选择',
+            extra: { originSourceUid: chainSourceUid },
           });
         }
       }
@@ -3400,15 +3404,76 @@ const engineApi: CardEngineApi = {
     }
   },
   readyAndFight(state, side, cr, extra) {
+    const p = state.players[side];
+    // Step 1: Always ready the friendly creature first
     cr.exhausted = false;
+
+    const triggerChainedNext = (): void => {
+      const onDoneKey = extra?.onDoneKey ?? '';
+      const chainSourceUid = extra?.originSourceUid || 'action-hand-origin';
+      if (onDoneKey.startsWith('013:')) {
+        const [, stepStr, usedCsv] = onDoneKey.split(':');
+        const step = Number(stepStr || 2);
+        const usedSet = new Set((usedCsv || '').split(',').filter(Boolean));
+        const nextAllies = p.battleline.filter((c) => !usedSet.has(c.uid));
+        if (step <= 3 && nextAllies.length > 0) {
+          engineApi.promptCreature(
+            state,
+            side,
+            chainSourceUid,
+            '无情突袭',
+            nextAllies,
+            '013',
+            'assault-pick',
+            `「无情突袭」(${step}/3)：可继续选择要重整并战斗的友方生物（或结束）`,
+            {
+              optional: true,
+              skipLabel: '结束选择',
+              extra: { step, used: [...usedSet].join(','), originSourceUid: chainSourceUid },
+            },
+          );
+        }
+      } else if (onDoneKey.startsWith('334:')) {
+        const firstUid = onDoneKey.slice(4);
+        const nextAllies = p.battleline.filter((c) => c.uid !== firstUid);
+        if (nextAllies.length > 0) {
+          engineApi.promptCreature(
+            state,
+            side,
+            chainSourceUid,
+            '侦察',
+            nextAllies,
+            '334',
+            'scout-2',
+            '「侦察」(2/2)：可继续选择第 2 个获得游击并战斗的友方生物（或结束）',
+            {
+              optional: true,
+              skipLabel: '结束选择',
+              extra: { originSourceUid: chainSourceUid },
+            },
+          );
+        }
+      }
+    };
+
+    // Step 2: Check whether this creature can legally trigger a fight right now
+    const targets = p.cantFightThisTurn ? [] : getEligibleFightTargets(state, side, cr);
+    if (targets.length === 0) {
+      // Cannot fight -> stay READY (exhausted = false); player can still use it normally if it matches active house!
+      addLog(state, side, `「${cr.card.name}」已重整（当前无可战斗目标，保持重整状态）。`, 'info');
+      triggerChainedNext();
+      return;
+    }
+
     if (cr.stunned) {
       cr.stunned = false;
       cr.exhausted = true;
-      addLog(state, side, `「${cr.card.name}」解除击晕并横置。`, 'info');
+      addLog(state, side, `「${cr.card.name}」重整后尝试战斗，改为解除击晕并横置。`, 'info');
+      triggerChainedNext();
       return;
     }
-    const targets = getEligibleFightTargets(state, side, cr);
-    if (targets.length === 0) return;
+
+    // Step 3: Can fight -> MUST fight a legal enemy creature (mandatory, non-cancellable!)
     if (isAutomatedSide(state, side)) {
       let chosen = targets[0]!;
       if (aiPromptResolver?.pickReadyAndFightTarget) {
@@ -3417,18 +3482,22 @@ const engineApi: CardEngineApi = {
         if (matched) chosen = matched;
       }
       resolveFight(state, side, cr, chosen);
+      triggerChainedNext();
       return;
     }
     state.pending = {
       kind: 'fight-target',
-      prompt: `「${cr.card.name}」已重整，请选择战斗目标`,
+      prompt: `「${cr.card.name}」已重整，必须选择 1 个敌方生物进行战斗`,
       sourceUid: cr.uid,
       sourceName: cr.card.name,
       validCreatureUids: targets.map((t) => t.uid),
       effectKey: 'fight-resolve',
+      optional: false,
       extra: {
+        forcedFight: 1,
         ...(extra?.fightCountRemaining ? { fightCountRemaining: extra.fightCountRemaining } : {}),
         ...(extra?.onDoneKey ? { onDoneKey: extra.onDoneKey } : {}),
+        ...(extra?.originSourceUid ? { originSourceUid: extra.originSourceUid } : {}),
       },
     };
   },

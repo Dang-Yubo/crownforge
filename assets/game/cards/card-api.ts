@@ -88,7 +88,12 @@ export interface CardEngineApi {
   takeControlOfCreature(state: BattleState, newController: PlayerSide, oldController: PlayerSide, cr: CreatureInPlay, stolenByUid?: string): void;
   takeControlOfArtifact(state: BattleState, newController: PlayerSide, oldController: PlayerSide, art: ArtifactInPlay, forceShadowIfOffDeck?: boolean): void;
   swapFriendlyCreatures(state: BattleState, side: PlayerSide, uidA: string, uidB: string): void;
-  readyAndFight(state: BattleState, side: PlayerSide, cr: CreatureInPlay, extra?: { fightCountRemaining?: number; onDoneKey?: string }): void;
+  readyAndFight(
+    state: BattleState,
+    side: PlayerSide,
+    cr: CreatureInPlay,
+    extra?: { fightCountRemaining?: number; onDoneKey?: string; originSourceUid?: string },
+  ): void;
   forceFightTarget(state: BattleState, attackerSide: PlayerSide, attacker: CreatureInPlay, defender: CreatureInPlay): void;
   playCardDirectly(state: BattleState, side: PlayerSide, inst: CardInstance, options?: { ready?: boolean; free?: boolean }): boolean;
   putCreatureIntoPlay(state: BattleState, side: PlayerSide, inst: CardInstance, options?: { ready?: boolean; flank?: 'left' | 'right' }): CreatureInPlay | null;

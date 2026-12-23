@@ -171,8 +171,7 @@ export const SANCTUM_HANDLERS: Record<string, CardHandler> = {
   '223': {
     onPlay(api, state, side, ctx) {
       const myBl = state.players[side].battleline;
-      const oppBl = state.players[api.otherSide(side)].battleline;
-      if (myBl.length > 0 && oppBl.length > 0) {
+      if (myBl.length > 0) {
         api.promptCreature(state, side, ctx.sourceUid, ctx.card.name, myBl, '223', 'one-stood', '选择「以寡敌众」要重整并连战最多 3 个不同敌方生物的英雄');
       }
     },
@@ -589,7 +588,7 @@ export const SANCTUM_HANDLERS: Record<string, CardHandler> = {
     onPlay(api, state, side, ctx) {
       if (!ctx.creature) return;
       const nbs = api.getNeighbors(state.players[side].battleline, ctx.creature);
-      if (nbs.length > 0 && state.players[api.otherSide(side)].battleline.length > 0) {
+      if (nbs.length > 0) {
         api.promptCreature(state, side, ctx.sourceUid, ctx.card.name, nbs, '258', 'zakiel', '「萨基尔中士」：可选择 1 个相邻友方生物重整并战斗（或跳过）', { optional: true, skipLabel: '跳过不发动' });
       }
     },

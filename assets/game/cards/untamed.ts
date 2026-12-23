@@ -276,20 +276,22 @@ export const UNTAMED_HANDLERS: Record<string, CardHandler> = {
   '334': {
     onPlay(api, state, side, ctx) {
       const myBl = state.players[side].battleline;
-      const oppBl = state.players[api.otherSide(side)].battleline;
-      if (myBl.length > 0 && oppBl.length > 0) {
-        api.promptCreature(state, side, ctx.sourceUid, ctx.card.name, myBl, '334', 'scout-1', '「侦察」(最多 2 个)：选择第 1 个获得游击并战斗的友方生物（可随时结束）', {
+      if (myBl.length > 0) {
+        api.promptCreature(state, side, ctx.sourceUid, ctx.card.name, myBl, '334', 'scout-1', '「侦察」(1/2)：选择第 1 个获得游击并战斗的友方生物（可随时结束）', {
           optional: true,
           skipLabel: '结束选择',
+          extra: { originSourceUid: ctx.sourceUid },
         });
       }
     },
     onResolvePending(api, state, side, pending, choice) {
+      const originSourceUid = String(pending.extra?.originSourceUid || pending.sourceUid || '');
       const f = api.findCreature(state, choice);
       if (f && f.side === side) {
         f.creature.tempSkirmishThisTurn = true;
         api.readyAndFight(state, side, f.creature, {
           onDoneKey: pending.effectKey === 'scout-1' ? `334:${choice}` : undefined,
+          originSourceUid,
         });
       }
     },
