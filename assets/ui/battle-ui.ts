@@ -3775,7 +3775,7 @@ export function installBattleUi(
         ? '⚡ 效果触发 · 子步骤引导'
         : isManualStep
         ? '📖 核心规则讲解'
-        : '🎯 手把手操作指引';
+        : '🎯 操作引导';
       tutorialModalTitleEl.textContent = activeTitle;
       tutorialModalWhyEl.textContent = activeWhy;
 

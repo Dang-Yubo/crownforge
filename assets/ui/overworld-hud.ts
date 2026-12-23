@@ -243,20 +243,17 @@ export function installOverworldHud(
   const drawerKindEl = part<HTMLElement>('ow-drawer-kind');
   const drawerDiffEl = part<HTMLElement>('ow-drawer-diff');
   const drawerTitleEl = part<HTMLElement>('ow-drawer-title');
-  const drawerSubEl = part<HTMLElement>('ow-drawer-sub');
   const enemyPortraitEl = part<HTMLImageElement>('ow-enemy-portrait');
   const enemyNameEl = part<HTMLElement>('ow-enemy-name');
   const enemyTitleEl = part<HTMLElement>('ow-enemy-title');
   const enemyHousesEl = part<HTMLElement>('ow-enemy-houses');
   const drawerRuleEl = part<HTMLElement>('ow-drawer-rule');
-  const drawerSummaryEl = part<HTMLElement>('ow-drawer-summary');
   const drawerRecordEl = part<HTMLElement>('ow-drawer-record');
   const drawerStarGoalsEl = part<HTMLElement>('ow-drawer-star-goals');
   const drawerRewardsEl = part<HTMLElement>('ow-drawer-rewards');
   const drawerLoadoutEl = part<HTMLElement>('ow-drawer-loadout');
   const drawerLoadoutLabelEl = part<HTMLElement>('ow-drawer-loadout-label');
   const drawerSyncBtnEl = part<HTMLButtonElement>('ow-drawer-sync-btn');
-  const drawerFixedNoteEl = part<HTMLElement>('ow-drawer-fixed-note');
   const drawerSlotsEl = part<HTMLElement>('ow-drawer-slots');
   const drawerPodPoolEl = part<HTMLElement>('ow-drawer-pod-pool');
   const drawerRelicsLblEl = part<HTMLElement>('ow-drawer-relics-lbl');
@@ -896,7 +893,6 @@ export function installOverworldHud(
     drawerKindEl.textContent = STAGE_KIND_LABEL[stage.kind];
     drawerDiffEl.textContent = renderDifficultyStars(stage.difficulty);
     drawerTitleEl.textContent = stage.name;
-    drawerSubEl.textContent = [ATLAS_SITES[stage.id]?.site, stage.subtitle].filter(Boolean).join(' · ');
 
     // Frameless painted bust (ZERO raw card portraits!)
     enemyPortraitEl.src = bustUrl(
@@ -923,7 +919,6 @@ export function installOverworldHud(
     enemyHousesEl.replaceChildren(...enemyHouseNodes);
 
     drawerRuleEl.textContent = stage.ruleFocusTag;
-    drawerSummaryEl.textContent = stage.summary;
 
     const rec = save.clearedStages[stage.id];
     if (rec) {
@@ -1037,15 +1032,6 @@ export function installOverworldHud(
     const loadoutMode = getStageLoadoutMode(stage);
     const showLoadout = loadoutMode !== 'fixed';
     drawerLoadoutEl.hidden = !showLoadout;
-    drawerFixedNoteEl.hidden = showLoadout;
-    if (!showLoadout) {
-      drawerFixedNoteEl.textContent =
-        stage.kind === 'tutorial'
-          ? '📜 本关为固定教学预设卡组（不读取势力舱库配置）'
-          : stage.kind === 'puzzle'
-            ? '🧩 本关为固定残局预设卡组（不读取势力舱库配置）'
-            : '🎲 本关为专属试炼预设卡组（不读取势力舱库配置）';
-    }
     if (showLoadout) {
       const slotCount = loadoutMode === '2-pod' ? 2 : 3;
       drawerLoadoutLabelEl.textContent =
@@ -1908,8 +1894,8 @@ export function installOverworldHud(
         const desc = doc.createElement('p');
         desc.className = 'ow-card-desc';
         desc.textContent = st.isMasterTrial
-          ? `${st.summary}（★2：${getStageStarObjectives(st)[1].label} ｜ ★3：${getStageStarObjectives(st)[2].label}）`
-          : `${st.ruleFocusTag} · ${st.subtitle}`;
+          ? `${st.ruleFocusTag}（2：${getStageStarObjectives(st)[1].label} ｜ 3：${getStageStarObjectives(st)[2].label}）`
+          : st.ruleFocusTag;
 
         const acts = doc.createElement('div');
         acts.className = 'ow-card-actions';
