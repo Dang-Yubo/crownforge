@@ -857,7 +857,7 @@ const TUTORIAL_SCRIPTS: Readonly<Record<string, readonly TutorialStep[]>> = {
       cursorMode: 'click-house-orb',
       completeOn: 'choose-house',
       speakerName: '峭壁之王',
-      speakerBust: 'bust-chief',
+      speakerBust: 'bust-crag',
       emotion: 'laugh',
       bannerTitle: '新阶段 · 完整三势力（36 张）统御者套牌',
       bannerText: '从本章起指挥标准的 3 大势力 × 12 张 = 36 张套牌！',

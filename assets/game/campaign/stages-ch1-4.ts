@@ -863,7 +863,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
             quote: '“敢来碎岩熔谷夺冠？先接住峭壁之王的铁拳吧！”',
             speaker: '峭壁之王',
             speakerCard: '038',
-            bustId: 'bust-chief',
+            bustId: 'bust-crag',
             effectKey: 'ch2-boss-p1',
           },
           {
@@ -873,7 +873,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
             quote: '“熔谷在沸腾！方尖铁塔与火山灰将让你的王冠昂贵无比！”',
             speaker: '峭壁之王',
             speakerCard: '038',
-            bustId: 'bust-chief',
+            bustId: 'bust-crag',
             effectKey: 'ch2-boss-p2',
           },
           {

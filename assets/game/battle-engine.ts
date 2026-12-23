@@ -1245,6 +1245,16 @@ function dealDamageToCreature(
 
   // 225 正义护盾 / 234 无敌药剂 / 254 防护者特里克斯: cannot be dealt damage this turn!
   if (state.players[targetSide].shieldOfJusticeActive || cr.invulnerableThisTurn) {
+    state.fxQueue.push({
+      kind: 'damage',
+      targetUid: cr.uid,
+      targetSide,
+      targetName: cr.card.name,
+      dealt: 0,
+      blocked: rawAmount,
+      shieldImmune: true,
+      destroyed: false,
+    });
     addLog(state, targetSide, `「${cr.card.name}」受护盾庇护，免疫本次 ${rawAmount} 点伤害！`, 'info');
     return { dealt: 0, destroyed: false };
   }

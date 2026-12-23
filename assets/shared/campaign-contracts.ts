@@ -126,6 +126,7 @@ export type CharacterBustId =
   | 'bust-mushroom'
   | 'bust-bigtwig'
   | 'bust-chief'
+  | 'bust-crag'
   | 'bust-dragon'
   | 'bust-gluk'
   | 'bust-bruno'
@@ -172,7 +173,7 @@ const CARD_TO_BUST_MAP: Readonly<Record<string, CharacterBustId>> = {
   '362': 'bust-mushroom',
   '364': 'bust-niffle-queen',
   '033': 'bust-chief',
-  '038': 'bust-chief',
+  '038': 'bust-crag',
   '037': 'bust-dragon',
   '307': 'bust-bruno',
   '302': 'bust-mack',
@@ -241,7 +242,8 @@ export function resolveCharacterBustPath(
     if (/巨熊/.test(speakerName)) return 'images/story/bust-bear.webp';
     if (/森巫/.test(speakerName)) return 'images/story/bust-witch.webp';
     if (/巨龙|凯里菲/.test(speakerName)) return 'images/story/bust-dragon.webp';
-    if (/酋长|峭壁/.test(speakerName)) return 'images/story/bust-chief.webp';
+    if (/峭壁/.test(speakerName)) return 'images/story/bust-crag.webp';
+    if (/酋长/.test(speakerName)) return 'images/story/bust-chief.webp';
     if (/麦克/.test(speakerName)) return 'images/story/bust-mack.webp';
     if (/露丝/.test(speakerName)) return 'images/story/bust-ruth.webp';
     if (/布鲁诺/.test(speakerName)) return 'images/story/bust-bruno.webp';

@@ -200,6 +200,7 @@ export type BattleFxEvent =
       readonly dealt: number;
       readonly blocked: number;
       readonly dodged?: boolean;
+      readonly shieldImmune?: boolean;
       readonly destroyed: boolean;
     }
   | {

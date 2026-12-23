@@ -1665,7 +1665,11 @@ export function installBattleUi(
         const x = pos?.x ?? fallbackX;
         const y = pos?.y ?? fallbackY;
 
-        if (evt.dodged) {
+        if (evt.shieldImmune) {
+          sfx.playArmorBlock();
+          spawnImpactRing(x, y, 'activate');
+          spawnFloatingNumber(x, y - 16, '🛡 护盾免伤!', 'block');
+        } else if (evt.dodged) {
           spawnFloatingNumber(x, y - 16, '闪避!', 'dodge');
         } else if (evt.dealt > 0) {
           hadDamage = true;
@@ -2005,6 +2009,10 @@ export function installBattleUi(
       btn.classList.toggle('usable', usable);
       btn.classList.toggle('taunt', !fogHidden && kw.taunt);
       btn.classList.toggle('elusive', !fogHidden && kw.elusive && !cr.elusiveUsedThisTurn);
+      btn.classList.toggle(
+        'shield-immune',
+        !fogHidden && (state.players[side].shieldOfJusticeActive || Boolean(cr.invulnerableThisTurn)),
+      );
       btn.classList.toggle('targetable', isTarget);
       btn.classList.toggle('attack-hover', Boolean(isAttackHovered));
       btn.classList.toggle('fog-hidden', fogHidden);
@@ -3123,14 +3131,21 @@ export function installBattleUi(
   };
 
   const renderPlayerBuffs = () => {
-    const mc = state?.matchConfig;
-    if (!mc) {
+    if (!state) {
       playerBuffsRowEl.hidden = true;
       playerBuffsRowEl.replaceChildren();
       return;
     }
-    const items: Array<{ text: string; tip: string; isRelic?: boolean }> = [];
-    const boons = mc.playerBoons;
+    const items: Array<{ text: string; tip: string; isRelic?: boolean; isShield?: boolean }> = [];
+    if (state.players.player.shieldOfJusticeActive) {
+      items.push({
+        text: '🛡 正义护盾 · 本回合免伤',
+        tip: '本回合剩余时间内，所有友方生物免疫一切伤害（回合结束后失效）',
+        isShield: true,
+      });
+    }
+    const mc = state.matchConfig;
+    const boons = mc?.playerBoons;
     if (boons?.bonusFightPower) {
       items.push({ text: `⚔ 战意 +${boons.bonusFightPower}力`, tip: `我方生物主动发起战斗时力量 +${boons.bonusFightPower}` });
     }
@@ -3143,19 +3158,19 @@ export function installBattleUi(
     if (boons?.knightsEnterArmored) {
       items.push({ text: `🛡 骑士 +${boons.knightsEnterArmored}甲`, tip: `友方圣堂/骑士生物护甲 +${boons.knightsEnterArmored}` });
     }
-    if (mc.minigameId === 'conveyor-blitz') {
+    if (mc?.minigameId === 'conveyor-blitz') {
       items.push({ text: '🚚 传送带 +2牌/回合', tip: '每回合传送带自动向你手牌输送 2 张强力援军！' });
     }
-    if (mc.dualHousePerTurn) {
+    if (mc?.dualHousePerTurn) {
       items.push({ text: '⚡ 双势超载', tip: '每回合可同时激活 2 个势力！' });
     }
-    if (mc.ignoreHouseRestriction) {
+    if (mc?.ignoreHouseRestriction) {
       items.push({ text: '🌐 全势力畅打', tip: '本关无视势力限制，手牌与场上单位皆可自由使用' });
     }
-    const relics = mc.playerRelics ?? [];
+    const relics = mc?.playerRelics ?? [];
     const awakenedSet = new Set([
-      ...(mc.awakenedRelicId ? [mc.awakenedRelicId] : []),
-      ...(mc.awakenedRelicIds ?? []),
+      ...(mc?.awakenedRelicId ? [mc.awakenedRelicId] : []),
+      ...(mc?.awakenedRelicIds ?? []),
     ]);
     for (const rid of relics) {
       try {
@@ -3175,9 +3190,9 @@ export function installBattleUi(
       playerBuffsRowEl.replaceChildren();
       return;
     }
-    const pills = items.map(({ text, tip, isRelic }) => {
+    const pills = items.map(({ text, tip, isRelic, isShield }) => {
       const pill = doc.createElement('span');
-      pill.className = 'player-buff-pill' + (isRelic ? ' is-relic' : '');
+      pill.className = 'player-buff-pill' + (isRelic ? ' is-relic' : '') + (isShield ? ' is-shield' : '');
       pill.textContent = text;
       pill.title = tip;
       return pill;

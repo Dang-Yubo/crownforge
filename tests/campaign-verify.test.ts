@@ -1527,4 +1527,39 @@ describe('Gate B · Live Deterministic Simulation of ALL 6 Puzzles', () => {
     expect(offHouseAlly.exhausted).toBe(false);
     expect(reapWithCreature(state, 'player', offHouseAlly.uid)).toBe(false);
   });
+
+  it('Shield of Justice (#225) prevents all combat, Hazardous, Poison, and ignore-armor damage for the rest of the turn and emits shieldImmune FX', () => {
+    const state = createStageBattle('7-4');
+    if (state.customState) state.customState.lastStandPrepDone = true;
+    chooseHouse(state, 'sanctum');
+    state.players.player.battleline = [];
+    state.players.ai.battleline = [];
+    const api = getEngineApi();
+    const ally = api.putCreatureIntoPlay(state, 'player', { uid: 'sj-ally', card: getCardByNumber('239'), owner: 'player' }, { ready: true })!;
+    const poisonEnemy = api.putCreatureIntoPlay(state, 'ai', { uid: 'sj-ep', card: getCardByNumber('304'), owner: 'ai' }, { ready: true })!;
+    const hazEnemy = api.putCreatureIntoPlay(state, 'ai', { uid: 'sj-eh', card: getCardByNumber('352'), owner: 'ai' }, { ready: true })!;
+    state.players.player.hand.push({ uid: 'sj-225', card: getCardByNumber('225'), owner: 'player' });
+
+    expect(playHandCard(state, 'player', 'sj-225')).toBe(true);
+    expect(state.players.player.shieldOfJusticeActive).toBe(true);
+    state.fxQueue = [];
+
+    // Fight Poison enemy -> 0 damage, 0 armor used, Poison does NOT kill, emits shieldImmune FX!
+    expect(fightWithCreature(state, 'player', ally.uid, poisonEnemy.uid)).toBe(true);
+    expect(ally.damage).toBe(0);
+    expect(ally.armorUsed).toBe(0);
+    expect(state.players.player.battleline).toContain(ally);
+    expect(state.fxQueue.some((e) => e.kind === 'damage' && e.targetUid === ally.uid && e.shieldImmune === true)).toBe(true);
+
+    // Ready and fight Hazardous enemy + direct ignoreArmor damage -> still 0 damage!
+    ally.exhausted = false;
+    expect(fightWithCreature(state, 'player', ally.uid, hazEnemy.uid)).toBe(true);
+    api.dealDamage(state, 'player', ally, 5, { ignoreArmor: true });
+    expect(ally.damage).toBe(0);
+    expect(ally.armorUsed).toBe(0);
+
+    // After endTurn, Shield of Justice expires as per "本回合剩余时间内"
+    endTurn(state);
+    expect(state.players.player.shieldOfJusticeActive).toBe(false);
+  });
 });

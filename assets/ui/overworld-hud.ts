@@ -931,46 +931,59 @@ export function installOverworldHud(
       drawerRecordEl.hidden = true;
     }
 
-    // 3-Star Objectives & Progressive Rewards Panel
+    // 3-Star Objectives & Cumulative Star-Tier Rewards Panel
     const objs = getStageStarObjectives(stage);
     const rewSpec = getStageStarRewards(stage);
     const mask: readonly [boolean, boolean, boolean] = rec?.objectiveMask ?? (
       rec?.stars === 3 ? [true, true, true] : rec?.stars === 2 ? [true, true, false] : rec ? [true, false, false] : [false, false, false]
     );
     const claimedStars = rec?.claimedStars ?? (rec?.stars ?? 0);
-    const goalRows = objs.map((obj, idx) => {
+    const goalRows: HTMLElement[] = objs.map((obj, idx) => {
       const met = mask[idx] === true;
-      const tierClaimed = claimedStars >= obj.star;
       const row = doc.createElement('div');
       row.className = 'ow-stars-goal-row' + (met ? ' is-met' : '');
 
       const left = doc.createElement('div');
       left.className = 'ow-stars-goal-left';
-      const ico = doc.createElement('span');
-      ico.className = 'ow-stars-goal-ico';
-      ico.textContent = met ? '★' : '☆';
+      const num = doc.createElement('span');
+      num.className = 'ow-stars-goal-num';
+      num.textContent = String(obj.star);
       const txt = doc.createElement('span');
       txt.className = 'ow-stars-goal-txt';
-      txt.textContent = `★${obj.star} · ${obj.label}`;
-      left.append(ico, txt);
+      txt.textContent = obj.label;
+      left.append(num, txt);
 
-      const pill = doc.createElement('span');
-      pill.className = 'ow-star-reward-pill' + (tierClaimed ? ' is-claimed' : '');
-      if (obj.star === 1) {
-        if (tierClaimed) pill.textContent = '✓ 首通已领';
-        else pill.append(doc.createTextNode(`首通 +${rewSpec.star1Amber}`), makeAmberIcon());
-      } else if (obj.star === 2) {
-        if (tierClaimed) pill.textContent = '✓ 二星已领';
-        else pill.append(doc.createTextNode(`二星 +${rewSpec.star2Amber}`), makeAmberIcon());
-      } else {
-        const cardNote = rewSpec.star3BonusCard ? ` +「${getCardByNumber(rewSpec.star3BonusCard).name}」` : '';
-        if (tierClaimed) pill.textContent = '✓ 精通已领';
-        else pill.append(doc.createTextNode(`三星 +${rewSpec.star3Amber}`), makeAmberIcon(), doc.createTextNode(cardNote));
+      row.append(left);
+      if (met) {
+        const done = doc.createElement('span');
+        done.className = 'ow-stars-goal-done';
+        done.textContent = '✓';
+        row.append(done);
       }
-
-      row.append(left, pill);
       return row;
     });
+
+    // Separate cumulative 1★ / 2★ / 3★ reward strip (strictly bound to total star count, never mis-attached to Goal #2/#3!)
+    const tiersBar = doc.createElement('div');
+    tiersBar.className = 'ow-star-tiers-bar';
+    const cardNote = rewSpec.star3BonusCard ? ` +「${getCardByNumber(rewSpec.star3BonusCard).name}」` : '';
+    const tierDefs: ReadonlyArray<{ readonly star: 1 | 2 | 3; readonly amber: number; readonly extra?: string }> = [
+      { star: 1, amber: rewSpec.star1Amber },
+      { star: 2, amber: rewSpec.star2Amber },
+      { star: 3, amber: rewSpec.star3Amber, extra: cardNote },
+    ];
+    for (const td of tierDefs) {
+      const reached = claimedStars >= td.star;
+      const chip = doc.createElement('span');
+      chip.className = 'ow-star-tier-chip' + (reached ? ' is-claimed' : '');
+      chip.append(
+        doc.createTextNode(`${td.star}★ +${td.amber}`),
+        makeAmberIcon(),
+      );
+      if (td.extra) chip.append(doc.createTextNode(td.extra));
+      tiersBar.append(chip);
+    }
+    goalRows.push(tiersBar);
     drawerStarGoalsEl.replaceChildren(...goalRows);
 
     // Rewards chips
