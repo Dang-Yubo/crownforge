@@ -581,6 +581,8 @@ export interface RelicDef {
   readonly iconGlyph: string;
   readonly houseTint?: HouseId;
   readonly unlockChapter: CampaignChapterId;
+  /** Campaign stage that must be cleared before this Relic unlocks in Ekwidon's Workshop. */
+  readonly unlockStageId: string;
 }
 
 export interface CutsceneSlide {

@@ -57,9 +57,9 @@ export const CAMPAIGN_PODS: readonly HousePod[] = [
     tier: 'advanced',
     // 6 creatures: 347, 350, 356, 357, 367, 368
     cards: ['322', '327', '329', '338', '341', '342', '347', '350', '356', '357', '367', '368'],
-    unlockSource: 'stage',
-    unlockStageId: '1-7',
-    shopPrice: 120,
+    unlockSource: 'shop',
+    unlockStageId: '1-5',
+    shopPrice: 180,
   },
   {
     id: 'pod-untamed-legend',
@@ -70,8 +70,8 @@ export const CAMPAIGN_PODS: readonly HousePod[] = [
     // 7 creatures: 346, 347, 349, 351, 362, 367, 368
     cards: ['321', '323', '325', '329', '341', '346', '347', '349', '351', '362', '367', '368'],
     unlockSource: 'shop',
-    shopPrice: 220,
-    requiredStars: 32,
+    unlockStageId: '1-7',
+    shopPrice: 340,
   },
 
   /* ==================== Brobnar Theme Pods (3) ==================== */
@@ -94,8 +94,9 @@ export const CAMPAIGN_PODS: readonly HousePod[] = [
     tier: 'advanced',
     // 5 creatures: 029, 031, 032, 036, 039
     cards: ['005', '009', '013', '019', '020', '021', '027', '029', '031', '032', '036', '039'],
-    unlockSource: 'stage',
+    unlockSource: 'shop',
     unlockStageId: '2-5',
+    shopPrice: 180,
   },
   {
     id: 'pod-brobnar-dragon',
@@ -106,8 +107,8 @@ export const CAMPAIGN_PODS: readonly HousePod[] = [
     // 6 creatures: 028, 037, 038, 042, 044, 047
     cards: ['001', '006', '008', '015', '023', '028', '037', '038', '042', '044', '047', '051'],
     unlockSource: 'shop',
-    shopPrice: 220,
-    requiredStars: 32,
+    unlockStageId: '2-7',
+    shopPrice: 360,
   },
 
   /* ==================== Shadows Theme Pods (3) ==================== */
@@ -130,8 +131,9 @@ export const CAMPAIGN_PODS: readonly HousePod[] = [
     tier: 'advanced',
     // 5 creatures: 296, 297, 301, 304, 310
     cards: ['268', '269', '274', '280', '290', '293', '296', '297', '301', '304', '310', '318'],
-    unlockSource: 'stage',
+    unlockSource: 'shop',
     unlockStageId: '3-5',
+    shopPrice: 200,
   },
   {
     id: 'pod-shadows-bruno',
@@ -142,8 +144,8 @@ export const CAMPAIGN_PODS: readonly HousePod[] = [
     // 6 creatures: 299, 302, 303, 307, 309, 313
     cards: ['273', '282', '283', '289', '295', '299', '302', '303', '307', '309', '313', '316'],
     unlockSource: 'shop',
-    shopPrice: 240,
-    requiredStars: 65,
+    unlockStageId: '3-7',
+    shopPrice: 380,
   },
 
   /* ==================== Logos Theme Pods (3) ==================== */
@@ -166,8 +168,9 @@ export const CAMPAIGN_PODS: readonly HousePod[] = [
     tier: 'advanced',
     // 5 creatures: 137, 140, 145, 153, 155 (includes Time Bundle '111' + '153')
     cards: ['111', '112', '118', '121', '125', '130', '137', '140', '145', '153', '155', '158'],
-    unlockSource: 'stage',
+    unlockSource: 'shop',
     unlockStageId: '4-5',
+    shopPrice: 200,
   },
   {
     id: 'pod-logos-madlab',
@@ -178,8 +181,8 @@ export const CAMPAIGN_PODS: readonly HousePod[] = [
     // 5 creatures: 143, 146, 150, 152, 154
     cards: ['108', '113', '115', '120', '131', '133', '143', '146', '150', '152', '154', '159'],
     unlockSource: 'shop',
-    shopPrice: 250,
-    requiredStars: 65,
+    unlockStageId: '4-7',
+    shopPrice: 400,
   },
 
   /* ==================== Mars Theme Pods (3) ==================== */
@@ -202,8 +205,9 @@ export const CAMPAIGN_PODS: readonly HousePod[] = [
     tier: 'advanced',
     // 6 creatures: 190, 195, 196, 201, 202, 207
     cards: ['161', '169', '179', '180', '181', '182', '190', '195', '196', '201', '202', '207'],
-    unlockSource: 'stage',
+    unlockSource: 'shop',
     unlockStageId: '5-5',
+    shopPrice: 220,
   },
   {
     id: 'pod-mars-zorg',
@@ -214,8 +218,8 @@ export const CAMPAIGN_PODS: readonly HousePod[] = [
     // 5 creatures: 192, 197, 200, 203, 206
     cards: ['166', '171', '173', '174', '182', '189', '192', '197', '200', '203', '206', '209'],
     unlockSource: 'shop',
-    shopPrice: 260,
-    requiredStars: 105,
+    unlockStageId: '5-7',
+    shopPrice: 420,
   },
 
   /* ==================== Dis Theme Pods (3) ==================== */
@@ -238,8 +242,9 @@ export const CAMPAIGN_PODS: readonly HousePod[] = [
     tier: 'advanced',
     // 6 creatures: 082, 085, 095, 099, 101, 103
     cards: ['054', '060', '061', '064', '071', '075', '082', '085', '095', '099', '101', '103'],
-    unlockSource: 'stage',
+    unlockSource: 'shop',
     unlockStageId: '6-5',
+    shopPrice: 220,
   },
   {
     id: 'pod-dis-pitlord',
@@ -250,8 +255,8 @@ export const CAMPAIGN_PODS: readonly HousePod[] = [
     // 5 creatures: 086, 087, 093, 094, 100
     cards: ['054', '059', '066', '069', '074', '075', '086', '087', '093', '094', '100', '105'],
     unlockSource: 'shop',
-    shopPrice: 280,
-    requiredStars: 105,
+    unlockStageId: '6-7',
+    shopPrice: 440,
   },
 
   /* ==================== Sanctum Theme Pods (3) ==================== */
@@ -274,8 +279,9 @@ export const CAMPAIGN_PODS: readonly HousePod[] = [
     tier: 'advanced',
     // 6 creatures: 240, 241, 243, 250, 251, 252
     cards: ['214', '217', '219', '220', '235', '240', '241', '243', '250', '251', '252', '266'],
-    unlockSource: 'stage',
+    unlockSource: 'shop',
     unlockStageId: '7-5',
+    shopPrice: 240,
   },
   {
     id: 'pod-sanctum-horsemen',
@@ -286,9 +292,8 @@ export const CAMPAIGN_PODS: readonly HousePod[] = [
     // 6 creatures: 246, 247, 248, 249 (Four Horsemen Bundle!), 256, 261
     cards: ['217', '221', '228', '230', '235', '246', '247', '248', '249', '256', '261', '263'],
     unlockSource: 'shop',
-    shopPrice: 320,
     unlockStageId: '7-7',
-    requiredStars: 98,
+    shopPrice: 460,
   },
 ];
 

@@ -44,6 +44,8 @@ import {
   getStagesByChapter,
   getStageUnlockStatus,
   getTotalCampaignStars,
+  isPodUnlockedForShop,
+  isRelicUnlockedForShop,
   isStageUnlocked,
   loadCampaignSave,
   MASTER_TRIAL_STAGES,
@@ -1006,6 +1008,23 @@ export function installOverworldHud(
         // ignore
       }
     }
+    // Also preview any Advanced / Legendary Pods or Relics unlocked in Ekwidon's Workshop by clearing this stage!
+    for (const shopPod of CAMPAIGN_PODS) {
+      if (shopPod.unlockSource === 'shop' && shopPod.unlockStageId === stage.id) {
+        const chip = doc.createElement('span');
+        chip.className = 'ow-reward-chip is-unlock';
+        chip.textContent = `工坊上架${TIER_LABEL[shopPod.tier]}舱：${shopPod.name}`;
+        rewardChips.push(chip);
+      }
+    }
+    for (const shopRelic of CAMPAIGN_RELICS) {
+      if (shopRelic.unlockStageId === stage.id) {
+        const chip = doc.createElement('span');
+        chip.className = 'ow-reward-chip is-unlock';
+        chip.textContent = `工坊上架圣物：${shopRelic.name}`;
+        rewardChips.push(chip);
+      }
+    }
     if (stage.unlockSystem) {
       const sysChip = doc.createElement('span');
       sysChip.className = 'ow-reward-chip is-unlock';
@@ -1669,9 +1688,13 @@ export function installOverworldHud(
         const owned = save.ownedRelicIds.includes(r.id);
         const equipped = save.equippedRelicIds.includes(r.id);
         const awakened = awakenedIds.includes(r.id);
+        const relicUnlocked = isRelicUnlockedForShop(save, r);
 
         const card = doc.createElement('div');
-        card.className = 'ow-relic-card' + (equipped ? ' is-equipped' : '');
+        card.className =
+          'ow-relic-card' +
+          (equipped ? ' is-equipped' : '') +
+          (!owned && !relicUnlocked ? ' is-locked' : '');
 
         const top = doc.createElement('div');
         top.className = 'ow-card-top';
@@ -1687,7 +1710,7 @@ export function installOverworldHud(
 
         const chTag = doc.createElement('span');
         chTag.className = 'ow-tier-tag';
-        chTag.textContent = `第${r.unlockChapter}章 · ${r.subtitle}`;
+        chTag.textContent = `第${r.unlockChapter}章 (${r.unlockStageId}) · ${r.subtitle}`;
         top.append(tRow, chTag);
 
         const desc = doc.createElement('p');
@@ -1702,13 +1725,22 @@ export function installOverworldHud(
         acts.className = 'ow-card-actions';
 
         if (!owned) {
-          const buyBtn = doc.createElement('button');
-          buyBtn.type = 'button';
-          buyBtn.className = 'ow-btn ow-btn-gold';
-          buyBtn.disabled = save.crystalAmber < r.price;
-          buyBtn.setAttribute('data-buy-relic', r.id);
-          buyBtn.textContent = `购买 (${r.price} 晶珀)`;
-          acts.append(buyBtn);
+          if (!relicUnlocked) {
+            const lockBtn = doc.createElement('button');
+            lockBtn.type = 'button';
+            lockBtn.className = 'ow-btn';
+            lockBtn.disabled = true;
+            lockBtn.textContent = `🔒 通关 ${r.unlockStageId} 解锁`;
+            acts.append(lockBtn);
+          } else {
+            const buyBtn = doc.createElement('button');
+            buyBtn.type = 'button';
+            buyBtn.className = 'ow-btn ow-btn-gold';
+            buyBtn.disabled = save.crystalAmber < r.price;
+            buyBtn.setAttribute('data-buy-relic', r.id);
+            buyBtn.textContent = `购买 (${r.price} 晶珀)`;
+            acts.append(buyBtn);
+          }
         } else {
           const eqBtn = doc.createElement('button');
           eqBtn.type = 'button';
@@ -1733,13 +1765,14 @@ export function installOverworldHud(
       shopRelicsGridEl.replaceChildren(...nodes);
     } else if (shopModalTab === 'pods') {
       const totalStars = getTotalCampaignStars(save);
-      const shopPods = CAMPAIGN_PODS.filter((p) => p.shopPrice && p.shopPrice > 0);
+      const shopPods = CAMPAIGN_PODS.filter((p) => p.unlockSource === 'shop' && p.shopPrice && p.shopPrice > 0);
       const nodes = shopPods.map((pod) => {
         const owned = save.unlockedPodIds.includes(pod.id);
+        const unlockedForShop = isPodUnlockedForShop(save, pod);
+        const reqStage = pod.unlockStageId;
         const reqStars = pod.requiredStars ?? 0;
-        const starsOk = totalStars >= reqStars;
         const card = doc.createElement('div');
-        card.className = 'ow-pod-card' + (owned ? ' is-equipped' : '') + (!owned && !starsOk ? ' is-locked' : '');
+        card.className = 'ow-pod-card' + (owned ? ' is-equipped' : '') + (!owned && !unlockedForShop ? ' is-locked' : '');
 
         const top = doc.createElement('div');
         top.className = 'ow-card-top';
@@ -1756,7 +1789,7 @@ export function installOverworldHud(
 
         const tier = doc.createElement('span');
         tier.className = `ow-tier-tag tier-${pod.tier}`;
-        tier.textContent = reqStars > 0 ? `${TIER_LABEL[pod.tier]} · ${reqStars}★` : TIER_LABEL[pod.tier];
+        tier.textContent = reqStage ? `${TIER_LABEL[pod.tier]} · ${reqStage}` : TIER_LABEL[pod.tier];
         top.append(tRow, tier);
 
         const desc = doc.createElement('p');
@@ -1778,12 +1811,17 @@ export function installOverworldHud(
           ownedTag.className = 'ow-tier-tag';
           ownedTag.textContent = '✓ 已入库';
           acts.append(ownedTag);
-        } else if (!starsOk) {
+        } else if (!unlockedForShop) {
           const lockBtn = doc.createElement('button');
           lockBtn.type = 'button';
           lockBtn.className = 'ow-btn';
           lockBtn.disabled = true;
-          lockBtn.textContent = `🔒 需 ${reqStars}★（当前 ${totalStars}★）`;
+          if (reqStage && !save.clearedStages[reqStage]) {
+            lockBtn.textContent =
+              pod.tier === 'legendary' ? `🔒 通关终关 ${reqStage} 解锁` : `🔒 通关 ${reqStage} 解锁`;
+          } else {
+            lockBtn.textContent = `🔒 需 ${reqStars}★（当前 ${totalStars}★）`;
+          }
           acts.append(lockBtn);
         } else {
           const buyBtn = doc.createElement('button');

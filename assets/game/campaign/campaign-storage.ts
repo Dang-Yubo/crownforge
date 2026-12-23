@@ -112,7 +112,7 @@ export const STAR_MILESTONES: readonly StarMilestoneDef[] = [
     requiredStars: 8,
     title: '初鸣行者',
     subtitle: '林海初捷 · 先遣补给',
-    rewardAmber: 60,
+    rewardAmber: 40,
     grantCards: ['350', '360', '144'],
   },
   {
@@ -120,95 +120,92 @@ export const STAR_MILESTONES: readonly StarMilestoneDef[] = [
     requiredStars: 18,
     title: '翡翠挚友',
     subtitle: '免费获赠圣物「巨熊露瓶」',
-    rewardAmber: 80,
+    rewardAmber: 50,
     grantRelicId: 'relic-bear-flute-charm',
-    relicFallbackAmber: 90,
+    relicFallbackAmber: 150,
   },
   {
     id: 'ms-32',
     requiredStars: 32,
     title: '碎岩战狂',
-    subtitle: '解锁工坊首批传说舱资格（狂兽 / 蛮族）',
-    rewardAmber: 120,
+    subtitle: '获赠狂兽 / 蛮族精选秘藏单卡 ×3',
+    rewardAmber: 70,
     grantCards: ['009', '033', '347'],
-    unlockedPodNote: '已解锁工坊「原初古树舱」「凯里菲龙巢舱」购买资格',
   },
   {
     id: 'ms-48',
     requiredStars: 48,
     title: '雾港潜影',
     subtitle: '免费获赠圣物「走私账本」+ 盲匣抽卡 ×3',
-    rewardAmber: 100,
+    rewardAmber: 80,
     grantRelicId: 'relic-smuggler-ledger',
-    relicFallbackAmber: 140,
+    relicFallbackAmber: 220,
     randomVaultDraws: 3,
   },
   {
     id: 'ms-65',
     requiredStars: 65,
     title: '量子先驱',
-    subtitle: '解锁工坊二批传说舱资格（暗影 / 逻机）',
-    rewardAmber: 160,
+    subtitle: '获赠逻机核心秘藏单卡 ×3',
+    rewardAmber: 100,
     grantCards: ['115', '117', '154'],
-    unlockedPodNote: '已解锁工坊「布鲁诺黑市舱」「疯狂实验室舱」购买资格',
   },
   {
     id: 'ms-85',
     requiredStars: 85,
     title: '星轨破壁者',
     subtitle: '免费获赠圣物「赤星稳压器」（首生物重整入场）',
-    rewardAmber: 200,
+    rewardAmber: 120,
     grantRelicId: 'relic-mars-stabilizer',
-    relicFallbackAmber: 160,
+    relicFallbackAmber: 250,
   },
   {
     id: 'ms-105',
     requiredStars: 105,
     title: '深渊断链者',
-    subtitle: '开启终章尖塔星门 · 解锁火星/冥府传说舱资格',
-    rewardAmber: 240,
+    subtitle: '开启终章尖塔星门 · 盲匣抽卡 ×6',
+    rewardAmber: 140,
     randomVaultDraws: 6,
-    unlockedPodNote: '已解锁工坊「佐格母舰舱」「深渊领主舱」购买资格',
   },
   {
     id: 'ms-125',
     requiredStars: 125,
     title: '圣堂赎罪人',
     subtitle: '获赠「原初共鸣印」+ 开启【双圣物同时觉醒】特权！',
-    rewardAmber: 260,
+    rewardAmber: 160,
     grantRelicId: 'relic-sovereign-seal',
-    relicFallbackAmber: 240,
+    relicFallbackAmber: 360,
     unlockDualRelicAwaken: true,
   },
   {
     id: 'ms-140',
     requiredStars: 140,
     title: '七势统御者',
-    subtitle: '免费直领传奇「圣堂 · 天启四骑舱」',
-    rewardAmber: 300,
+    subtitle: '免费直领传奇「圣堂 · 天启四骑舱」（已拥有则折算晶珀）',
+    rewardAmber: 200,
     grantPodId: 'pod-sanctum-horsemen',
-    podFallbackAmber: 320,
+    podFallbackAmber: 460,
   },
   {
     id: 'ms-156',
     requiredStars: 156,
     title: '万象真冠宗师',
     subtitle: '全 52 关三星大满贯 · 解锁全图鉴秘藏金标与宗师礼金',
-    rewardAmber: 500,
+    rewardAmber: 290,
     unlockSandboxTuner: true,
   },
 ];
 
 /** Per-chapter Full-Star (3★ × all stages in chapter) bonus chests. */
 export const CHAPTER_STAR_CHESTS: readonly ChapterStarChestDef[] = [
-  { chapter: 1, requiredChapterStars: 21, title: '翡翠林海 · 满星秘匣', rewardAmber: 100, grantCards: ['347', '349', '362'] },
-  { chapter: 2, requiredChapterStars: 21, title: '碎岩熔谷 · 满星秘匣', rewardAmber: 110, grantCards: ['037', '038', '051'] },
-  { chapter: 3, requiredChapterStars: 21, title: '雾港黑市 · 满星秘匣', rewardAmber: 120, grantCards: ['273', '302', '307'] },
-  { chapter: 4, requiredChapterStars: 21, title: '量子学院 · 满星秘匣', rewardAmber: 130, grantCards: ['115', '146', '159'] },
-  { chapter: 5, requiredChapterStars: 21, title: '赤星停泊港 · 满星秘匣', rewardAmber: 140, grantCards: ['166', '182', '206'] },
-  { chapter: 6, requiredChapterStars: 21, title: '冥火断崖 · 满星秘匣', rewardAmber: 150, grantCards: ['066', '087', '093'] },
-  { chapter: 7, requiredChapterStars: 21, title: '云端圣殿 · 满星秘匣', rewardAmber: 160, grantCards: ['230', '231', '261'] },
-  { chapter: 8, requiredChapterStars: 9, title: '熔炉尖塔 · 宗师秘匣', rewardAmber: 200, grantCards: ['131', '289', '325'] },
+  { chapter: 1, requiredChapterStars: 21, title: '翡翠林海 · 满星秘匣', rewardAmber: 60, grantCards: ['347', '349', '362'] },
+  { chapter: 2, requiredChapterStars: 21, title: '碎岩熔谷 · 满星秘匣', rewardAmber: 65, grantCards: ['037', '038', '051'] },
+  { chapter: 3, requiredChapterStars: 21, title: '雾港黑市 · 满星秘匣', rewardAmber: 70, grantCards: ['273', '302', '307'] },
+  { chapter: 4, requiredChapterStars: 21, title: '量子学院 · 满星秘匣', rewardAmber: 75, grantCards: ['115', '146', '159'] },
+  { chapter: 5, requiredChapterStars: 21, title: '赤星停泊港 · 满星秘匣', rewardAmber: 80, grantCards: ['166', '182', '206'] },
+  { chapter: 6, requiredChapterStars: 21, title: '冥火断崖 · 满星秘匣', rewardAmber: 85, grantCards: ['066', '087', '093'] },
+  { chapter: 7, requiredChapterStars: 21, title: '云端圣殿 · 满星秘匣', rewardAmber: 95, grantCards: ['230', '231', '261'] },
+  { chapter: 8, requiredChapterStars: 9, title: '熔炉尖塔 · 宗师秘匣', rewardAmber: 110, grantCards: ['131', '289', '325'] },
 ];
 
 const CHAPTER_HOUSE_MAP: Readonly<Partial<Record<CampaignChapterId, HouseId>>> = {
@@ -1326,6 +1323,19 @@ export interface PurchasePodResult {
   readonly save: CampaignSaveState;
 }
 
+/** Returns whether a Workshop House Pod has met its stage/star unlock prerequisites for purchase. */
+export function isPodUnlockedForShop(save: CampaignSaveState, pod: HousePod): boolean {
+  if (pod.unlockStageId && !save.clearedStages[pod.unlockStageId]) return false;
+  if (pod.requiredStars && pod.requiredStars > 0 && getTotalCampaignStars(save) < pod.requiredStars) return false;
+  return true;
+}
+
+/** Returns whether an Ancient Relic has met its chapter/stage unlock prerequisite in Ekwidon's Workshop. */
+export function isRelicUnlockedForShop(save: CampaignSaveState, relic: RelicDef): boolean {
+  if (relic.unlockStageId && !save.clearedStages[relic.unlockStageId]) return false;
+  return true;
+}
+
 export function buyPod(podId: string): PurchasePodResult {
   const save = loadCampaignSave();
   let pod: HousePod;
@@ -1340,6 +1350,15 @@ export function buyPod(podId: string): PurchasePodResult {
   const price = pod.shopPrice;
   if (price === undefined || price <= 0) {
     return { ok: false, reason: '该势力舱仅可通过主线关卡解锁', pod, save };
+  }
+  if (pod.unlockStageId && !save.clearedStages[pod.unlockStageId]) {
+    const label = pod.tier === 'legendary' ? '章节终关' : '前置试炼';
+    return {
+      ok: false,
+      reason: `需先通关${label} ${pod.unlockStageId} 解锁购买资格`,
+      pod,
+      save,
+    };
   }
   if (pod.requiredStars && pod.requiredStars > 0) {
     const totalStars = getTotalCampaignStars(save);
@@ -1379,6 +1398,14 @@ export function buyRelic(relicId: string): PurchaseRelicResult {
   }
   if (save.ownedRelicIds.includes(relic.id)) {
     return { ok: false, reason: '已拥有该圣物', relic, save };
+  }
+  if (!isRelicUnlockedForShop(save, relic)) {
+    return {
+      ok: false,
+      reason: `需先通关第 ${relic.unlockChapter} 章 ${relic.unlockStageId} 后解锁该圣物`,
+      relic,
+      save,
+    };
   }
   if (save.crystalAmber < relic.price) {
     return { ok: false, reason: `晶珀不足（需要 ${relic.price}，当前 ${save.crystalAmber}）`, relic, save };

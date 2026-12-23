@@ -329,11 +329,14 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     expect(c23.newlyUnlockedSystem).toBe('amber-workshop');
     expect(getMaxRelicSlots(c23.save)).toBe(1);
 
-    // Grant sufficient amber to test shop purchases
+    // Grant sufficient amber to test shop purchases & chapter/stage gates
     const funded = loadCampaignSave();
-    funded.crystalAmber += 500;
+    funded.crystalAmber += 900;
     saveCampaignSave(funded);
 
+    // Chapter-gated relics: 2-3 relic succeeds, Ch3/Ch7 relics blocked until cleared!
+    expect(buyRelic('relic-shadow-cloak').ok).toBe(false);
+    expect(buyRelic('relic-sovereign-seal').ok).toBe(false);
     const buyRelicRes = buyRelic('relic-first-spark');
     expect(buyRelicRes.ok).toBe(true);
     expect(buyRelicRes.save.ownedRelicIds).toContain('relic-first-spark');
@@ -343,15 +346,19 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     expect(toggleEquipRelic('relic-first-spark').equipped).toBe(false);
     expect(toggleEquipRelic('relic-first-spark').equipped).toBe(true);
 
-    // Buy a shop legendary pod: requires 32★ first, then succeeds once >= 32★!
+    // Advanced pod requires clearing X-5; Legendary pod requires clearing Chapter Final Boss X-7!
+    expect(buyPod('pod-brobnar-cannon').ok).toBe(false);
     expect(buyPod('pod-brobnar-dragon').ok).toBe(false);
-    // Grant 32+ stars & verify star-gated stage unlock + legendary pod purchase
     expect(getStageUnlockStatus(loadCampaignSave(), getStageById('2-6')).starsMet).toBe(false);
     for (const st of ALL_CAMPAIGN_STAGES.slice(0, 12)) {
       recordStageClear(st, st.kind === 'puzzle' ? 1 : 5, 3, 0);
     }
     expect(getTotalCampaignStars(loadCampaignSave())).toBeGreaterThanOrEqual(32);
     expect(getStageUnlockStatus(loadCampaignSave(), getStageById('2-6')).unlocked).toBe(true);
+    // 2-5 is now cleared -> advanced pod unlocked, but 2-7 not yet cleared -> legendary pod STILL locked!
+    expect(buyPod('pod-brobnar-cannon').ok).toBe(true);
+    expect(buyPod('pod-brobnar-dragon').ok).toBe(false);
+    recordStageClear(getStageById('2-7'), 7, 3, 0);
     const buyPodRes = buyPod('pod-brobnar-dragon');
     expect(buyPodRes.ok).toBe(true);
     expect(buyPodRes.save.unlockedPodIds).toContain('pod-brobnar-dragon');
