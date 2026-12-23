@@ -147,9 +147,10 @@ describe('Gate B · Campaign Pods & 52-Stage Structural Integrity', () => {
       expect(dlg!.preBattle.length, `Empty preBattle dialogue for ${stage.id}`).toBeGreaterThanOrEqual(2);
       expect(dlg!.postVictory?.length ?? 0, `Empty postVictory dialogue for ${stage.id}`).toBeGreaterThanOrEqual(1);
 
-      // Normal stages strictly compose legal 12-card House pods; Boss stages use expanded asymmetric Boss decks (40..48 cards)
+      // Normal stages strictly compose legal 12-card House pods; Ch1 Boss is a balanced 2-house 24-card deck, Ch2–Ch8 Bosses expand to 40..48 cards
       if (stage.kind === 'boss') {
-        expect(stage.enemyCards.length, `Boss stage ${stage.id} should have expanded asymmetric deck`).toBeGreaterThanOrEqual(40);
+        const minBossDeck = stage.chapter === 1 ? 24 : 40;
+        expect(stage.enemyCards.length, `Boss stage ${stage.id} deck size`).toBeGreaterThanOrEqual(minBossDeck);
         expect(stage.enemyCards.length, `Boss stage ${stage.id} deck cap`).toBeLessThanOrEqual(48);
         expect(stage.matchConfig.bossTraits, `Boss stage ${stage.id} missing bossTraits`).toBeDefined();
         expect(stage.matchConfig.bossTraits?.stunImmune).toBe(true);
@@ -306,8 +307,12 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     expect(c12.newlyUnlockedPodId).toBe('pod-untamed-bear');
     expect(c12.save.activeLoadoutPodIds).toContain('pod-untamed-bear');
 
-    // 2-1: 3-house deck (36 cards) & unlocks pod-brobnar-warsong -> 3-house pod assembly
+    // 2-1: Player still fights with 2-house deck (24 cards) against pure Brobnar+Untamed sentries to EARN Brobnar's pod -> unlocks 3-house 36-card assembly for 2-2!
     const s21 = getStageById('2-1');
+    expect(s21.enemyHouses).toEqual(['brobnar', 'untamed']);
+    const deck21 = buildPlayerArchonDeckForStage(loadCampaignSave(), s21);
+    expect(deck21.houses).toEqual(['logos', 'untamed']);
+    expect(deck21.cards).toHaveLength(24);
     const c21 = recordStageClear(s21, 5, 3, 1);
     expect(c21.newlyUnlockedPodId).toBe('pod-brobnar-warsong');
     expect(c21.save.activeLoadoutPodIds).toHaveLength(3);
@@ -1424,5 +1429,27 @@ describe('Gate B · Live Deterministic Simulation of ALL 6 Puzzles', () => {
     endTurn(state);
     expect(state.winner).toBe('ai');
     expect(state.phase).toBe('game-over');
+  });
+
+  it('respects player Pod Warehouse swaps on pre-2-2 non-scripted stages (1-7, 2-1) and keeps tutorials fixed', () => {
+    const save = loadCampaignSave();
+    save.unlockedPodIds = ['pod-logos-scout', 'pod-untamed-bear', 'pod-untamed-swarm'];
+    save.activeLoadoutPodIds = ['pod-logos-scout', 'pod-untamed-swarm'];
+
+    // 1-7 and 2-1 should pick up the player's swapped pod-untamed-swarm (#364 Niffle Queen) instead of starter pod-untamed-bear!
+    const deck17 = buildPlayerArchonDeckForStage(save, getStageById('1-7'));
+    expect(deck17.houses).toEqual(['logos', 'untamed']);
+    expect(deck17.cards).toHaveLength(24);
+    expect(deck17.cards).toContain('364');
+    expect(deck17.cards).not.toContain('345');
+
+    const deck21 = buildPlayerArchonDeckForStage(save, getStageById('2-1'));
+    expect(deck21.houses).toEqual(['logos', 'untamed']);
+    expect(deck21.cards).toHaveLength(24);
+    expect(deck21.cards).toContain('364');
+
+    // Scripted tutorial 1-2 still keeps its exact scenario deck
+    const deck12 = buildPlayerArchonDeckForStage(save, getStageById('1-2'));
+    expect(deck12.cards).toContain('345');
   });
 });

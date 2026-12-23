@@ -67,7 +67,10 @@ import {
   finishLastStandPrep,
   getActiveTutorialStep,
   getAwakenedRelicIds,
+  getPodById,
   getPuzzleHint,
+  getRelicById,
+  getStageStarRewards,
   getTutorialSteps,
   isTutorialActionAllowed,
   loadCampaignSave,
@@ -288,6 +291,7 @@ export function installBattleUi(
   const playerAmberBox = part<HTMLElement>('player-amber-box');
   const playerAmberEl = part<HTMLElement>('player-amber');
   const playerForgeCostEl = part<HTMLElement>('player-forge-cost');
+  const playerBuffsRowEl = part<HTMLElement>('player-buffs-row');
   const playerCheckEl = part<HTMLElement>('player-check');
   const playerDeckWidget = part<HTMLElement>('player-deck-widget');
   const playerDiscardWidget = part<HTMLElement>('player-discard-widget');
@@ -316,6 +320,11 @@ export function installBattleUi(
 
   const attackArrowEl = part<HTMLElement>('attack-arrow-line');
   const attackReticleEl = part<HTMLElement>('attack-reticle');
+  const targetingSvgLayerEl = part<HTMLElement>('targeting-svg-layer');
+  const targetingBannerEl = part<HTMLElement>('targeting-banner');
+  const targetingBannerTitleEl = part<HTMLElement>('targeting-banner-title');
+  const targetingBannerTextEl = part<HTMLElement>('targeting-banner-text');
+  const targetingCancelBtnEl = part<HTMLButtonElement>('targeting-cancel-btn');
   const fxLayerEl = part<HTMLElement>('fx-layer');
   const tutorialCursorLayerEl = part<HTMLElement>('tutorial-cursor-layer');
 
@@ -338,8 +347,12 @@ export function installBattleUi(
 
   const rulesModal = part<HTMLElement>('battle-rules-modal');
   const gameoverModal = part<HTMLElement>('battle-gameover-modal');
+  const exitConfirmModal = part<HTMLElement>('battle-exit-confirm-modal');
+  const exitConfirmDescEl = part<HTMLElement>('battle-exit-confirm-desc');
+  const gameoverStarMedalsEl = part<HTMLElement>('gameover-star-medals');
   const gameoverTitleEl = part<HTMLElement>('gameover-title');
   const gameoverSummaryEl = part<HTMLElement>('gameover-summary');
+  const gameoverRewardShowcaseEl = part<HTMLElement>('gameover-reward-showcase');
   const gameoverStarsBreakdownEl = part<HTMLElement>('gameover-stars-breakdown');
   const gameoverPveActionsEl = part<HTMLElement>('gameover-pve-actions');
   const gameoverCampaignActionsEl = part<HTMLElement>('gameover-campaign-actions');
@@ -547,7 +560,7 @@ export function installBattleUi(
     let left: number;
     let top: number;
 
-    if (preferLeft) {
+    if (preferLeft || battleViewport.classList.contains('is-targeting')) {
       const railRect = logRailEl.getBoundingClientRect();
       left = Math.max(margin, railRect.left - hostRect.left - previewW - 14);
       top = Math.max(margin, Math.min(hostRect.height - previewH - margin, rect.top - hostRect.top - previewH * 0.35));
@@ -2062,7 +2075,13 @@ export function installBattleUi(
         }
       }
 
+      const offHouse = Boolean(
+        state.activeHouse &&
+        !state.matchConfig?.ignoreHouseRestriction &&
+        !isHouseActive(state, inst.card.houseId),
+      );
       btn.classList.toggle('playable', playable);
+      btn.classList.toggle('off-house', offHouse);
       btn.classList.toggle('archive-pick', archivePick);
       btn.classList.toggle('tutorial-spotlight', spotlightHand);
       btn.classList.toggle('tutorial-locked', handLocked);
@@ -3031,32 +3050,580 @@ export function installBattleUi(
   };
 
   const renderBossTraits = () => {
-    const traits = state?.matchConfig?.bossTraits;
-    if (!traits) {
+    const mc = state?.matchConfig;
+    const traits = mc?.bossTraits;
+    const items: Array<{ text: string; tip: string }> = [];
+    if (traits?.stunImmune) items.push({ text: '🛡️ 首领霸体', tip: '敌方核心首领生物免疫击晕控制' });
+    if (typeof traits?.wipeDamageCap === 'number') {
+      items.push({ text: `🔰 限伤 ${traits.wipeDamageCap}`, tip: `全场清屏牌对敌方核心首领至多造成 ${traits.wipeDamageCap} 点伤害` });
+    }
+    if (typeof traits?.maxStealPerTurn === 'number') {
+      items.push({ text: `🔒 限窃 ${traits.maxStealPerTurn}/回合`, tip: `每回合最多可从首领池中窃取 ${traits.maxStealPerTurn} 颗琥珀` });
+    }
+    if (typeof traits?.passiveAmberPerTurn === 'number' && traits.passiveAmberPerTurn > 0) {
+      items.push({ text: `👑 王座 +${traits.passiveAmberPerTurn}珀/回合`, tip: `敌方每回合开始自动获得 ${traits.passiveAmberPerTurn} 颗琥珀` });
+    }
+    const aiForge = mc?.baseForgeCost?.ai;
+    if (aiForge !== undefined && aiForge !== 6) {
+      items.push({ text: `⚒ 敌锻冠 ${aiForge}珀`, tip: `本关敌方基础熔铸王冠费用为 ${aiForge} 琥珀` });
+    }
+    const aiHandLim = mc?.baseHandLimit?.ai;
+    if (aiHandLim !== undefined && aiHandLim > 6) {
+      items.push({ text: `🃏 敌手牌上限 ${aiHandLim}`, tip: `首领每回合末补牌上限为 ${aiHandLim} 张` });
+    }
+    if (items.length === 0) {
       bossTraitsRowEl.hidden = true;
       bossTraitsRowEl.replaceChildren();
       return;
     }
-    const labels: string[] = [];
-    if (traits.stunImmune) labels.push('🛡️ 首领霸体：免疫击晕');
-    if (typeof traits.wipeDamageCap === 'number') labels.push(`🔰 首领结界：群灭限伤 ${traits.wipeDamageCap}`);
-    if (typeof traits.maxStealPerTurn === 'number') labels.push(`🔒 防盗锁：每回合限窃 ${traits.maxStealPerTurn}`);
-    if (typeof traits.passiveAmberPerTurn === 'number' && traits.passiveAmberPerTurn > 0) {
-      labels.push(`👑 王座共鸣：每回合 +${traits.passiveAmberPerTurn} 珀`);
-    }
-    if (labels.length === 0) {
-      bossTraitsRowEl.hidden = true;
-      bossTraitsRowEl.replaceChildren();
-      return;
-    }
-    const pills = labels.map((txt) => {
+    const pills = items.map(({ text, tip }) => {
       const pill = doc.createElement('span');
       pill.className = 'boss-trait-pill';
-      pill.textContent = txt;
+      pill.textContent = text;
+      pill.title = tip;
       return pill;
     });
     bossTraitsRowEl.replaceChildren(...pills);
     bossTraitsRowEl.hidden = false;
+  };
+
+  const renderPlayerBuffs = () => {
+    const mc = state?.matchConfig;
+    if (!mc) {
+      playerBuffsRowEl.hidden = true;
+      playerBuffsRowEl.replaceChildren();
+      return;
+    }
+    const items: Array<{ text: string; tip: string; isRelic?: boolean }> = [];
+    const boons = mc.playerBoons;
+    if (boons?.bonusFightPower) {
+      items.push({ text: `⚔ 战意 +${boons.bonusFightPower}力`, tip: `我方生物主动发起战斗时力量 +${boons.bonusFightPower}` });
+    }
+    if (boons?.startAmber) {
+      items.push({ text: `✨ 启程 +${boons.startAmber}珀`, tip: `本关开局获赠 +${boons.startAmber} 颗琥珀` });
+    }
+    if (boons?.extraHandSize) {
+      items.push({ text: `📚 手牌 +${boons.extraHandSize}`, tip: `回合末补牌上限 +${boons.extraHandSize} 张` });
+    }
+    if (boons?.knightsEnterArmored) {
+      items.push({ text: `🛡 骑士 +${boons.knightsEnterArmored}甲`, tip: `友方圣堂/骑士生物护甲 +${boons.knightsEnterArmored}` });
+    }
+    if (mc.minigameId === 'conveyor-blitz') {
+      items.push({ text: '🚚 传送带 +2牌/回合', tip: '每回合传送带自动向你手牌输送 2 张强力援军！' });
+    }
+    if (mc.dualHousePerTurn) {
+      items.push({ text: '⚡ 双势超载', tip: '每回合可同时激活 2 个势力！' });
+    }
+    if (mc.ignoreHouseRestriction) {
+      items.push({ text: '🌐 全势力畅打', tip: '本关无视势力限制，手牌与场上单位皆可自由使用' });
+    }
+    const relics = mc.playerRelics ?? [];
+    const awakenedSet = new Set([
+      ...(mc.awakenedRelicId ? [mc.awakenedRelicId] : []),
+      ...(mc.awakenedRelicIds ?? []),
+    ]);
+    for (const rid of relics) {
+      try {
+        const r = getRelicById(rid);
+        const aw = awakenedSet.has(rid);
+        items.push({
+          text: `${r.iconGlyph} ${r.name}${aw ? '✦' : ''}`,
+          tip: aw ? `${r.name}（觉醒）：${r.awakenedDescription}` : `${r.name}：${r.description}`,
+          isRelic: true,
+        });
+      } catch {
+        // ignore
+      }
+    }
+    if (items.length === 0) {
+      playerBuffsRowEl.hidden = true;
+      playerBuffsRowEl.replaceChildren();
+      return;
+    }
+    const pills = items.map(({ text, tip, isRelic }) => {
+      const pill = doc.createElement('span');
+      pill.className = 'player-buff-pill' + (isRelic ? ' is-relic' : '');
+      pill.textContent = text;
+      pill.title = tip;
+      return pill;
+    });
+    playerBuffsRowEl.replaceChildren(...pills);
+    playerBuffsRowEl.hidden = false;
+  };
+
+  let lastPointerClientX = 0;
+  let lastPointerClientY = 0;
+  let lastActionCardOrigin: { uid: string; x: number; y: number } | null = null;
+  let currentEffectSourceEl: HTMLElement | null = null;
+
+  const setEffectSourceElement = (el: HTMLElement | null) => {
+    if (currentEffectSourceEl === el) return;
+    currentEffectSourceEl?.classList.remove('is-effect-source');
+    currentEffectSourceEl = el;
+    currentEffectSourceEl?.classList.add('is-effect-source');
+  };
+
+  /**
+   * Resolve the exact DOM card element that originated the active pending target prompt.
+   * Priority:
+   * 1. Creature or Artifact directly matching `pending.sourceUid`
+   * 2. Creature carrying an attached Upgrade whose `uid === pending.sourceUid`
+   * 3. Card still in hand matching `pending.sourceUid` (e.g. Upgrade awaiting attach target)
+   * 4. Active side's board Creature/Artifact matching `pending.handlerCardNumber`
+   */
+  const resolvePendingSourceElement = (pending: NonNullable<BattleState['pending']>): HTMLElement | null => {
+    const direct =
+      battleViewport.querySelector<HTMLElement>(`[data-creature-uid="${pending.sourceUid}"]`) ??
+      battleViewport.querySelector<HTMLElement>(`[data-art-uid="${pending.sourceUid}"]`) ??
+      battleViewport.querySelector<HTMLElement>(`[data-hand-uid="${pending.sourceUid}"]`);
+    if (direct) return direct;
+
+    if (state) {
+      // Check Upgrades attached to any creature on either battleline
+      for (const side of ['player', 'ai'] as const) {
+        for (const cr of state.players[side].battleline) {
+          if (cr.upgrades.some((u) => u.uid === pending.sourceUid)) {
+            const hostEl = battleViewport.querySelector<HTMLElement>(`[data-creature-uid="${cr.uid}"]`);
+            if (hostEl) return hostEl;
+          }
+        }
+      }
+
+      // Fallback: match by card number on the active side's board (preferring recently acted / exhausted card)
+      if (pending.handlerCardNumber) {
+        const activePlayer = state.players[state.activeSide];
+        const matchingCreatures = activePlayer.battleline.filter((c) => c.card.number === pending.handlerCardNumber);
+        const pickedCr =
+          matchingCreatures.find((c) => c.uid === lastActionCardOrigin?.uid) ??
+          matchingCreatures.find((c) => c.exhausted) ??
+          matchingCreatures[0];
+        if (pickedCr) {
+          const el = battleViewport.querySelector<HTMLElement>(`[data-creature-uid="${pickedCr.uid}"]`);
+          if (el) return el;
+        }
+        const matchingArts = activePlayer.artifacts.filter((a) => a.card.number === pending.handlerCardNumber);
+        const pickedArt =
+          matchingArts.find((a) => a.uid === lastActionCardOrigin?.uid) ??
+          matchingArts.find((a) => a.exhausted) ??
+          matchingArts[0];
+        if (pickedArt) {
+          const el = battleViewport.querySelector<HTMLElement>(`[data-art-uid="${pickedArt.uid}"]`);
+          if (el) return el;
+        }
+      }
+    }
+    return null;
+  };
+
+  /**
+   * Sculpted Hearthstone-grade curved targeting arrow + integrated crosshair reticle:
+   * - Soft 3D ground drop shadow so the arc visibly floats over the board
+   * - Smoothly tapered metallic-ember core polygon ribbon (narrow at origin, swells toward tip)
+   * - Segmented beveled chevron armor scales marching along the Bezier curve with flowing shimmer
+   * - Two-tone faceted 3D barbed spearhead tip with central specular ridge
+   * - Arcane origin medallion anchored on the source card
+   * - Ornate 4-notch rotating crosshair reticle centered on target (locks incandescent gold on valid target)
+   */
+  const drawHearthstoneBezierArrow = (x1: number, y1: number, x2: number, y2: number, locked: boolean) => {
+    const ns = 'http://www.w3.org/2000/svg';
+    const hostRect = battleViewport.getBoundingClientRect();
+    const vw = Math.round(hostRect.width || 1280);
+    const vh = Math.round(hostRect.height || 720);
+
+    const svg = doc.createElementNS(ns, 'svg');
+    svg.setAttribute('width', String(vw));
+    svg.setAttribute('height', String(vh));
+    svg.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
+    svg.setAttribute('class', locked ? 'hs-targeting-svg is-locked' : 'hs-targeting-svg');
+
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const dist = Math.max(1, Math.hypot(dx, dy));
+    // Smooth Hearthstone forward bow (no awkward overhead hook when shooting upward!)
+    const mx = (x1 + x2) * 0.5;
+    const my = (y1 + y2) * 0.5;
+    const sideBow = Math.min(44, Math.abs(dy) * 0.22);
+    const upBow = Math.min(68, Math.max(20, dist * 0.18));
+    const cx = mx + (dx >= 0 ? -sideBow : sideBow);
+    const cy = my - upBow;
+
+    const evalPt = (t: number): [number, number] => {
+      const mt = 1 - t;
+      return [
+        mt * mt * x1 + 2 * mt * t * cx + t * t * x2,
+        mt * mt * y1 + 2 * mt * t * cy + t * t * y2,
+      ];
+    };
+    const evalTan = (t: number): [number, number] => {
+      const mt = 1 - t;
+      const tx = 2 * mt * (cx - x1) + 2 * t * (x2 - cx);
+      const ty = 2 * mt * (cy - y1) + 2 * t * (y2 - cy);
+      const len = Math.max(0.001, Math.hypot(tx, ty));
+      return [tx / len, ty / len];
+    };
+
+    // Gradients inside <defs>
+    const defs = doc.createElementNS(ns, 'defs');
+    const makeGrad = (id: string, gx1: number, gy1: number, gx2: number, gy2: number, stops: readonly [string, string, string?][]) => {
+      const g = doc.createElementNS(ns, 'linearGradient');
+      g.setAttribute('id', id);
+      g.setAttribute('gradientUnits', 'userSpaceOnUse');
+      g.setAttribute('x1', gx1.toFixed(1));
+      g.setAttribute('y1', gy1.toFixed(1));
+      g.setAttribute('x2', gx2.toFixed(1));
+      g.setAttribute('y2', gy2.toFixed(1));
+      for (const [offset, color, op] of stops) {
+        const s = doc.createElementNS(ns, 'stop');
+        s.setAttribute('offset', offset);
+        s.setAttribute('stop-color', color);
+        if (op !== undefined) s.setAttribute('stop-opacity', op);
+        g.appendChild(s);
+      }
+      defs.appendChild(g);
+    };
+
+    makeGrad(
+      'hs-ribbon-grad',
+      x1, y1, x2, y2,
+      locked
+        ? [['0%', '#a85a08', '0.88'], ['45%', '#f5b82e', '0.96'], ['100%', '#fff4b0', '1']]
+        : [['0%', '#6b0f08', '0.86'], ['48%', '#d92f18', '0.95'], ['100%', '#ff942e', '1']],
+    );
+    makeGrad(
+      'hs-halo-grad',
+      x1, y1, x2, y2,
+      locked
+        ? [['0%', '#ffb82e', '0.18'], ['60%', '#ffe26a', '0.38'], ['100%', '#fff7c2', '0.52']]
+        : [['0%', '#c41d0e', '0.16'], ['60%', '#ff4a24', '0.34'], ['100%', '#ffa038', '0.46']],
+    );
+    makeGrad(
+      'hs-chev-grad',
+      x1, y1, x2, y2,
+      locked
+        ? [['0%', '#ffcf54'], ['100%', '#fffbe0']]
+        : [['0%', '#ff8c38'], ['100%', '#ffe694']],
+    );
+
+    const headLen = 34;
+    const headWing = 24;
+    const headNotch = 11;
+    const endTan = evalTan(1);
+    const endAng = Math.atan2(endTan[1], endTan[0]);
+
+    // Stop the shaft slightly inside the arrowhead notch so there's zero seam gap
+    const neckBackDist = Math.min(dist * 0.42, headLen - headNotch + 6);
+    const approxArcLen = dist * 1.15;
+    const tEnd = Math.max(0.18, Math.min(0.95, 1 - neckBackDist / Math.max(40, approxArcLen)));
+    const tStart = Math.min(0.12, 10 / Math.max(40, approxArcLen));
+
+    // Build tapered ribbon left/right edges + shadow offset
+    const steps = 26;
+    const leftPts: string[] = [];
+    const rightPts: string[] = [];
+    const shadowLeftPts: string[] = [];
+    const shadowRightPts: string[] = [];
+    const spinePts: [number, number, number][] = []; // [x, y, cumulativeArc]
+    let cumArc = 0;
+    let prevPt = evalPt(tStart);
+
+    for (let i = 0; i <= steps; i++) {
+      const frac = i / steps;
+      const t = tStart + (tEnd - tStart) * frac;
+      const [px, py] = evalPt(t);
+      if (i > 0) cumArc += Math.hypot(px - prevPt[0], py - prevPt[1]);
+      prevPt = [px, py];
+      spinePts.push([px, py, cumArc]);
+
+      const [tx, ty] = evalTan(t);
+      const nx = -ty;
+      const ny = tx;
+      // Smooth metallic taper: 3.2px at source -> 9.2px near spearhead neck
+      const halfW = 3.2 + Math.pow(frac, 0.85) * 6.0;
+      leftPts.push(`${(px + nx * halfW).toFixed(1)},${(py + ny * halfW).toFixed(1)}`);
+      rightPts.push(`${(px - nx * halfW).toFixed(1)},${(py - ny * halfW).toFixed(1)}`);
+      shadowLeftPts.push(`${(px + nx * (halfW + 1.5) + 3).toFixed(1)},${(py + ny * (halfW + 1.5) + 8).toFixed(1)}`);
+      shadowRightPts.push(`${(px - nx * (halfW + 1.5) + 3).toFixed(1)},${(py - ny * (halfW + 1.5) + 8).toFixed(1)}`);
+    }
+
+    const totalShaftArc = Math.max(1, cumArc);
+
+    // 1. Grounded 3D floating drop shadow under shaft + arrowhead
+    const shadowRibbon = doc.createElementNS(ns, 'polygon');
+    shadowRibbon.setAttribute('points', [...shadowLeftPts, ...shadowRightPts.reverse()].join(' '));
+    shadowRibbon.setAttribute('fill', 'rgba(10, 2, 2, 0.44)');
+
+    // 2. Soft luminous outer aura path
+    const haloPath = doc.createElementNS(ns, 'path');
+    haloPath.setAttribute('d', `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`);
+    haloPath.setAttribute('fill', 'none');
+    haloPath.setAttribute('stroke', 'url(#hs-halo-grad)');
+    haloPath.setAttribute('stroke-width', locked ? '24' : '19');
+    haloPath.setAttribute('stroke-linecap', 'round');
+
+    // 3. Tapered forged core ribbon with dark bronze outline
+    const ribbon = doc.createElementNS(ns, 'polygon');
+    ribbon.setAttribute('points', [...leftPts, ...rightPts.reverse()].join(' '));
+    ribbon.setAttribute('fill', 'url(#hs-ribbon-grad)');
+    ribbon.setAttribute('stroke', '#2e0803');
+    ribbon.setAttribute('stroke-width', '2');
+    ribbon.setAttribute('stroke-linejoin', 'round');
+
+    // 4. Inner flowing energy specular stream along spine
+    const [neckX, neckY] = evalPt(tEnd);
+    const streamPath = doc.createElementNS(ns, 'path');
+    streamPath.setAttribute('d', `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${neckX.toFixed(1)} ${neckY.toFixed(1)}`);
+    streamPath.setAttribute('fill', 'none');
+    streamPath.setAttribute('stroke', locked ? '#fffbe2' : '#ffe39a');
+    streamPath.setAttribute('stroke-width', '2.6');
+    streamPath.setAttribute('stroke-opacity', locked ? '0.88' : '0.68');
+    streamPath.setAttribute('stroke-dasharray', '10 14');
+    streamPath.setAttribute('stroke-linecap', 'round');
+    streamPath.setAttribute('class', 'hs-arrow-stream');
+
+    // 5. Sculpted Hearthstone beveled chevrons along arc length
+    const chevronGroup = doc.createElementNS(ns, 'g');
+    const chevronSpacing = 25;
+    const chevronCount = Math.max(0, Math.floor((totalShaftArc - 20) / chevronSpacing));
+    for (let c = 1; c <= chevronCount; c++) {
+      const targetArc = c * chevronSpacing;
+      // Find spine segment matching targetArc
+      let segIdx = 0;
+      while (segIdx < spinePts.length - 2 && spinePts[segIdx + 1][2] < targetArc) segIdx++;
+      const pA = spinePts[segIdx];
+      const pB = spinePts[segIdx + 1];
+      const span = Math.max(0.001, pB[2] - pA[2]);
+      const localFrac = Math.max(0, Math.min(1, (targetArc - pA[2]) / span));
+      const tApprox = tStart + (tEnd - tStart) * ((segIdx + localFrac) / steps);
+      const [px, py] = evalPt(tApprox);
+      const [tx, ty] = evalTan(tApprox);
+      const angDeg = (Math.atan2(ty, tx) * 180) / Math.PI;
+      const progress = targetArc / totalShaftArc;
+      const sc = 0.66 + progress * 0.46;
+
+      const chev = doc.createElementNS(ns, 'path');
+      // Sculpted V-scale armor chevron pointing along +X
+      chev.setAttribute('d', 'M 9 0 L -5 -8.5 L -1.2 0 L -5 8.5 Z');
+      chev.setAttribute('transform', `translate(${px.toFixed(1)} ${py.toFixed(1)}) rotate(${angDeg.toFixed(1)}) scale(${sc.toFixed(2)})`);
+      chev.setAttribute('fill', 'url(#hs-chev-grad)');
+      chev.setAttribute('stroke', '#3b0b04');
+      chev.setAttribute('stroke-width', '1.4');
+      chev.setAttribute('stroke-linejoin', 'round');
+      chev.setAttribute('class', 'hs-arrow-chevron');
+      chev.style.animationDelay = `${((c % 6) * 0.09).toFixed(2)}s`;
+      chevronGroup.appendChild(chev);
+    }
+
+    // 6. Arcane Origin Medallion anchored on the source card
+    const originGroup = doc.createElementNS(ns, 'g');
+    originGroup.setAttribute('transform', `translate(${x1.toFixed(1)} ${y1.toFixed(1)})`);
+    const origHalo = doc.createElementNS(ns, 'circle');
+    origHalo.setAttribute('r', '14');
+    origHalo.setAttribute('fill', locked ? 'rgba(255, 224, 96, 0.28)' : 'rgba(255, 110, 48, 0.26)');
+    const origRing = doc.createElementNS(ns, 'circle');
+    origRing.setAttribute('r', '8.5');
+    origRing.setAttribute('fill', locked ? '#7c4308' : '#5c1108');
+    origRing.setAttribute('stroke', locked ? '#fff0a0' : '#ffbf5e');
+    origRing.setAttribute('stroke-width', '2.2');
+    const origGem = doc.createElementNS(ns, 'polygon');
+    origGem.setAttribute('points', '0,-4.5 4.5,0 0,4.5 -4.5,0');
+    origGem.setAttribute('fill', '#fff9d6');
+    originGroup.append(origHalo, origRing, origGem);
+
+    // 7. Integrated Ornate Target Crosshair Reticle at (x2, y2)
+    const reticleGroup = doc.createElementNS(ns, 'g');
+    reticleGroup.setAttribute('transform', `translate(${x2.toFixed(1)} ${y2.toFixed(1)})`);
+    const rOuter = locked ? 31 : 25;
+    const rInner = locked ? 19 : 15;
+    const retColor = locked ? '#ffe67a' : '#ff5a3a';
+    const retAccent = locked ? '#fffbe2' : '#ffb864';
+
+    const retGlow = doc.createElementNS(ns, 'circle');
+    retGlow.setAttribute('r', String(rOuter + 4));
+    retGlow.setAttribute('fill', locked ? 'rgba(255, 226, 102, 0.16)' : 'rgba(255, 76, 46, 0.13)');
+    retGlow.setAttribute('stroke', retColor);
+    retGlow.setAttribute('stroke-width', locked ? '3' : '2.2');
+    retGlow.setAttribute('stroke-opacity', locked ? '0.95' : '0.78');
+
+    const retSpin = doc.createElementNS(ns, 'g');
+    retSpin.setAttribute('class', locked ? 'hs-reticle-spin is-locked' : 'hs-reticle-spin');
+    const retDashed = doc.createElementNS(ns, 'circle');
+    retDashed.setAttribute('r', String(rInner));
+    retDashed.setAttribute('fill', 'none');
+    retDashed.setAttribute('stroke', retAccent);
+    retDashed.setAttribute('stroke-width', '1.8');
+    retDashed.setAttribute('stroke-dasharray', '6 6');
+    retSpin.appendChild(retDashed);
+
+    // 4 sculpted cardinal sight notches pointing inward
+    for (const rot of [0, 90, 180, 270]) {
+      const notch = doc.createElementNS(ns, 'polygon');
+      const tipR = rOuter - 9;
+      const baseR = rOuter + 5;
+      notch.setAttribute('points', `0,${-tipR} -4,${-baseR} 4,${-baseR}`);
+      notch.setAttribute('transform', `rotate(${rot})`);
+      notch.setAttribute('fill', retAccent);
+      notch.setAttribute('stroke', '#330804');
+      notch.setAttribute('stroke-width', '1.3');
+      retSpin.appendChild(notch);
+    }
+
+    reticleGroup.append(retGlow, retSpin);
+    if (locked) {
+      const bullseye = doc.createElementNS(ns, 'circle');
+      bullseye.setAttribute('r', '5.5');
+      bullseye.setAttribute('fill', '#fffbe6');
+      bullseye.setAttribute('stroke', '#8c3d06');
+      bullseye.setAttribute('stroke-width', '1.8');
+      reticleGroup.appendChild(bullseye);
+    }
+
+    // 8. Two-Facet 3D Metallic Barbed Arrowhead at (x2, y2)
+    // Pull arrowhead tip back slightly when reticle is shown so tip kisses the center cleanly
+    const headDeg = (endAng * 180) / Math.PI;
+    const headShadow = doc.createElementNS(ns, 'path');
+    headShadow.setAttribute(
+      'd',
+      `M 2 0 L ${-headLen} ${-headWing * 0.56} L ${-(headLen - headNotch)} 0 L ${-headLen} ${headWing * 0.56} Z`,
+    );
+    headShadow.setAttribute('transform', `translate(${(x2 + 3).toFixed(1)} ${(y2 + 8).toFixed(1)}) rotate(${headDeg.toFixed(1)})`);
+    headShadow.setAttribute('fill', 'rgba(10, 2, 2, 0.48)');
+
+    const headGroup = doc.createElementNS(ns, 'g');
+    headGroup.setAttribute('transform', `translate(${x2.toFixed(1)} ${y2.toFixed(1)}) rotate(${headDeg.toFixed(1)})`);
+
+    // Top lit metallic facet
+    const topFacet = doc.createElementNS(ns, 'polygon');
+    topFacet.setAttribute('points', `2,0 ${-headLen},${(-headWing * 0.56).toFixed(1)} ${-(headLen - headNotch)},0`);
+    topFacet.setAttribute('fill', locked ? '#fff6c2' : '#ffba52');
+    // Bottom shaded metallic facet
+    const botFacet = doc.createElementNS(ns, 'polygon');
+    botFacet.setAttribute('points', `2,0 ${-(headLen - headNotch)},0 ${-headLen},${(headWing * 0.56).toFixed(1)}`);
+    botFacet.setAttribute('fill', locked ? '#e89b1e' : '#d62b16');
+    // Outer forged bronze-dark outline
+    const headOutline = doc.createElementNS(ns, 'path');
+    headOutline.setAttribute(
+      'd',
+      `M 2 0 L ${-headLen} ${(-headWing * 0.56).toFixed(1)} L ${-(headLen - headNotch)} 0 L ${-headLen} ${(headWing * 0.56).toFixed(1)} Z`,
+    );
+    headOutline.setAttribute('fill', 'none');
+    headOutline.setAttribute('stroke', '#2d0703');
+    headOutline.setAttribute('stroke-width', '2.2');
+    headOutline.setAttribute('stroke-linejoin', 'round');
+    // Bright central ridge line
+    const headRidge = doc.createElementNS(ns, 'line');
+    headRidge.setAttribute('x1', '0');
+    headRidge.setAttribute('y1', '0');
+    headRidge.setAttribute('x2', String(-(headLen - headNotch - 1)));
+    headRidge.setAttribute('y2', '0');
+    headRidge.setAttribute('stroke', '#fffce6');
+    headRidge.setAttribute('stroke-width', '1.8');
+    headRidge.setAttribute('stroke-linecap', 'round');
+
+    headGroup.append(topFacet, botFacet, headOutline, headRidge);
+
+    svg.append(defs, shadowRibbon, headShadow, haloPath, reticleGroup, ribbon, streamPath, chevronGroup, originGroup, headGroup);
+    targetingSvgLayerEl.replaceChildren(svg);
+    targetingSvgLayerEl.hidden = false;
+  };
+
+  const isPendingTargetMode = (): boolean => {
+    if (!state || state.activeSide !== 'player' || state.phase === 'game-over' || !state.pending) return false;
+    const k = state.pending.kind;
+    return k === 'creature-target' || k === 'fight-target' || k === 'artifact-target' || k === 'hand-archive';
+  };
+
+  const updatePendingTargetArrow = (clientX?: number, clientY?: number) => {
+    if (attackDrag?.active) {
+      targetingSvgLayerEl.hidden = true;
+      return;
+    }
+    if (!isPendingTargetMode() || !tutorialModalEl.hidden || !vaultModalEl.hidden || !exitConfirmModal.hidden) {
+      setEffectSourceElement(null);
+      targetingSvgLayerEl.hidden = true;
+      attackReticleEl.hidden = true;
+      return;
+    }
+    const pending = state!.pending!;
+    const hostRect = battleViewport.getBoundingClientRect();
+    if (hostRect.width === 0 || hostRect.height === 0) return;
+
+    // Origin: exact board card (creature/artifact/upgrade-host) -> hand card -> cast origin -> bottom-center fallback
+    let ox = hostRect.width * 0.5;
+    let oy = hostRect.height - 96;
+    const srcEl = resolvePendingSourceElement(pending);
+    setEffectSourceElement(srcEl);
+    if (srcEl) {
+      const r = srcEl.getBoundingClientRect();
+      if (r.width > 0) {
+        ox = r.left + r.width / 2 - hostRect.left;
+        oy = r.top + r.height / 2 - hostRect.top;
+      }
+    } else if (lastActionCardOrigin && lastActionCardOrigin.uid === pending.sourceUid) {
+      ox = Math.max(40, Math.min(hostRect.width - 40, lastActionCardOrigin.x - hostRect.left));
+      oy = Math.max(40, Math.min(hostRect.height - 32, lastActionCardOrigin.y - hostRect.top));
+    }
+
+    // Target end: pointer position (or first valid target center before mouse moves!)
+    let tx = (clientX ?? lastPointerClientX) - hostRect.left;
+    let ty = (clientY ?? lastPointerClientY) - hostRect.top;
+    if ((clientX === undefined && lastPointerClientX === 0) || tx < 0 || ty < 0 || tx > hostRect.width || ty > hostRect.height) {
+      const firstValid =
+        battleViewport.querySelector<HTMLElement>('.b-creature.targetable') ??
+        battleViewport.querySelector<HTMLElement>('.b-artifact.targetable') ??
+        battleViewport.querySelector<HTMLElement>('.b-hand-card.archive-pick');
+      if (firstValid) {
+        const r = firstValid.getBoundingClientRect();
+        tx = r.left + r.width / 2 - hostRect.left;
+        ty = r.top + r.height / 2 - hostRect.top;
+      } else {
+        tx = hostRect.width * 0.5;
+        ty = hostRect.height * 0.35;
+      }
+    }
+
+    // Check if pointer hovers a valid target -> snap & lock gold!
+    let locked = false;
+    const hoverTarget = doc.elementFromPoint(clientX ?? lastPointerClientX, clientY ?? lastPointerClientY);
+    const validHoverEl = hoverTarget?.closest<HTMLElement>('.b-creature.targetable, .b-artifact.targetable, .b-hand-card.archive-pick');
+    if (validHoverEl) {
+      const r = validHoverEl.getBoundingClientRect();
+      tx = r.left + r.width / 2 - hostRect.left;
+      ty = r.top + r.height / 2 - hostRect.top;
+      locked = true;
+    }
+
+    // Reticle is now integrated directly inside the sculpted SVG (hide old flat DOM circle)
+    attackReticleEl.hidden = true;
+    drawHearthstoneBezierArrow(ox, oy, tx, ty, locked);
+  };
+
+  const renderTargetingOverlay = () => {
+    const activeTarget = isPendingTargetMode() || Boolean(attackDrag?.active);
+    battleViewport.classList.toggle('is-targeting', activeTarget);
+
+    if (isPendingTargetMode() && state?.pending) {
+      const pending = state.pending;
+      targetingBannerTitleEl.textContent = `🎯 正在发动「${pending.sourceName}」`;
+      targetingBannerTextEl.textContent = renderPerspectiveText(pending.prompt, 'player');
+      const canCancel = pending.kind === 'fight-target' || Boolean(pending.optional);
+      targetingCancelBtnEl.hidden = !canCancel;
+      if (canCancel) {
+        targetingCancelBtnEl.textContent = pending.skipLabel ?? (pending.kind === 'fight-target' ? '取消战斗' : '跳过');
+      }
+      targetingBannerEl.hidden = false;
+      updatePendingTargetArrow();
+      // Re-anchor once after flex layout settles (important when a freshly summoned creature triggers onPlay targeting)
+      requestAnimationFrame(() => {
+        if (isPendingTargetMode()) updatePendingTargetArrow();
+      });
+    } else {
+      targetingBannerEl.hidden = true;
+      if (!attackDrag?.active) {
+        setEffectSourceElement(null);
+        targetingSvgLayerEl.hidden = true;
+        attackReticleEl.hidden = true;
+      }
+    }
   };
 
   const clearTutorialHudPulse = () => {
@@ -3622,12 +4189,15 @@ export function installBattleUi(
         children.push(hintBox);
       }
     } else if (mg === 'conveyor-blitz') {
+      const ignoreHouse = Boolean(state?.matchConfig?.ignoreHouseRestriction);
       const lbl = doc.createElement('span');
       lbl.className = 'mg-label';
-      lbl.textContent = '🎞 全能传送带 · 跨势力畅打';
+      lbl.textContent = ignoreHouse ? '🎞 全能传送带 · 跨势力畅打' : '🎞 传送带补给 · 首领战支援';
       const sub = doc.createElement('span');
       sub.className = 'mg-sub';
-      sub.textContent = '无视势力限制自由出牌，每回合传送带自动输送强力援军！';
+      sub.textContent = ignoreHouse
+        ? '无视势力限制自由出牌，每回合传送带自动输送强力援军！'
+        : '每回合开始传送带自动额外输送 +2 张手牌，助你正面迎战首领！';
       children.push(lbl, sub);
     } else if (mg === 'twin-gravity') {
       const lbl = doc.createElement('span');
@@ -3781,8 +4351,10 @@ export function installBattleUi(
     renderHand();
     renderTurnStrip();
     renderTutorialCoach();
+    renderPlayerBuffs();
     renderMinigameStrip();
     renderBattleStarGoals();
+    renderTargetingOverlay();
     renderBossCutsceneIfNew();
     renderLogs();
     renderVisualEffects();
@@ -3824,6 +4396,73 @@ export function installBattleUi(
         const stats = getBattleMatchStats(state);
         const evals = evaluateStageObjectives(activeCampaign.stage, stats, isWin, false);
         const saved = activeCampaign.savedMask;
+        const runMask: readonly [boolean, boolean, boolean] = [isWin, isWin && evals[1].met, isWin && evals[2].met];
+        const mergedMask: readonly [boolean, boolean, boolean] = [
+          saved[0] || runMask[0],
+          saved[1] || runMask[1],
+          saved[2] || runMask[2],
+        ];
+        const finalStars = isWin
+          ? ((1 + (mergedMask[1] ? 1 : 0) + (mergedMask[2] ? 1 : 0)) as 1 | 2 | 3)
+          : 0;
+
+        // Animated 3-Star Medallions
+        gameoverStarMedalsEl.hidden = !isWin;
+        if (isWin) {
+          for (const medal of gameoverStarMedalsEl.querySelectorAll<HTMLElement>('.gm-star-medal')) {
+            const idx = Number(medal.getAttribute('data-medal-idx') ?? 1);
+            medal.classList.toggle('is-lit', idx <= finalStars);
+          }
+        }
+
+        // Immediate Victory Reward Showcase (real golden Amber icon, ZERO blue diamond!)
+        if (isWin) {
+          const saveNow = loadCampaignSave();
+          const prevRec = saveNow.clearedStages[activeCampaign.stage.id];
+          const prevClaimed = prevRec ? (prevRec.claimedStars ?? prevRec.stars) : 0;
+          const rewSpec = getStageStarRewards(activeCampaign.stage);
+          const baseAmber = prevRec ? activeCampaign.stage.repeatRewardAmber : rewSpec.star1Amber;
+          const s2Amber = prevClaimed < 2 && finalStars >= 2 ? rewSpec.star2Amber : 0;
+          const s3Amber = prevClaimed < 3 && finalStars >= 3 ? rewSpec.star3Amber : 0;
+          const totalAmber = baseAmber + s2Amber + s3Amber;
+
+          const rewardNodes: HTMLElement[] = [];
+          const amberPill = doc.createElement('span');
+          amberPill.className = 'gm-reward-pill';
+          const ico = doc.createElement('img');
+          ico.className = 'ow-amber-inline-ico';
+          ico.src = amberIconSrc();
+          ico.alt = '';
+          const parts: string[] = [`${prevRec ? '重玩' : '首通'} +${baseAmber}`];
+          if (s2Amber > 0) parts.push(`二星 +${s2Amber}`);
+          if (s3Amber > 0) parts.push(`三星 +${s3Amber}`);
+          amberPill.append(ico, doc.createTextNode(`+${totalAmber} 晶化琥珀（${parts.join(' · ')}）`));
+          rewardNodes.push(amberPill);
+
+          if (prevClaimed < 3 && finalStars >= 3 && rewSpec.star3BonusCard) {
+            const cp = doc.createElement('span');
+            cp.className = 'gm-reward-pill is-unlock';
+            cp.textContent = `🃏 三星秘藏卡：「${CARD_BY_NUM.get(rewSpec.star3BonusCard)?.name ?? rewSpec.star3BonusCard}」已入行囊`;
+            rewardNodes.push(cp);
+          }
+          if (activeCampaign.stage.unlockPodId && !saveNow.unlockedPodIds.includes(activeCampaign.stage.unlockPodId)) {
+            const pp = doc.createElement('span');
+            pp.className = 'gm-reward-pill is-unlock';
+            pp.textContent = `🎁 解锁势力舱：${getPodById(activeCampaign.stage.unlockPodId).name}`;
+            rewardNodes.push(pp);
+          }
+          if (activeCampaign.stage.unlockSystem && !saveNow.unlockedSystems.includes(activeCampaign.stage.unlockSystem)) {
+            const sp = doc.createElement('span');
+            sp.className = 'gm-reward-pill is-unlock';
+            sp.textContent = `✨ 解锁新功能！点击继续查看`;
+            rewardNodes.push(sp);
+          }
+          gameoverRewardShowcaseEl.replaceChildren(...rewardNodes);
+          gameoverRewardShowcaseEl.hidden = false;
+        } else {
+          gameoverRewardShowcaseEl.hidden = true;
+        }
+
         const rows = evals.map((ev, idx) => {
           const row = doc.createElement('div');
           const metRun = isWin && ev.met;
@@ -3847,6 +4486,8 @@ export function installBattleUi(
       } else {
         gameoverPveActionsEl.hidden = false;
         gameoverCampaignActionsEl.hidden = true;
+        gameoverStarMedalsEl.hidden = true;
+        gameoverRewardShowcaseEl.hidden = true;
         gameoverStarsBreakdownEl.hidden = true;
       }
       if (!forgeFinaleInProgress) setModalOpen(gameoverModal, true);
@@ -3891,10 +4532,25 @@ export function installBattleUi(
     let actionCardNum: string | undefined;
     if (cmd === 'play-hand' || cmd === 'discard-hand') {
       actionCardNum = state.players.player.hand.find((c) => c.uid === val)?.card.number;
+      const handEl = battleViewport.querySelector<HTMLElement>(`[data-hand-uid="${val}"]`);
+      if (handEl) {
+        const r = handEl.getBoundingClientRect();
+        if (r.width > 0) lastActionCardOrigin = { uid: val, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }
     } else if (cmd === 'reap' || cmd === 'fight' || cmd === 'creature-action') {
       actionCardNum = state.players.player.battleline.find((c) => c.uid === val)?.card.number;
+      const crEl = battleViewport.querySelector<HTMLElement>(`[data-creature-uid="${val}"]`);
+      if (crEl) {
+        const r = crEl.getBoundingClientRect();
+        if (r.width > 0) lastActionCardOrigin = { uid: val, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }
     } else if (cmd === 'artifact-action') {
       actionCardNum = state.players.player.artifacts.find((a) => a.uid === val)?.card.number;
+      const artEl = battleViewport.querySelector<HTMLElement>(`[data-art-uid="${val}"]`);
+      if (artEl) {
+        const r = artEl.getBoundingClientRect();
+        if (r.width > 0) lastActionCardOrigin = { uid: val, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }
     }
 
     let okResult = true;
@@ -4253,22 +4909,8 @@ export function installBattleUi(
   const updateAttackArrow = (clientX: number, clientY: number) => {
     if (!attackDrag) return;
     const hostRect = battleViewport.getBoundingClientRect();
-    const curX = clientX - hostRect.left;
-    const curY = clientY - hostRect.top;
-    const dx = curX - attackDrag.originX;
-    const dy = curY - attackDrag.originY;
-    const len = Math.hypot(dx, dy);
-    const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
-
-    attackArrowEl.style.left = `${Math.round(attackDrag.originX)}px`;
-    attackArrowEl.style.top = `${Math.round(attackDrag.originY - 3)}px`;
-    attackArrowEl.style.width = `${Math.round(len)}px`;
-    attackArrowEl.style.transform = `rotate(${angleDeg.toFixed(1)}deg)`;
-    attackArrowEl.hidden = false;
-
-    attackReticleEl.style.left = `${Math.round(curX - 20)}px`;
-    attackReticleEl.style.top = `${Math.round(curY - 20)}px`;
-    attackReticleEl.hidden = false;
+    let curX = clientX - hostRect.left;
+    let curY = clientY - hostRect.top;
 
     // Hit-test eligible enemy creatures
     let foundUid: string | null = null;
@@ -4278,15 +4920,31 @@ export function installBattleUi(
       const r = el.getBoundingClientRect();
       if (clientX >= r.left - 8 && clientX <= r.right + 8 && clientY >= r.top - 8 && clientY <= r.bottom + 8) {
         foundUid = uid;
+        curX = r.left + r.width / 2 - hostRect.left;
+        curY = r.top + r.height / 2 - hostRect.top;
         break;
       }
     }
+
+    attackArrowEl.hidden = true;
+    attackReticleEl.hidden = true;
+    const atkEl = playerBattlelineEl.querySelector<HTMLElement>(`[data-creature-uid="${attackDrag.attackerUid}"]`);
+    setEffectSourceElement(atkEl);
+    drawHearthstoneBezierArrow(attackDrag.originX, attackDrag.originY, curX, curY, foundUid !== null);
+
     if (foundUid !== attackDrag.hoveredTargetUid) {
       attackDrag.hoveredTargetUid = foundUid;
-      attackReticleEl.classList.toggle('locked', foundUid !== null);
       if (state) renderBattleline(aiBattlelineEl, 'ai', state.players.ai.battleline);
     }
   };
+
+  battleViewport.addEventListener('pointermove', (event) => {
+    lastPointerClientX = event.clientX;
+    lastPointerClientY = event.clientY;
+    if (isPendingTargetMode() && !attackDrag?.active) {
+      updatePendingTargetArrow(event.clientX, event.clientY);
+    }
+  }, { signal: ui.signal });
 
   const onDragMove = (event: PointerEvent) => {
     if (dragState && state) {
@@ -4375,6 +5033,8 @@ export function installBattleUi(
     if (attackDrag && state) {
       const finished = attackDrag;
       attackDrag = null;
+      setEffectSourceElement(null);
+      targetingSvgLayerEl.hidden = true;
       attackArrowEl.hidden = true;
       attackReticleEl.hidden = true;
       attackReticleEl.classList.remove('locked');
@@ -4640,6 +5300,10 @@ export function installBattleUi(
     }
 
     const uiAction = target.closest('[data-ui-action]')?.getAttribute('data-ui-action');
+    if (uiAction === 'targeting-cancel') {
+      dispatchAction('cancel-pending');
+      return;
+    }
     if (uiAction === 'vault-altar-done') {
       if (state.customState) {
         state.customState.vaultModalDismissed = true;
@@ -4787,6 +5451,7 @@ export function installBattleUi(
     if (uiAction === 'battle-ai-decklist') { decklistModal.open(state.players.ai.deckRecord, '对手牌表'); return; }
     if (uiAction === 'battle-player-decklist') { decklistModal.open(state.players.player.deckRecord, '我方牌表'); return; }
     if (uiAction === 'battle-restart') {
+      setModalOpen(exitConfirmModal, false);
       if (isOnlinePvp) dispatchAction('rematch');
       else if (activeCampaign) launchCampaignStage(activeCampaign.stage, activeCampaign.playerDeck, activeCampaign.onExit);
       else startMatch();
@@ -4800,14 +5465,16 @@ export function installBattleUi(
       setModalOpen(rulesModal, false);
       setModalOpen(discardModal, false);
       setModalOpen(gameoverModal, false);
+      setModalOpen(exitConfirmModal, false);
       hideHoverPreview();
       renderSetupDecks();
       callbacks.showSetup();
       return;
     }
-    if (uiAction === 'battle-exit') {
+    const performBattleExit = () => {
+      setModalOpen(exitConfirmModal, false);
       if (activeCampaign) {
-        exitCampaignBattle(state.winner !== 'player');
+        exitCampaignBattle(state?.winner !== 'player');
         return;
       }
       stopTimers();
@@ -4818,6 +5485,30 @@ export function installBattleUi(
       setModalOpen(gameoverModal, false);
       hideHoverPreview();
       callbacks.showMenu();
+    };
+    if (uiAction === 'battle-exit') {
+      // If the match already finished (gameover modal button), exit immediately without redundant confirmation
+      if (state.phase === 'game-over') {
+        performBattleExit();
+        return;
+      }
+      hideHoverPreview();
+      exitConfirmDescEl.textContent = activeCampaign
+        ? `退出将放弃当前关卡「${activeCampaign.stage.id} · ${activeCampaign.stage.name}」的对战进度并返回世界星图。`
+        : isOnlinePvp
+          ? '退出将直接结束当前联机对局并返回主菜单。'
+          : '退出将放弃当前对战进度并返回主菜单。';
+      setModalOpen(exitConfirmModal, true);
+      targetingSvgLayerEl.hidden = true;
+      return;
+    }
+    if (uiAction === 'battle-exit-cancel') {
+      setModalOpen(exitConfirmModal, false);
+      if (isPendingTargetMode()) updatePendingTargetArrow();
+      return;
+    }
+    if (uiAction === 'battle-exit-confirm') {
+      performBattleExit();
       return;
     }
     if (uiAction === 'battle-end-turn') {

@@ -1573,23 +1573,36 @@ function resolvePodCards(save: CampaignSaveState, pod: HousePod, allowCustom: bo
 }
 
 /**
- * Builds a valid 1-, 2-, or 3-house ArchonDeck for a campaign stage based on `stage.playerDeckMode`
- * and any custom pod tuning overrides saved by the player.
+ * Determines whether a campaign stage uses a fixed scenario deck (`fixed`),
+ * a player-customizable 2-pod loadout (`2-pod`, e.g. 1-7 & 2-1), or full 3-pod assembly (`3-pod`, 2-2+).
+ */
+export function getStageLoadoutMode(stage: StageConfig): 'fixed' | '2-pod' | '3-pod' {
+  if (stage.playerDeckMode === 'pod-assembly') return '3-pod';
+  const hasDeterministicSetup = Boolean(stage.matchConfig.initialSetup?.player);
+  if (stage.playerDeckMode === 'fixed-2-house' && !hasDeterministicSetup && !stage.matchConfig.tutorialId) {
+    return '2-pod';
+  }
+  return 'fixed';
+}
+
+/**
+ * Builds a valid 1-, 2-, or 3-house ArchonDeck for a campaign stage based on `stage.playerDeckMode`,
+ * player loadout choices in 【势力舱库】, and any custom pod tuning overrides saved by the player.
  */
 export function buildPlayerArchonDeckForStage(save: CampaignSaveState, stage: StageConfig): ArchonDeck {
-  const hasDeterministicSetup = Boolean(stage.matchConfig.initialSetup?.player);
-  const allowCustom = stage.playerDeckMode === 'pod-assembly' && !hasDeterministicSetup;
-
+  const loadoutMode = getStageLoadoutMode(stage);
+  const allowCustom = loadoutMode !== 'fixed';
   const selectedPods: HousePod[] = [];
 
-  if (stage.playerDeckMode !== 'pod-assembly' && stage.fixedPlayerPods && stage.fixedPlayerPods.length > 0) {
+  if (loadoutMode === 'fixed' && stage.fixedPlayerPods && stage.fixedPlayerPods.length > 0) {
     for (const id of stage.fixedPlayerPods) {
       selectedPods.push(getPodById(id));
     }
   } else {
+    const targetCount = loadoutMode === '2-pod' ? 2 : 3;
     const usedHouses = new Set<HouseId>();
     const addIfDistinct = (podId: string): void => {
-      if (selectedPods.length >= 3) return;
+      if (selectedPods.length >= targetCount) return;
       try {
         const pod = getPodById(podId);
         if (!usedHouses.has(pod.houseId)) {
@@ -1601,12 +1614,17 @@ export function buildPlayerArchonDeckForStage(save: CampaignSaveState, stage: St
       }
     };
 
+    // Always respect the player's equipped 【势力舱库】 loadout first!
     for (const id of save.activeLoadoutPodIds) addIfDistinct(id);
+    // Fill any remaining slot with stage defaults (for 2-pod stages) then unlocked pods
+    if (stage.fixedPlayerPods) {
+      for (const id of stage.fixedPlayerPods) addIfDistinct(id);
+    }
     for (const id of save.unlockedPodIds) addIfDistinct(id);
     for (const fallbackId of ['pod-logos-scout', 'pod-untamed-bear', 'pod-brobnar-warsong']) {
       addIfDistinct(fallbackId);
     }
-    if (selectedPods.length < 3) {
+    if (selectedPods.length < targetCount) {
       for (const pod of CAMPAIGN_PODS) addIfDistinct(pod.id);
     }
   }
@@ -1629,7 +1647,7 @@ export function buildPlayerArchonDeckForStage(save: CampaignSaveState, stage: St
     subtitle,
     houses: houses as unknown as ArchonDeck['houses'],
     cards,
-    source: stage.playerDeckMode === 'pod-assembly' ? 'custom' : 'preset',
+    source: loadoutMode !== 'fixed' ? 'custom' : 'preset',
     favorite: false,
   };
 }

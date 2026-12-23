@@ -397,7 +397,7 @@ export function installCardCodex(
       nameEl.textContent = `${cameo.nameZh} (${cameo.nameEn})`;
       const subEl = doc.createElement('span');
       subEl.className = 'lore-house-sub';
-      subEl.textContent = cameo.figure;
+      subEl.textContent = stamped ? cameo.figure : '？？？ · 尚未相遇的远方奇遇';
       titles.append(nameEl, subEl);
       idWrap.append(bustRing, titles);
 
@@ -408,11 +408,13 @@ export function installCardCodex(
 
       const body = doc.createElement('p');
       body.className = 'lore-body-text';
-      body.textContent = cameo.lore;
+      body.textContent = stamped
+        ? cameo.lore
+        : '这段隐秘尚未揭晓——继续推进主线旅程并在旅途中与其相遇后，秘典将自动铭刻这段往事。';
 
       const note = doc.createElement('div');
       note.className = 'lore-meta-line';
-      note.textContent = cameo.rewardNote;
+      note.textContent = stamped ? cameo.rewardNote : `启封条件：推进至 ${cameo.cameoStageId} 并通过试炼`;
 
       card.append(head, body, note);
       cameoNodes.push(card);

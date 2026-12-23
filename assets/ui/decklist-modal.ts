@@ -81,9 +81,12 @@ export function installDecklistModal(
       const hName = doc.createElement('strong');
       hName.className = 'dl-col-house';
       hName.textContent = HOUSE_NAMES_ZH[h];
-      head.append(icon, hName);
+      const hCount = doc.createElement('span');
+      hCount.className = 'dl-col-count';
+      hCount.textContent = `${list.length} 张`;
+      head.append(icon, hName, hCount);
 
-      // Clean 12-row directory: card names only (duplicates listed individually, no numbers/amber/creature tags)
+      // Scrollable card directory showing ALL cards in this house (12, 16, 20+ cards cleanly scrollable)
       const rows = doc.createElement('div');
       rows.className = 'dl-rows';
       for (const card of list) {
@@ -113,8 +116,9 @@ export function installDecklistModal(
     }
 
     titleEl.textContent = badgeText ? `${badgeText} · ${deck.name}` : deck.name;
-    metaEl.textContent = `三势力 ${allCards.length} 张统御者牌库 · 悬停卡名在右侧预览卡面原图`;
+    metaEl.textContent = `${deck.houses.length} 势力 · 共 ${allCards.length} 张牌库 · 悬停卡名在右侧预览卡面原图`;
 
+    colsEl.style.gridTemplateColumns = `repeat(${Math.max(1, Math.min(3, deck.houses.length))}, minmax(0, 1fr))`;
     colsEl.replaceChildren(...colNodes);
     if (allCards[0]) {
       previewCard(allCards[0]);

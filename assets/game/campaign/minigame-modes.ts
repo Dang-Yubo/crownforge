@@ -858,19 +858,15 @@ function executeBossPhaseEffect(api: CardEngineApi, state: BattleState, effectKe
       if (player.battleline.length > 0) {
         player.battleline[0]!.stunned = true;
       }
-      for (const cr of [...player.battleline]) {
-        api.dealDamage(state, 'player', cr, 1, { killerSide: 'ai' });
-      }
-      addLog(state, 'ai', '🌿 粗枝降临并洒下毒孢：我方全军受 1 伤且前排被藤蔓击晕！', 'combat');
+      addLog(state, 'ai', '🌿 粗枝降临！藤蔓缠住了我方左翼前排生物！', 'combat');
       break;
     }
     case 'ch1-boss-p3': {
-      api.gainAmber(state, 'ai', 2, '双生古灵·翡翠狂潮');
+      api.gainAmber(state, 'ai', 1, '双生古灵·翡翠狂潮');
       for (const cr of ai.battleline) {
-        if (cr.damage > 0) api.healCreature(cr, 3, state, 'ai');
+        if (cr.damage > 0) api.healCreature(cr, 2, state, 'ai');
       }
-      spawnCreatureForSide(api, state, 'ai', '359', { prefix: 'boss' }); // 疤痕蛮兽卢普
-      addLog(state, 'ai', '🌳 翡翠狂潮爆发：敌方回复生命、+2 琥珀并增援疤痕蛮兽！', 'combat');
+      addLog(state, 'ai', '🌳 翡翠狂潮爆发：双生古灵回复 2 点生命并凝聚 +1 琥珀！', 'combat');
       break;
     }
 
@@ -895,7 +891,7 @@ function executeBossPhaseEffect(api: CardEngineApi, state: BattleState, effectKe
       if (player.battleline.length > 0) {
         api.dealDamage(state, 'player', player.battleline[0]!, 2, { killerSide: 'ai' });
       }
-      addLog(state, 'ai', '🐉 12 力传说巨兽「凯里菲巨龙」(#037) 破岩降临战场！', 'forge');
+      addLog(state, 'ai', '🐉 12 力传说巨兽「凯里菲巨龙」破岩降临战场！', 'forge');
       break;
     }
 
@@ -912,7 +908,7 @@ function executeBossPhaseEffect(api: CardEngineApi, state: BattleState, effectKe
     case 'ch3-boss-p2': {
       spawnArtifactForSide(state, 'ai', '295', false); // 毒刺号 #295!
       api.stealAmber(state, 'ai', 1);
-      addLog(state, 'ai', '🚢 老布鲁诺展开「毒刺号」(#295) 封锁轨道并窃取 1 琥珀！', 'amber');
+      addLog(state, 'ai', '🚢 老布鲁诺展开「毒刺号」封锁轨道并窃取 1 琥珀！', 'amber');
       break;
     }
     case 'ch3-boss-p3': {
@@ -933,7 +929,7 @@ function executeBossPhaseEffect(api: CardEngineApi, state: BattleState, effectKe
     case 'ch4-boss-p2': {
       spawnCreatureForSide(api, state, 'ai', '146', { prefix: 'boss' }); // 中子鲨鱼
       api.drawCards(state, 'ai', 2);
-      addLog(state, 'ai', '🦈 母机释放「中子鲨鱼」(#146) 并过牌 2 张！', 'combat');
+      addLog(state, 'ai', '🦈 母机释放「中子鲨鱼」并过牌 2 张！', 'combat');
       break;
     }
     case 'ch4-boss-p3': {
@@ -987,7 +983,7 @@ function executeBossPhaseEffect(api: CardEngineApi, state: BattleState, effectKe
       addLog(
         state,
         'ai',
-        '🔨 深渊领主挥动「碎梦鞭梢」(#075) 令下回合熔铸费 +3，并握紧「碎钥铁锤」(#066) 伺机而动！',
+        '🔨 深渊领主挥动「碎梦鞭梢」令下回合熔铸费 +3，并握紧「碎钥铁锤」伺机而动！',
         'forge',
       );
       break;
@@ -1004,14 +1000,14 @@ function executeBossPhaseEffect(api: CardEngineApi, state: BattleState, effectKe
     case 'horsemen-p1-famine-pestilence': {
       spawnCreatureForSide(api, state, 'ai', '247', { prefix: 'boss' }); // 饥荒天启骑士
       spawnCreatureForSide(api, state, 'ai', '248', { prefix: 'boss' }); // 瘟疫天启骑士
-      addLog(state, 'ai', '⚔ 饥荒(#247)与瘟疫(#248)双天启骑士列阵圣殿！', 'forge');
+      addLog(state, 'ai', '⚔ 饥荒与瘟疫双天启骑士列阵圣殿！', 'forge');
       break;
     }
     case 'horsemen-p2-war-joins': {
       spawnCreatureForSide(api, state, 'ai', '249', { ready: true, prefix: 'boss' }); // 战争天启骑士 #249!
       ai.warHorsemanActive = true;
       api.gainAmber(state, 'ai', 1, '战争骑士总攻号角');
-      addLog(state, 'ai', '🔥 战争天启骑士(#249) 重整降临战线，吹响跨势力总攻号角！', 'forge');
+      addLog(state, 'ai', '🔥 战争天启骑士重整降临战线，吹响跨势力总攻号角！', 'forge');
       break;
     }
     case 'horsemen-p3-death-revive': {
@@ -1058,7 +1054,7 @@ function executeBossPhaseEffect(api: CardEngineApi, state: BattleState, effectKe
       addLog(
         state,
         'ai',
-        `💀 死亡天启骑士(#246) 降临！召回了 ${revived} 名陨落的天启骑士重返战场！`,
+        `💀 死亡天启骑士降临！召回了 ${revived} 名陨落的天启骑士重返战场！`,
         'forge',
       );
       break;

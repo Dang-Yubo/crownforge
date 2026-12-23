@@ -372,6 +372,14 @@
         <!-- Campaign Interactive Minigame & Regional Environment Strip (auto-hidden in PvE/PvP) -->
         <div class="minigame-strip" data-ui-part="minigame-strip" hidden></div>
 
+        <!-- Hearthstone-style Live Target Selection Floating Banner -->
+        <div class="targeting-banner" data-ui-part="targeting-banner" hidden aria-live="polite">
+          <span class="targeting-banner-pulse" aria-hidden="true"></span>
+          <strong class="targeting-banner-title" data-ui-part="targeting-banner-title">🎯 请选择效果目标</strong>
+          <span class="targeting-banner-text" data-ui-part="targeting-banner-text"></span>
+          <button type="button" class="targeting-cancel-btn" data-ui-action="targeting-cancel" data-ui-part="targeting-cancel-btn" hidden>跳过 / 取消</button>
+        </div>
+
         <div class="zone-artifacts zone-ai-artifacts" data-ui-part="ai-artifacts"></div>
         <div class="zone-battleline zone-ai-line" data-ui-part="ai-battleline"></div>
 
@@ -471,6 +479,7 @@
             <span>×</span>
             <strong data-ui-part="player-forge-cost">6</strong>
           </div>
+          <div class="player-buffs-row" data-ui-part="player-buffs-row" hidden></div>
         </div>
       </div>
 
@@ -531,7 +540,8 @@
     <span class="drag-ghost-label" data-ui-part="drag-ghost-label"></span>
   </div>
 
-  <!-- Drag-to-Attack Targeting Arrow & Reticle -->
+  <!-- Drag-to-Attack & Hearthstone-Style Pending Target Curved Bezier Arrow & Reticle -->
+  <div class="targeting-svg-layer" data-ui-part="targeting-svg-layer" hidden aria-hidden="true"></div>
   <div class="attack-arrow-line" data-ui-part="attack-arrow-line" hidden aria-hidden="true"></div>
   <div class="attack-reticle" data-ui-part="attack-reticle" hidden aria-hidden="true"></div>
 
@@ -653,8 +663,14 @@
       <img class="corner br" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
       <div class="chest-well gameover-well">
         <img class="gameover-crown" src="images/crown-3.svg" alt="完整王冠" />
+        <div class="gameover-star-medals" data-ui-part="gameover-star-medals" hidden aria-label="三星通关评价">
+          <span class="gm-star-medal" data-medal-idx="1">★</span>
+          <span class="gm-star-medal" data-medal-idx="2">★</span>
+          <span class="gm-star-medal" data-medal-idx="3">★</span>
+        </div>
         <h2 class="gameover-title" data-ui-part="gameover-title">王冠圆满 · 胜利！</h2>
         <p class="gameover-summary" data-ui-part="gameover-summary"></p>
+        <div class="gameover-reward-showcase" data-ui-part="gameover-reward-showcase" hidden></div>
         <div class="gameover-stars-breakdown" data-ui-part="gameover-stars-breakdown" hidden></div>
         <div class="gameover-actions" data-ui-part="gameover-pve-actions">
           <button type="button" class="utility utility-deck" data-ui-action="battle-restart">
@@ -676,6 +692,29 @@
           </button>
           <button type="button" class="utility utility-back" data-ui-action="battle-campaign-return">
             <span class="utility-title">返回世界星图</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mid-Battle Exit Double-Confirmation Overlay -->
+  <div class="battle-overlay" data-ui-part="battle-exit-confirm-modal" hidden inert aria-hidden="true">
+    <div class="chest battle-modal-box exit-confirm-box">
+      <img class="corner tl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner tr" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner bl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner br" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <div class="chest-well exit-confirm-well">
+        <div class="exit-confirm-badge" aria-hidden="true">⚠</div>
+        <h2 class="exit-confirm-title">确认退出当前对局？</h2>
+        <p class="exit-confirm-desc" data-ui-part="battle-exit-confirm-desc">退出将放弃本场对局进度并返回。</p>
+        <div class="exit-confirm-actions">
+          <button type="button" class="utility utility-deck" data-ui-action="battle-exit-cancel">
+            <span class="utility-title">继续对战</span>
+          </button>
+          <button type="button" class="utility utility-back exit-confirm-danger-btn" data-ui-action="battle-exit-confirm">
+            <span class="utility-title">确认退出</span>
           </button>
         </div>
       </div>
@@ -969,6 +1008,7 @@
     </div>
 
     <div class="ow-top-actions">
+      <button type="button" class="ow-btn ow-btn-accent" data-ui-action="ow-open-bag" data-ui-part="ow-bag-btn">行囊</button>
       <button type="button" class="ow-btn ow-btn-accent" data-ui-action="ow-open-pods">势力舱库</button>
       <button type="button" class="ow-btn ow-btn-gold" data-ui-action="ow-open-workshop" data-ui-part="ow-workshop-btn">
         <span>蝰蜳工坊</span>
@@ -1044,11 +1084,11 @@
         <div class="ow-rewards-list" data-ui-part="ow-drawer-rewards"></div>
       </div>
 
-      <!-- Inline PvZ-style 3-Pod Quick Picker & Relics (shown for pod-assembly stages) -->
+      <!-- Inline Pod Quick Picker & Relics (shown for customizable 2-pod and 3-pod stages) -->
       <div class="ow-loadout-box" data-ui-part="ow-drawer-loadout" hidden>
         <div class="ow-loadout-head">
-          <span class="ow-box-label">出战三势编组（PvZ 势力舱速选）</span>
-          <button type="button" class="ow-mini-btn" data-ui-action="ow-sync-deck">同步到我的牌库</button>
+          <span class="ow-box-label" data-ui-part="ow-drawer-loadout-label">出战三势编组（点击势力舱切换）</span>
+          <button type="button" class="ow-mini-btn" data-ui-action="ow-sync-deck" data-ui-part="ow-drawer-sync-btn">同步到我的牌库</button>
         </div>
         <div class="ow-loadout-slots" data-ui-part="ow-drawer-slots"></div>
         <div class="ow-quick-pod-pool" data-ui-part="ow-drawer-pod-pool"></div>
@@ -1057,6 +1097,8 @@
           <div class="ow-drawer-relics" data-ui-part="ow-drawer-relics"></div>
         </div>
       </div>
+
+      <p class="ow-fixed-deck-note" data-ui-part="ow-drawer-fixed-note" hidden></p>
 
       <p class="ow-locked-hint" data-ui-part="ow-drawer-locked-hint" hidden></p>
     </div>
@@ -1153,7 +1195,7 @@
     </div>
   </div>
 
-  <!-- Modal 1: 势力舱库 (PvZ-Style 3-Pod Assembly & Pod Tuner) -->
+  <!-- Modal 1: 势力舱库 (Pod Assembly & Pod Tuner) -->
   <div class="battle-overlay ow-meta-overlay" data-ui-part="ow-pods-modal" hidden inert aria-hidden="true">
     <div class="chest ow-meta-box">
       <img class="corner tl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
@@ -1164,8 +1206,8 @@
         <header class="dl-header">
           <img class="modal-crown-icon" src="images/icon-deck.svg" alt="" aria-hidden="true" />
           <div class="dl-head-titles">
-            <h3 class="dl-title">势力舱库 · 三势编组与单卡微调台</h3>
-            <span class="dl-meta">任选 3 个不同势力的 12 张势力舱，即时拼装 36 张出战牌库</span>
+            <h3 class="dl-title">势力舱库 · 势力编组与单卡微调台</h3>
+            <span class="dl-meta">自由拼装不同势力的 12 张势力舱（双势关取前 2 槽，2-2 起三势关取全 3 槽；教学/残局使用预设卡组）</span>
           </div>
           <div class="ow-modal-tabs">
             <button type="button" class="filter-pill active" data-pods-tab="assembly">三势编组</button>
@@ -1275,8 +1317,8 @@
         <header class="dl-header">
           <img class="modal-crown-icon" src="images/icon-story.svg" alt="" aria-hidden="true" />
           <div class="dl-head-titles">
-            <h3 class="dl-title">秘境试炼馆 · 破框玩法与残局秘锁</h3>
-            <span class="dl-meta">随主线进度自动收录全部已解锁的趣味模式与一回合残局，随时重温刷取晶珀</span>
+            <h3 class="dl-title">秘境试炼馆 · 奇趣试炼与残局秘锁</h3>
+            <span class="dl-meta">随主线进度自动收录全部已解锁的奇趣试炼与一回合残局，随时重温赢取晶珀</span>
           </div>
           <button type="button" class="mini-ctrl-btn" data-ui-action="ow-modal-close">关闭</button>
         </header>
@@ -1284,9 +1326,9 @@
         <div class="ow-meta-body ow-arcade-body">
           <div class="lore-section-head">★ 星冕宗师试炼（总星数解锁 · 60★ / 95★ / 130★）</div>
           <div class="ow-arcade-grid" data-ui-part="ow-arcade-trials"></div>
-          <div class="lore-section-head">破框趣味玩法（Minigames）</div>
+          <div class="lore-section-head">秘境奇趣试炼</div>
           <div class="ow-arcade-grid" data-ui-part="ow-arcade-minigames"></div>
-          <div class="lore-section-head">建筑师残局秘锁（Lethal Puzzles）</div>
+          <div class="lore-section-head">建筑师残局秘锁</div>
           <div class="ow-arcade-grid" data-ui-part="ow-arcade-puzzles"></div>
         </div>
       </div>
@@ -1330,6 +1372,46 @@
       </div>
     </div>
   </div>
+
+  <!-- Modal 5: 统御者行囊 (Player Inventory / Backpack: Amber, 7 Crown Shards, Relics, Bonus Cards & Story Clues) -->
+  <div class="battle-overlay ow-meta-overlay" data-ui-part="ow-bag-modal" hidden inert aria-hidden="true">
+    <div class="chest ow-meta-box">
+      <img class="corner tl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner tr" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner bl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner br" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <div class="chest-well ow-meta-well">
+        <header class="dl-header">
+          <img class="modal-crown-icon" src="images/icon-amber.svg" alt="" aria-hidden="true" />
+          <div class="dl-head-titles">
+            <h3 class="dl-title">行囊 · 战利品与旅途遗物</h3>
+            <span class="dl-meta" data-ui-part="ow-bag-subtitle">查看你收集的晶化琥珀、本源碎片、远古圣物、秘藏单卡与剧情线索</span>
+          </div>
+          <button type="button" class="mini-ctrl-btn" data-ui-action="ow-modal-close">关闭</button>
+        </header>
+
+        <div class="ow-meta-body ow-bag-body">
+          <div class="ow-bag-amber-card">
+            <img class="ow-bag-amber-ico" src="images/icon-amber.svg" alt="晶化琥珀" />
+            <div class="ow-bag-amber-meta">
+              <strong data-ui-part="ow-bag-amber-val">晶化琥珀 × 0</strong>
+              <p data-ui-part="ow-bag-amber-hint">通关各关与完成三星小目标获得；用于在第 2 章 2-3 开启的【蝰蜳琥珀工坊】换购远古圣物、传奇势力舱与秘库盲匣。</p>
+            </div>
+          </div>
+
+          <div class="lore-section-head">本源冠冕碎片（7 大势力圣徽）</div>
+          <div class="ow-bag-shards-grid" data-ui-part="ow-bag-shards"></div>
+
+          <div class="lore-section-head">已收藏秘藏单卡 &amp; 盲匣卡牌</div>
+          <p class="ow-bag-hint-note" data-ui-part="ow-bag-cards-hint"></p>
+          <div class="ow-bag-cards-grid" data-ui-part="ow-bag-cards"></div>
+
+          <div class="lore-section-head">远古圣物 &amp; 剧情关键线索</div>
+          <div class="ow-bag-items-grid" data-ui-part="ow-bag-items"></div>
+        </div>
+      </div>
+    </div>
+  </div>
 </section>
 
 <!-- Shared Curated Rulebook Modal (Accessible from Main Menu Settings & In-Battle Rules) -->
@@ -1343,26 +1425,26 @@
       <header class="dl-header">
         <img class="modal-crown-icon" src="images/crown-3.svg" alt="" aria-hidden="true" />
         <div class="dl-head-titles">
-          <h3 class="dl-title">CrownForge 完整规则书（含官方词汇表原文）</h3>
-          <span class="dl-meta">完整迁移自《熔钥秘境最新规则书 2021.3》（统御者的召唤全 370 卡 + 官方勘误与词条全集）</span>
+          <h3 class="dl-title">王冠锻炉（CrownForge）完整规则书</h3>
+          <span class="dl-meta">统御者的召唤全 370 张卡牌核心规则、关键词词汇表与裁定说明</span>
         </div>
         <button type="button" class="mini-ctrl-btn" data-ui-action="rulebook-close">关闭</button>
       </header>
 
       <div class="rulebook-scroll">
         <section class="rb-sec">
-          <h4>一、核心概念与 CrownForge 专属规则</h4>
+          <h4>一、核心概念与牌库规则</h4>
           <p><strong>黄金法则：</strong>如果卡牌上的文字与规则中的文字直接冲突，则以卡牌文字优先。</p>
-          <p><strong>游戏目标（三碎片王冠）：</strong>游戏中，玩家将使用卡牌来收集琥珀，并使用琥珀来熔铸王冠碎片（对应原版三把钥匙：左翼碎片 → 右翼碎片 → 中央核心，功能无差异）。当一位玩家熔铸了其第 3 枚王冠碎片令王冠圆满时，游戏立即结束，该玩家赢得游戏。</p>
+          <p><strong>游戏目标（三碎片王冠）：</strong>游戏中，玩家将使用卡牌来收集琥珀，并使用琥珀来熔铸王冠碎片（左翼碎片 → 右翼碎片 → 中央核心，三枚碎片功能无差异）。当一位玩家熔铸了其第 3 枚王冠碎片令王冠圆满时，游戏立即结束，该玩家赢得游戏。</p>
           <p><strong>重整和横置：</strong>所有场上的卡牌均处于两种状态之一。处于重整状态的卡牌竖直放置；处于横置状态的卡牌旋转倾斜放置。玩家不能使用横置状态的卡牌，直到其重整。</p>
           <p><strong>牌库构成（全 370 张《统御者的召唤》）：</strong>七大势力为<strong>蛮族（52）、冥府（54）、逻机（53）、火星（52）、圣堂（55）、暗影（52）、狂兽（52）</strong>。每套牌库由 3 个不同势力 × 各 12 张 = 36 张卡牌组成（每势力同名牌 ≤ 3、生物 4–8 张）；逻机「穿越自助 + 时间旅行者」捆绑出现（各 1 张）；圣堂四位天启骑士（死亡/饥荒/瘟疫/战争）捆绑出现（各 1 张）；<strong>随机生成卡组若包含「巨熊长笛」，则至少捆绑 1 张「远古巨熊」</strong>（反之不需要捆绑）。</p>
-          <p><strong>战线 9 生物上限（CrownForge 专属规则）：</strong>每方战线最多同时站场 <strong>9 个生物</strong>，满 9 个时不可继续打出新生物（但仍可弃置手牌中的生物或打出非生物牌）。</p>
+          <p><strong>战线 9 生物上限：</strong>每方战线最多同时站场 <strong>9 个生物</strong>，满 9 个时不可继续打出新生物（但仍可弃置手牌中的生物或打出非生物牌）。</p>
           <p><strong>游戏设置与重调：</strong>随机决定起始玩家；起始玩家抽取 <strong>7 张</strong>卡牌作为起始手牌，另一位玩家抽取 <strong>6 张</strong>。从起始玩家开始，每位玩家有一次重调起始手牌的机会，将其手牌洗回牌库并抽取比之前少 1 张的新起始手牌；重调后必须保留新手牌。</p>
         </section>
 
         <section class="rb-sec">
           <h4>二、回合流程五阶段</h4>
-          <p><strong>阶段一：锻造 1 枚王冠碎片（原版锻造钥匙）</strong>——如果当前玩家有足够的琥珀来锻造，则其<strong>必须</strong>锻造。默认费用为 <strong>6 琥珀</strong>，受卡牌能力增减修正。每回合本阶段至多锻造 1 枚，即便琥珀足以锻造多枚。部分卡牌（如 <strong>袋中宇宙 / 安全场所</strong>）允许花费其上的琥珀，若与池中琥珀累加达标则同样必须锻造。若被 <strong>瘴气 / 毒刺号</strong> 跳过则不锻造。</p>
+          <p><strong>阶段一：锻造 1 枚王冠碎片</strong>——如果当前玩家有足够的琥珀来锻造，则其<strong>必须</strong>锻造。默认费用为 <strong>6 琥珀</strong>，受卡牌能力增减修正。每回合本阶段至多锻造 1 枚，即便琥珀足以锻造多枚。部分卡牌（如 <strong>袋中宇宙 / 安全场所</strong>）允许花费其上的琥珀，若与池中琥珀累加达标则同样必须锻造。若被 <strong>瘴气 / 毒刺号</strong> 跳过则不锻造。</p>
           <p><strong>阶段二：选择 1 个势力</strong>——从身份卡牌上的 3 个势力中择 1 激活作为本回合「当前势力」。如果玩家控制了一张不属于其牌库中任何一个势力的卡牌，则该玩家也可以在本阶段选择并激活该卡牌的势力。选定当前势力后，当前玩家可以选择将其<strong>档案（归档区）中的所有卡牌</strong>一次性放入手牌。</p>
           <p><strong>阶段三：打出、弃掉以及使用所选势力的卡牌</strong>——当前玩家可按任意顺序打出、弃掉或使用当前势力的任意数量卡牌。<strong>首回合规则：</strong>在起始玩家的首回合中，该玩家从手牌中打出或弃掉的卡牌无法超过 1 张。<strong>六次规则：</strong>在一个回合中，玩家打出和/或使用同一张卡牌以及其所有同名卡牌的次数无法多于 6 次。</p>
           <p><strong>阶段四：重整卡牌</strong>——先结算「回合结束时」效果，随后当前玩家重整其所有横置的卡牌（双方护甲与每回合首次遁行标记于下回合开始刷新）。</p>
@@ -1440,16 +1522,15 @@
         </section>
 
         <section class="rb-sec">
-          <h4>六、官方勘误（Set 1 全 8 张）与重要 FAQ 裁定</h4>
-          <p><strong>#064 痛苦触手：</strong>对手上回合锻造过钥匙时，<strong>改为</strong>对每个生物造成 4 点伤害（单次 4 伤）。</p>
-          <p><strong>#104 占星魔（原名真祖魔）：</strong>官方考据更名为「占星魔」。</p>
-          <p><strong>#115 图书馆通行证：</strong>结算后<strong>清除图书馆通行证</strong>（不进弃牌堆）。</p>
-          <p><strong>#157 实验疗法：</strong>改为「本生物<strong>使用时可以视为属于当前势力</strong>。打出：击晕并横置本生物。」</p>
-          <p><strong>#183 定制病毒：</strong>改为「万能：<strong>摧毁定制病毒。你可以</strong>清除你手牌中的 1 个生物。<strong>如果你这么做</strong>，摧毁所有与被清除生物具有至少 1 个同样特性的生物。」</p>
-          <p><strong>#186 孵化舱：</strong>改为「万能：<strong>你可以</strong>展示你手牌中的 1 个火星生物。如果你这么做，将其归档。」</p>
-          <p><strong>#267 诱导消费：</strong>改为「……重复<strong>此前的效果</strong>」（官方 FAQ：至多触发 2 次，最多窃取 2 琥珀）。</p>
-          <p><strong>#303 老鼠麦格达：</strong>改为「遁行。打出：窃取 2 琥珀。<strong>如果老鼠麦格达离场，你的对手窃取 2 琥珀。</strong>」</p>
-          <p><strong>FAQ 重要裁定：</strong>① <strong>0 力量生物</strong>（如 <strong>峭壁之王</strong> 使 2 力量蛮族降至 0 力量）因 0 伤 ≥ 0 力量立刻摧毁；② <strong>自我之影 + 护甲</strong>：相邻生物先以自身护甲抵消伤害，仅剩余实际伤害转移给自我之影；③ <strong>嗜睡体 + 收集样本</strong>：被诱拐进对手档案的我方生物离开时改回我方手牌，不计为弃掉也不给琥珀；④ <strong>中子鲨鱼</strong>：若中子鲨鱼自身在首轮被摧毁离场，则不再触发后续重复。</p>
+          <h4>六、特殊卡牌文本与进阶裁定</h4>
+          <p><strong>痛苦触手：</strong>对手上回合锻造过王冠碎片时，<strong>改为</strong>对每个生物造成 4 点伤害（单次 4 伤）。</p>
+          <p><strong>图书馆通行证：</strong>结算后<strong>清除图书馆通行证</strong>（不进弃牌堆）。</p>
+          <p><strong>实验疗法：</strong>本生物<strong>使用时可以视为属于当前势力</strong>。打出：击晕并横置本生物。</p>
+          <p><strong>定制病毒：</strong>万能：<strong>摧毁定制病毒。你可以</strong>清除你手牌中的 1 个生物。<strong>如果你这么做</strong>，摧毁所有与被清除生物具有至少 1 个同样特性的生物。</p>
+          <p><strong>孵化舱：</strong>万能：<strong>你可以</strong>展示你手牌中的 1 个火星生物。如果你这么做，将其归档。</p>
+          <p><strong>诱导消费：</strong>……重复<strong>此前的效果</strong>（至多触发 2 次，最多窃取 2 琥珀）。</p>
+          <p><strong>老鼠麦格达：</strong>遁行。打出：窃取 2 琥珀。<strong>如果老鼠麦格达离场，你的对手窃取 2 琥珀。</strong></p>
+          <p><strong>进阶裁定：</strong>① <strong>0 力量生物</strong>（如 <strong>峭壁之王</strong> 使 2 力量蛮族降至 0 力量）因 0 伤 ≥ 0 力量立刻摧毁；② <strong>自我之影 + 护甲</strong>：相邻生物先以自身护甲抵消伤害，仅剩余实际伤害转移给自我之影；③ <strong>嗜睡体 + 收集样本</strong>：被诱拐进对手档案的我方生物离开时改回我方手牌，不计为弃掉也不给琥珀；④ <strong>中子鲨鱼</strong>：若中子鲨鱼自身在首轮被摧毁离场，则不再触发后续重复。</p>
         </section>
       </div>
     </div>

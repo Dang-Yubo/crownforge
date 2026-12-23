@@ -1742,30 +1742,25 @@
 }
 
 .b-creature.exhausted {
-  opacity: 0.68;
+  opacity: 0.62;
   transform: rotate(7deg);
 }
 
+/* Unified Hearthstone-grade board glow: ONLY green = usable right now, golden-red = valid target! */
 .b-creature.usable {
-  filter: drop-shadow(0 0 14px rgb(255 208 74 / 90%));
+  filter: drop-shadow(0 0 13px rgb(54 236 112 / 92%));
   cursor: grab;
 }
 
-.b-creature.taunt {
-  filter: drop-shadow(0 0 14px rgb(98 208 255 / 88%));
-}
-
-.b-creature.elusive {
-  filter: drop-shadow(0 0 12px rgb(180 124 255 / 82%));
-}
-
 .b-creature.targetable {
-  filter: drop-shadow(0 0 18px rgb(255 68 58 / 95%));
-  transform: scale(1.06);
+  filter: drop-shadow(0 0 18px rgb(255 82 54 / 98%));
+  transform: scale(1.07);
+  animation: fx-crownforge-target-pulse 0.95s ease-in-out infinite;
+  cursor: crosshair;
 }
 
 .b-creature.attack-hover {
-  filter: drop-shadow(0 0 22px rgb(255 232 132 / 98%));
+  filter: drop-shadow(0 0 24px rgb(255 232 120 / 99%));
   transform: scale(1.13);
 }
 
@@ -2241,13 +2236,20 @@
 }
 
 .b-hand-card.playable {
-  border: 2px solid #ffe58c;
-  box-shadow: 0 0 12px rgb(255 198 66 / 52%);
+  border: 2.5px solid #4cf082;
+  box-shadow: 0 0 14px rgb(54 236 112 / 64%);
+}
+
+.b-hand-card.off-house:not(.playable):not(.archive-pick) {
+  opacity: 0.56;
+  border-color: rgb(110 82 54 / 52%);
 }
 
 .b-hand-card.archive-pick {
-  border: 2px solid #59deee;
-  box-shadow: 0 0 14px rgb(89 222 238 / 65%);
+  border: 2.5px solid #ffdf6b;
+  box-shadow: 0 0 18px rgb(255 208 66 / 86%);
+  animation: fx-crownforge-target-pulse 0.95s ease-in-out infinite;
+  cursor: pointer;
 }
 
 .b-hand-card.selected {
@@ -2431,41 +2433,118 @@
 }
 
 .gameover-box {
-  width: min(100%, 520px);
+  width: min(94vw, 600px);
+  max-height: 92vh;
 }
 
 .gameover-well {
   align-items: center;
   text-align: center;
-  padding: 28px 24px;
+  padding: 18px 24px 20px;
+  gap: 6px;
+  max-height: 88vh;
+  overflow-y: auto;
 }
 
 .gameover-crown {
-  width: 164px;
+  width: 112px;
   height: auto;
   display: block;
 }
 
 .gameover-title {
-  margin: 4px 0 0;
+  margin: 2px 0 0;
   color: #ffe896;
-  font-size: 28px;
+  font-size: 24px;
   font-weight: 900;
   letter-spacing: 0.08em;
 }
 
 .gameover-summary {
-  margin: 4px 0 12px;
+  margin: 2px 0 6px;
   color: #eed8b2;
   font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .gameover-actions {
   display: flex;
   gap: 10px;
   width: 100%;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  justify-content: center;
+  margin-top: 6px;
+}
+
+.gameover-actions .ui-btn {
+  flex: 1 1 0;
+  white-space: nowrap;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+
+.gameover-actions[hidden] {
+  display: none;
+}
+
+/* Mid-Battle Exit Double-Confirmation Modal */
+.exit-confirm-box {
+  width: min(92vw, 440px);
+}
+
+.exit-confirm-well {
+  align-items: center;
+  text-align: center;
+  padding: 22px 24px 22px;
+  gap: 10px;
+}
+
+.exit-confirm-badge {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  color: #ffe278;
+  border: 2px solid #f2be54;
+  background: linear-gradient(180deg, rgb(124 38 18 / 92%) 0%, rgb(58 14 8 / 96%) 100%);
+  box-shadow: 0 0 18px rgb(255 170 60 / 38%);
+}
+
+.exit-confirm-title {
+  margin: 2px 0 0;
+  color: #ffe896;
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+
+.exit-confirm-desc {
+  margin: 0 0 6px;
+  color: #f0dbba;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.exit-confirm-actions {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.exit-confirm-actions .utility {
+  flex: 1 1 0;
+  white-space: nowrap;
+}
+
+.exit-confirm-danger-btn {
+  border-color: #ff8e7a;
+  background: linear-gradient(180deg, #a62b22 0%, #641410 100%);
 }
 
 /* === Upgraded PvE Setup Deck Rows + Info ⓘ Button === */
@@ -2614,10 +2693,11 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 .dl-col {
+  min-height: 0;
   display: flex;
   flex-direction: column;
   border-radius: 10px;
@@ -2627,6 +2707,7 @@
 }
 
 .dl-col-head {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -2657,6 +2738,9 @@
 }
 
 .dl-rows {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   padding: 5px;
@@ -9420,6 +9504,443 @@
   0% { transform: translateY(10px) scale(0.88); opacity: 0; }
   100% { transform: translateY(0px) scale(1); opacity: 1; }
 }
+
+/* ==================== Unified Hearthstone Targeting, Player Buffs, Victory Animation & Backpack ==================== */
+
+.b-artifact.usable {
+  border-color: #4cf082;
+  box-shadow: 0 0 14px rgb(54 236 112 / 64%);
+}
+
+.b-artifact.targetable {
+  border-color: #ff6b4a;
+  box-shadow: 0 0 18px rgb(255 92 64 / 92%);
+  animation: fx-crownforge-target-pulse 0.95s ease-in-out infinite;
+  cursor: crosshair;
+}
+
+.battle-stage-viewport.is-targeting .b-creature:not(.targetable):not(.attack-hover):not(.is-effect-source),
+.battle-stage-viewport.is-targeting .b-artifact:not(.targetable):not(.is-effect-source),
+.battle-stage-viewport.is-targeting .b-hand-card:not(.archive-pick):not(.is-effect-source) {
+  opacity: 0.36;
+  filter: none;
+  box-shadow: none;
+}
+
+.b-creature.is-effect-source {
+  opacity: 1;
+  filter: none;
+  z-index: 8;
+}
+
+.b-creature.is-effect-source .b-creature-oval {
+  filter: brightness(1.08) saturate(1.12);
+  box-shadow: 0 0 0 3px #ffe27a, 0 0 26px rgb(255 186 58 / 92%);
+}
+
+.b-artifact.is-effect-source,
+.b-hand-card.is-effect-source {
+  opacity: 1;
+  filter: none;
+  box-shadow: 0 0 0 2.5px #ffe27a, 0 0 22px rgb(255 186 58 / 85%);
+  z-index: 8;
+}
+
+.targeting-svg-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 48;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.targeting-svg-layer[hidden] {
+  display: none;
+}
+
+.hs-targeting-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.hs-arrow-stream {
+  animation: fx-hs-stream-flow 0.65s linear infinite;
+}
+
+.hs-arrow-chevron {
+  animation: fx-hs-chevron-pulse 0.85s ease-in-out infinite;
+}
+
+.hs-reticle-spin {
+  animation: fx-hs-reticle-rotate 7s linear infinite;
+}
+
+.hs-reticle-spin.is-locked {
+  animation: fx-hs-reticle-rotate 3.2s linear infinite;
+}
+
+@keyframes fx-hs-stream-flow {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes fx-hs-chevron-pulse {
+  0%, 100% { opacity: 0.78; }
+  50% { opacity: 1; }
+}
+
+@keyframes fx-hs-reticle-rotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.targeting-banner {
+  position: relative;
+  z-index: 42;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  border: 2px solid #ffd866;
+  background: linear-gradient(180deg, rgb(124 26 18 / 95%) 0%, rgb(58 10 8 / 96%) 100%);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 72%), 0 0 18px rgb(255 110 64 / 52%);
+  color: #fff5d6;
+  animation: fx-crownforge-loot-pop 0.22s ease-out forwards;
+}
+
+.targeting-banner[hidden] {
+  display: none;
+}
+
+.targeting-banner-pulse {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffdd66;
+  box-shadow: 0 0 10px #ffdd66;
+  flex-shrink: 0;
+}
+
+.targeting-banner-title {
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffe384;
+  white-space: nowrap;
+}
+
+.targeting-banner-text {
+  font-size: 12.5px;
+  color: #fff5df;
+}
+
+.targeting-cancel-btn {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 212 128 / 60%);
+  background: rgb(30 10 6 / 88%);
+  color: #ffe7a6;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+@keyframes fx-crownforge-target-pulse {
+  0%, 100% { transform: scale(1.04); }
+  50% { transform: scale(1.1); }
+}
+
+/* Player Buffs / Relics Strip on bottom HUD */
+.player-buffs-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+  max-width: 240px;
+}
+
+.player-buffs-row[hidden] {
+  display: none;
+}
+
+.player-buff-pill {
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgb(94 230 144 / 58%);
+  background: rgb(14 44 26 / 90%);
+  color: #c2ffd6;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.player-buff-pill.is-relic {
+  border-color: rgb(255 212 104 / 68%);
+  background: rgb(62 34 10 / 92%);
+  color: #ffe8a6;
+}
+
+/* Inline Golden Amber Icon (unified everywhere, zero blue diamonds) */
+.ow-amber-inline-ico {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+  display: inline-block;
+  margin: 0 2px;
+}
+
+/* Animated Victory 3-Star Medallions & Reward Showcase */
+.gameover-star-medals {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: 4px 0 6px;
+}
+
+.gameover-star-medals[hidden] {
+  display: none;
+}
+
+.gm-star-medal {
+  font-size: 36px;
+  line-height: 1;
+  color: rgb(120 96 68 / 45%);
+  transform: scale(0.86);
+}
+
+.gm-star-medal.is-lit {
+  color: #ffd854;
+  text-shadow: 0 0 18px rgb(255 206 64 / 88%), 0 3px 6px rgb(46 16 4 / 92%);
+  animation: fx-crownforge-star-pop 0.52s cubic-bezier(0.2, 1.35, 0.35, 1) forwards;
+}
+
+.gm-star-medal.is-lit[data-medal-idx="2"] {
+  animation-delay: 0.16s;
+}
+
+.gm-star-medal.is-lit[data-medal-idx="3"] {
+  animation-delay: 0.32s;
+}
+
+@keyframes fx-crownforge-star-pop {
+  0% { transform: scale(0.2) rotate(-25deg); opacity: 0; }
+  65% { transform: scale(1.28) rotate(6deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+.gameover-reward-showcase {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 6px auto 8px;
+  max-width: 540px;
+}
+
+.gameover-reward-showcase[hidden] {
+  display: none;
+}
+
+.gm-reward-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1.5px solid #ffd868;
+  background: linear-gradient(180deg, rgb(92 48 12 / 92%) 0%, rgb(38 16 6 / 95%) 100%);
+  color: #fff3ca;
+  font-size: 12.5px;
+  font-weight: 800;
+  animation: fx-crownforge-loot-pop 0.42s ease-out forwards;
+}
+
+.gm-reward-pill.is-unlock {
+  border-color: #6ef09c;
+  background: linear-gradient(180deg, rgb(22 86 46 / 92%) 0%, rgb(10 38 22 / 95%) 100%);
+  color: #dcffe8;
+}
+
+/* Overworld Backpack / Inventory Modal */
+.ow-bag-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.ow-fixed-deck-note {
+  margin: 6px 0 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid rgb(242 198 108 / 38%);
+  background: rgb(42 20 10 / 72%);
+  color: #edd5a8;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ow-fixed-deck-note[hidden] {
+  display: none;
+}
+
+.ow-bag-amber-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1.5px solid rgb(246 196 84 / 58%);
+  background: linear-gradient(180deg, rgb(76 38 12 / 86%) 0%, rgb(30 12 6 / 92%) 100%);
+}
+
+.ow-bag-amber-ico {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+
+.ow-bag-amber-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ow-bag-amber-meta strong {
+  font-size: 17px;
+  color: #ffde73;
+}
+
+.ow-bag-amber-meta p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #f0dbba;
+}
+
+.ow-bag-shards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.ow-bag-shard-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgb(180 142 86 / 34%);
+  background: rgb(24 10 6 / 84%);
+  opacity: 0.52;
+}
+
+.ow-bag-shard-card.is-owned {
+  opacity: 1;
+  border-color: #ffe078;
+  background: linear-gradient(180deg, rgb(86 48 12 / 82%) 0%, rgb(32 14 8 / 92%) 100%);
+}
+
+.ow-bag-shard-ico {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.ow-bag-shard-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ow-bag-shard-meta strong {
+  font-size: 12px;
+  color: #fff2ce;
+}
+
+.ow-bag-shard-meta span {
+  font-size: 10.5px;
+  color: #d6bc8e;
+}
+
+.ow-bag-hint-note {
+  margin: -6px 0 0;
+  font-size: 12px;
+  color: #dfc496;
+}
+
+.ow-bag-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px;
+}
+
+.ow-bag-card-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 9px;
+  border: 1px solid rgb(228 178 82 / 42%);
+  background: rgb(26 10 6 / 86%);
+  text-align: center;
+}
+
+.ow-bag-card-item img {
+  width: 82px;
+  height: 114px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.ow-bag-card-item strong {
+  font-size: 11px;
+  color: #fff0cb;
+}
+
+.ow-bag-card-item span {
+  font-size: 10px;
+  color: #d4b686;
+}
+
+.ow-bag-items-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.ow-bag-item-card {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgb(216 168 78 / 42%);
+  background: rgb(28 11 7 / 88%);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ow-bag-item-card strong {
+  font-size: 13px;
+  color: #ffe38f;
+}
+
+.ow-bag-item-card span {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #ebd6b2;
+}
+
 
 
 

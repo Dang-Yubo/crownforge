@@ -38,6 +38,7 @@ import {
   getPodById,
   getRelicById,
   getStageById,
+  getStageLoadoutMode,
   getStageStarObjectives,
   getStageStarRewards,
   getStagesByChapter,
@@ -91,7 +92,7 @@ const STAGE_KIND_LABEL: Readonly<Record<StageKind, string>> = {
   standard: '标准',
   environment: '地貌',
   unlock: '奇遇',
-  minigame: '破框玩法',
+  minigame: '奇趣试炼',
   elite: '精英',
   puzzle: '残局秘锁',
   boss: '首领 Boss',
@@ -100,7 +101,7 @@ const STAGE_KIND_LABEL: Readonly<Record<StageKind, string>> = {
 const SYSTEM_UNLOCK_LABEL: Readonly<Record<SystemUnlockId, string>> = {
   'codex-lore': '《熔炉秘典》世界观与金印',
   'amber-workshop': '蝰蜳琥珀工坊 + 圣物槽 1',
-  'arcade-hall': '秘境试炼馆（小游戏/残局速玩）',
+  'arcade-hall': '秘境试炼馆（奇趣试炼与残局挑战）',
   'pod-tuner': '单卡微调台 + 60珀秘库盲匣',
   'relic-slot-2': '圣物槽 2 + 2× 量子加速',
   'relic-awaken': '圣物觉醒铭刻',
@@ -251,6 +252,9 @@ export function installOverworldHud(
   const drawerStarGoalsEl = part<HTMLElement>('ow-drawer-star-goals');
   const drawerRewardsEl = part<HTMLElement>('ow-drawer-rewards');
   const drawerLoadoutEl = part<HTMLElement>('ow-drawer-loadout');
+  const drawerLoadoutLabelEl = part<HTMLElement>('ow-drawer-loadout-label');
+  const drawerSyncBtnEl = part<HTMLButtonElement>('ow-drawer-sync-btn');
+  const drawerFixedNoteEl = part<HTMLElement>('ow-drawer-fixed-note');
   const drawerSlotsEl = part<HTMLElement>('ow-drawer-slots');
   const drawerPodPoolEl = part<HTMLElement>('ow-drawer-pod-pool');
   const drawerRelicsLblEl = part<HTMLElement>('ow-drawer-relics-lbl');
@@ -338,9 +342,27 @@ export function installOverworldHud(
   const starroadMilestonesEl = part<HTMLElement>('ow-starroad-milestones');
   const starroadChestsEl = part<HTMLElement>('ow-starroad-chests');
 
+  // Modal 5: Player Backpack / Inventory
+  const bagModalEl = part<HTMLElement>('ow-bag-modal');
+  const bagAmberValEl = part<HTMLElement>('ow-bag-amber-val');
+  const bagAmberHintEl = part<HTMLElement>('ow-bag-amber-hint');
+  const bagShardsEl = part<HTMLElement>('ow-bag-shards');
+  const bagCardsHintEl = part<HTMLElement>('ow-bag-cards-hint');
+  const bagCardsEl = part<HTMLElement>('ow-bag-cards');
+  const bagItemsEl = part<HTMLElement>('ow-bag-items');
+
   const resolveAsset = (rel: string): string => {
     const r = ui.resourceUrl(rel);
     return r.ok ? r.value : rel;
+  };
+  const amberIconUrl = resolveAsset('images/icon-amber.svg');
+  const makeAmberIcon = (): HTMLImageElement => {
+    const img = doc.createElement('img');
+    img.className = 'ow-amber-inline-ico';
+    img.src = amberIconUrl;
+    img.alt = '';
+    img.setAttribute('aria-hidden', 'true');
+    return img;
   };
   const cardArtUrl = (num: string): string => resolveAsset(`images/cards/${num}.webp`);
   const houseIconUrl = (h: HouseId): string => resolveAsset(HOUSE_ICON[h]);
@@ -838,7 +860,7 @@ export function installOverworldHud(
 
   const syncCurrentLoadoutToMyDecks = () => {
     const save = loadCampaignSave();
-    const dummyStage = getStageById('2-1');
+    const dummyStage = getStageById('2-2');
     const built = buildPlayerArchonDeckForStage(save, dummyStage);
     if (built.houses.length < 3 || built.cards.length !== 36) {
       showToast('需集齐 3 个不同势力的势力舱（36 张）方可同步至「我的卡组」！（通关 2-1 解锁第 3 势力）');
@@ -935,12 +957,15 @@ export function installOverworldHud(
       const pill = doc.createElement('span');
       pill.className = 'ow-star-reward-pill' + (tierClaimed ? ' is-claimed' : '');
       if (obj.star === 1) {
-        pill.textContent = tierClaimed ? `✓ 首通已领` : `首通 +${rewSpec.star1Amber}💎`;
+        if (tierClaimed) pill.textContent = '✓ 首通已领';
+        else pill.append(doc.createTextNode(`首通 +${rewSpec.star1Amber}`), makeAmberIcon());
       } else if (obj.star === 2) {
-        pill.textContent = tierClaimed ? `✓ 二星已领` : `二星 +${rewSpec.star2Amber}💎`;
+        if (tierClaimed) pill.textContent = '✓ 二星已领';
+        else pill.append(doc.createTextNode(`二星 +${rewSpec.star2Amber}`), makeAmberIcon());
       } else {
         const cardNote = rewSpec.star3BonusCard ? ` +「${getCardByNumber(rewSpec.star3BonusCard).name}」` : '';
-        pill.textContent = tierClaimed ? `✓ 精通已领` : `三星 +${rewSpec.star3Amber}💎${cardNote}`;
+        if (tierClaimed) pill.textContent = '✓ 精通已领';
+        else pill.append(doc.createTextNode(`三星 +${rewSpec.star3Amber}`), makeAmberIcon(), doc.createTextNode(cardNote));
       }
 
       row.append(left, pill);
@@ -976,13 +1001,62 @@ export function installOverworldHud(
     }
     drawerRewardsEl.replaceChildren(...rewardChips);
 
-    // Inline PvZ 3-Pod Quick Picker for pod-assembly stages
-    const showLoadout = stage.playerDeckMode === 'pod-assembly';
+    // Inline Pod Quick Picker for customizable 2-pod (1-7 / 2-1) and 3-pod (2-2+) stages
+    const loadoutMode = getStageLoadoutMode(stage);
+    const showLoadout = loadoutMode !== 'fixed';
     drawerLoadoutEl.hidden = !showLoadout;
+    drawerFixedNoteEl.hidden = showLoadout;
+    if (!showLoadout) {
+      drawerFixedNoteEl.textContent =
+        stage.kind === 'tutorial'
+          ? '📜 本关为固定教学预设卡组（不读取势力舱库配置）'
+          : stage.kind === 'puzzle'
+            ? '🧩 本关为固定残局预设卡组（不读取势力舱库配置）'
+            : '🎲 本关为专属试炼预设卡组（不读取势力舱库配置）';
+    }
     if (showLoadout) {
+      const slotCount = loadoutMode === '2-pod' ? 2 : 3;
+      drawerLoadoutLabelEl.textContent =
+        loadoutMode === '2-pod'
+          ? '出战双势编组（取前 2 槽 · 点击下方切换）'
+          : '出战三势编组（点击下方势力舱切换）';
+      drawerSyncBtnEl.hidden = loadoutMode !== '3-pod';
+
+      // Build the exact pods that will actually enter battle for this stage
+      const effectiveDeck = buildPlayerArchonDeckForStage(save, stage);
+      const effectivePods: string[] = [];
+      const seenH = new Set<HouseId>();
+      for (const pid of save.activeLoadoutPodIds) {
+        if (effectivePods.length >= slotCount) break;
+        try {
+          const pod = getPodById(pid);
+          if (!seenH.has(pod.houseId)) {
+            seenH.add(pod.houseId);
+            effectivePods.push(pod.id);
+          }
+        } catch {
+          // ignore
+        }
+      }
+      if (effectivePods.length < slotCount && stage.fixedPlayerPods) {
+        for (const pid of stage.fixedPlayerPods) {
+          if (effectivePods.length >= slotCount) break;
+          try {
+            const pod = getPodById(pid);
+            if (!seenH.has(pod.houseId)) {
+              seenH.add(pod.houseId);
+              effectivePods.push(pod.id);
+            }
+          } catch {
+            // ignore
+          }
+        }
+      }
+      void effectiveDeck;
+
       const slotNodes: HTMLElement[] = [];
-      for (let i = 0; i < 3; i += 1) {
-        const pid = save.activeLoadoutPodIds[i];
+      for (let i = 0; i < slotCount; i += 1) {
+        const pid = effectivePods[i];
         const slot = doc.createElement('div');
         if (pid) {
           try {
@@ -1010,7 +1084,7 @@ export function installOverworldHud(
       const poolBtns = unlockedPods.map((pod) => {
         const b = doc.createElement('button');
         b.type = 'button';
-        b.className = 'ow-quick-pod-btn' + (save.activeLoadoutPodIds.includes(pod.id) ? ' active' : '');
+        b.className = 'ow-quick-pod-btn' + (effectivePods.includes(pod.id) ? ' active' : '');
         b.setAttribute('data-pod-id', pod.id);
         const img = doc.createElement('img');
         img.src = houseIconUrl(pod.houseId);
@@ -1221,9 +1295,15 @@ export function installOverworldHud(
       bonusBreakdown.push(`${rewardResult.isFirstClear ? '首通' : '重玩'} +${rewardResult.baseAmber}`);
       if (rewardResult.star2BonusAmber > 0) bonusBreakdown.push(`二星赏金 +${rewardResult.star2BonusAmber}`);
       if (rewardResult.star3BonusAmber > 0) bonusBreakdown.push(`三星精通 +${rewardResult.star3BonusAmber}`);
-      addChip(`💎 +${rewardResult.earnedAmber} 晶化琥珀（${bonusBreakdown.join(' · ')}）`);
+      const amberRewardChip = doc.createElement('span');
+      amberRewardChip.className = 'ow-reward-chip';
+      amberRewardChip.append(
+        makeAmberIcon(),
+        doc.createTextNode(`+${rewardResult.earnedAmber} 晶化琥珀（${bonusBreakdown.join(' · ')}，已存入行囊）`),
+      );
+      chips.push(amberRewardChip);
       if (rewardResult.newlyGrantedBonusCard) {
-        addChip(`🃏 三星秘藏单卡：「${getCardByNumber(rewardResult.newlyGrantedBonusCard).name}」已入库`, true);
+        addChip(`🃏 三星秘藏单卡：「${getCardByNumber(rewardResult.newlyGrantedBonusCard).name}」已收入行囊`, true);
       }
       if (rewardResult.newlyUnlockedPodId) {
         try {
@@ -1267,6 +1347,7 @@ export function installOverworldHud(
       setModalOpen(workshopModalEl, false);
       setModalOpen(arcadeModalEl, false);
       setModalOpen(starroadModalEl, false);
+      setModalOpen(bagModalEl, false);
 
       battleUi.startCampaignStage(stage, playerDeck, (result: CampaignBattleResult) => {
         callbacks.showOverworld();
@@ -1450,9 +1531,15 @@ export function installOverworldHud(
         } else {
           const lockLbl = doc.createElement('span');
           lockLbl.className = 'ow-tier-tag';
-          lockLbl.textContent = pod.unlockSource === 'shop'
-            ? `工坊 ${pod.shopPrice}💎${pod.requiredStars ? ` · 需${pod.requiredStars}★` : ''}`
-            : `通关 ${pod.unlockStageId ?? '主线'} 解锁`;
+          if (pod.unlockSource === 'shop') {
+            lockLbl.append(
+              doc.createTextNode(`工坊 ${pod.shopPrice}`),
+              makeAmberIcon(),
+              doc.createTextNode(pod.requiredStars ? ` · 需${pod.requiredStars}★` : ''),
+            );
+          } else {
+            lockLbl.textContent = `通关 ${pod.unlockStageId ?? '主线'} 解锁`;
+          }
           acts.append(lockLbl);
         }
 
@@ -1541,7 +1628,11 @@ export function installOverworldHud(
   /* ==================== Modal 2: Ekwidon Gluk Amber Workshop ==================== */
   const renderWorkshopModal = () => {
     const save = loadCampaignSave();
-    shopSubtitleEl.textContent = `「等价交换，童叟无欺！」· 当前持有 💎 ${save.crystalAmber} 晶化琥珀`;
+    shopSubtitleEl.replaceChildren(
+      doc.createTextNode('「等价交换，童叟无欺！」· 当前持有 '),
+      makeAmberIcon(),
+      doc.createTextNode(` ${save.crystalAmber} 晶化琥珀`),
+    );
     for (const btn of shopTabBtns) {
       btn.classList.toggle('active', btn.getAttribute('data-shop-tab') === shopModalTab);
     }
@@ -1773,10 +1864,12 @@ export function installOverworldHud(
         acts.className = 'ow-card-actions';
         const rew = doc.createElement('span');
         rew.className = 'ow-tier-tag';
-        rew.textContent =
-          info.stars >= 3
-            ? `重玩 +${st.repeatRewardAmber}💎`
-            : `满三星 +${rewSpec.total3StarAmber}💎${rewSpec.star3BonusCard ? ` +「${getCardByNumber(rewSpec.star3BonusCard).name}」` : ''}`;
+        if (info.stars >= 3) {
+          rew.append(doc.createTextNode(`重玩 +${st.repeatRewardAmber}`), makeAmberIcon());
+        } else {
+          const cardNote = rewSpec.star3BonusCard ? ` +「${getCardByNumber(rewSpec.star3BonusCard).name}」` : '';
+          rew.append(doc.createTextNode(`满三星 +${rewSpec.total3StarAmber}`), makeAmberIcon(), doc.createTextNode(cardNote));
+        }
         const playBtn = doc.createElement('button');
         playBtn.type = 'button';
         playBtn.className = 'ow-btn ow-btn-gold';
@@ -1912,6 +2005,131 @@ export function installOverworldHud(
     starroadChestsEl.replaceChildren(...chestCards);
   };
 
+  /* ==================== Modal 5: Player Backpack / Inventory ==================== */
+  const CROWN_SHARD_SPECS: ReadonlyArray<{
+    readonly houseId: HouseId;
+    readonly name: string;
+    readonly unlockStageId: string;
+    readonly lockedHint: string;
+    readonly ownedNote: string;
+  }> = [
+    { houseId: 'untamed', name: '狂兽碎片', unlockStageId: '1-7', lockedHint: '尚未收集 · 隐匿于翡翠林海深处', ownedNote: '已收入行囊 · 翡翠林海净化后托付' },
+    { houseId: 'brobnar', name: '蛮族碎片', unlockStageId: '2-7', lockedHint: '尚未收集 · 传闻沉睡于碎岩熔谷', ownedNote: '已收入行囊 · 苍穹火山口龙焰重锻' },
+    { houseId: 'logos', name: '逻机碎片', unlockStageId: '4-5', lockedHint: '尚未收集 · 传闻封存于量子学院', ownedNote: '已收入行囊 · 时空奇点由故友交还' },
+    { houseId: 'mars', name: '火星碎片', unlockStageId: '5-7', lockedHint: '尚未收集 · 传闻坠落于赤星停泊港', ownedNote: '已收入行囊 · 自佐格旗舰主炮取回' },
+    { houseId: 'dis', name: '冥府碎片', unlockStageId: '6-7', lockedHint: '尚未收集 · 传闻沉没于冥火断崖', ownedNote: '已收入行囊 · 自深渊王座夺回' },
+    { houseId: 'shadows', name: '暗影碎片', unlockStageId: '7-7', lockedHint: '尚未收集 · 线索指向雾港黑市', ownedNote: '已收入行囊 · 历经波折终自云端夺回' },
+    { houseId: 'sanctum', name: '圣堂碎片', unlockStageId: '8-3', lockedHint: '尚未收集 · 传闻供奉于云端圣殿极巅', ownedNote: '已收入行囊 · 熔炉尖塔绝顶归位' },
+  ];
+
+  const STORY_KEY_ITEMS: ReadonlyArray<{
+    readonly stageId: string;
+    readonly title: string;
+    readonly desc: string;
+  }> = [
+    { stageId: '1-1', title: '暗金弧形残片（胸口底座）', desc: '你苏醒时嵌在衣领下的神秘残片，会随七大势力本源碎片产生共鸣。' },
+    { stageId: '1-4', title: '穿越自助机 · 备用相位环', desc: '在翡翠藏库最底层翻出的黄铜电容，刻着「致未来的我」的潦草字迹。' },
+    { stageId: '3-7', title: '逻机地下专列钥匙 & 圣堂加密铜盘', desc: '老布鲁诺交出的地底铁轨钥匙，附带圣堂追杀「破表先生」的截获密电。' },
+    { stageId: '5-3', title: '圣堂欺诈录音 & 星轨跃迁电容', desc: '星盟「量子号」黑匣里的欺诈铁证，以及修复穿越自助机急需的跃迁元件。' },
+    { stageId: '6-3', title: '凝时黑砂', desc: '自断链祭坛夺回的最后一块时空元件，助时间旅行者彻底补全穿越自助机。' },
+  ];
+
+  const renderBagModal = () => {
+    const save = loadCampaignSave();
+    const hasWorkshop = save.unlockedSystems.includes('amber-workshop');
+    const hasTuner = save.unlockedSystems.includes('pod-tuner');
+
+    bagAmberValEl.textContent = `晶化琥珀 × ${save.crystalAmber}`;
+    bagAmberHintEl.textContent = hasWorkshop
+      ? '【蝰蜳琥珀工坊】已开启！点击顶栏「蝰蜳工坊」即可消费晶化琥珀换购 14 件远古圣物、传奇势力舱与秘库盲匣。'
+      : '每次通关与达成三星小目标都会获得晶化琥珀并安全存放在此。推进至第 2 章 2-3 开启【蝰蜳琥珀工坊】后，即可用它换购强力远古圣物与传奇势力舱！';
+
+    // 7 Crown Shards rack (spoiler-free hints while uncollected!)
+    const shardNodes = CROWN_SHARD_SPECS.map((sp) => {
+      const owned = Boolean(save.clearedStages[sp.unlockStageId]);
+      const card = doc.createElement('div');
+      card.className = 'ow-bag-shard-card' + (owned ? ' is-owned' : '');
+      const ico = doc.createElement('img');
+      ico.className = 'ow-bag-shard-ico';
+      ico.src = houseIconUrl(sp.houseId);
+      ico.alt = sp.name;
+      const meta = doc.createElement('div');
+      meta.className = 'ow-bag-shard-meta';
+      const title = doc.createElement('strong');
+      title.textContent = owned ? `✓ ${sp.name}` : `🔒 ${sp.name}`;
+      const sub = doc.createElement('span');
+      sub.textContent = owned ? sp.ownedNote : sp.lockedHint;
+      meta.append(title, sub);
+      card.append(ico, meta);
+      return card;
+    });
+    bagShardsEl.replaceChildren(...shardNodes);
+
+    // Bonus single cards (3-star mastery / Star Road / Vault Crates)
+    bagCardsHintEl.textContent = hasTuner
+      ? `【单卡微调台】已开启（共收录 ${save.ownedBonusCards.length} 张秘藏/盲匣单卡），可在「势力舱库 → 单卡微调台」自由换入卡组！`
+      : `通过精英/残局/首领 3★ 精通或【星冕之路】获得的稀有单卡会暂存于此（当前 ${save.ownedBonusCards.length} 张）。推进至第 4 章 4-3 解锁【单卡微调台】后即可自由编入你的势力舱！`;
+
+    if (save.ownedBonusCards.length === 0) {
+      const empty = doc.createElement('p');
+      empty.className = 'ow-card-desc';
+      empty.textContent = '暂未收录秘藏单卡——达成 8★ 星冕里程碑或精英/首领关 3★ 精通即可获得稀有单卡！';
+      bagCardsEl.replaceChildren(empty);
+    } else {
+      const counts = new Map<string, number>();
+      for (const n of save.ownedBonusCards) counts.set(n, (counts.get(n) ?? 0) + 1);
+      const cardNodes = [...counts.entries()].map(([num, qty]) => {
+        const c = getCardByNumber(num);
+        const box = doc.createElement('div');
+        box.className = 'ow-bag-card-item';
+        const img = doc.createElement('img');
+        img.src = cardArtUrl(num);
+        img.alt = c.name;
+        const nm = doc.createElement('strong');
+        nm.textContent = qty > 1 ? `${c.name} ×${qty}` : c.name;
+        const sub = doc.createElement('span');
+        sub.textContent = `${c.house} · ${c.type}`;
+        box.append(img, nm, sub);
+        return box;
+      });
+      bagCardsEl.replaceChildren(...cardNodes);
+    }
+
+    // Owned Relics + Story Key Items
+    const itemNodes: HTMLElement[] = [];
+    const awakenedIds = getAwakenedRelicIds(save);
+    for (const rid of save.ownedRelicIds) {
+      try {
+        const r = getRelicById(rid);
+        const eq = save.equippedRelicIds.includes(rid);
+        const aw = awakenedIds.includes(rid);
+        const card = doc.createElement('div');
+        card.className = 'ow-bag-item-card';
+        const nm = doc.createElement('strong');
+        nm.textContent = `${r.iconGlyph} 远古圣物：${r.name}${aw ? ' ✦觉醒' : ''}${eq ? '（已装备）' : ''}`;
+        const desc = doc.createElement('span');
+        desc.textContent = aw ? r.awakenedDescription : r.description;
+        card.append(nm, desc);
+        itemNodes.push(card);
+      } catch {
+        // ignore
+      }
+    }
+    for (const ki of STORY_KEY_ITEMS) {
+      if (ki.stageId === '1-1' || Boolean(save.clearedStages[ki.stageId])) {
+        const card = doc.createElement('div');
+        card.className = 'ow-bag-item-card';
+        const nm = doc.createElement('strong');
+        nm.textContent = `📜 旅途遗物：${ki.title}`;
+        const desc = doc.createElement('span');
+        desc.textContent = ki.desc;
+        card.append(nm, desc);
+        itemNodes.push(card);
+      }
+    }
+    bagItemsEl.replaceChildren(...itemNodes);
+  };
+
   const renderAllOverworld = () => {
     const save = loadCampaignSave();
     const prog = computeProgressSummary(save);
@@ -1923,6 +2141,7 @@ export function installOverworldHud(
     if (!workshopModalEl.hidden) renderWorkshopModal();
     if (!arcadeModalEl.hidden) renderArcadeModal();
     if (!starroadModalEl.hidden) renderStarroadModal();
+    if (!bagModalEl.hidden) renderBagModal();
   };
 
   /* ==================== Illustrated Map Pointer Drag, Wheel Zoom & Hover ==================== */
@@ -2041,12 +2260,15 @@ export function installOverworldHud(
       target === podsModalEl ||
       target === workshopModalEl ||
       target === arcadeModalEl ||
-      target === starroadModalEl
+      target === starroadModalEl ||
+      target === bagModalEl
     ) {
       setModalOpen(podsModalEl, false);
       setModalOpen(workshopModalEl, false);
       setModalOpen(arcadeModalEl, false);
       setModalOpen(starroadModalEl, false);
+      setModalOpen(bagModalEl, false);
+      setModalOpen(bagModalEl, false);
       return;
     }
 
@@ -2151,6 +2373,11 @@ export function installOverworldHud(
       renderArcadeModal();
       return;
     }
+    if (action === 'ow-open-bag') {
+      setModalOpen(bagModalEl, true);
+      renderBagModal();
+      return;
+    }
     if (action === 'ow-open-starroad') {
       setModalOpen(starroadModalEl, true);
       renderStarroadModal();
@@ -2166,6 +2393,8 @@ export function installOverworldHud(
       setModalOpen(workshopModalEl, false);
       setModalOpen(arcadeModalEl, false);
       setModalOpen(starroadModalEl, false);
+      setModalOpen(bagModalEl, false);
+      setModalOpen(bagModalEl, false);
       renderAllOverworld();
       return;
     }
@@ -2439,6 +2668,7 @@ export function installOverworldHud(
       setModalOpen(workshopModalEl, false);
       setModalOpen(arcadeModalEl, false);
       setModalOpen(starroadModalEl, false);
+      setModalOpen(bagModalEl, false);
       mapZoom = MIN_MAP_ZOOM;
       targetZoom = MIN_MAP_ZOOM;
       mapPanX = 0;
