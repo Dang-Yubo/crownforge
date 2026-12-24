@@ -1249,7 +1249,7 @@ export function installOverworldHud(
     drawerBountyTrackEl.replaceChildren(...bountyNodes);
 
     const lootCards: HTMLElement[] = [];
-    const buildPodLootCard = (pod: HousePod, kickerText: string, actionText: string): HTMLElement => {
+    const buildPodLootCard = (pod: HousePod, kickerText: string): HTMLElement => {
       const card = doc.createElement('button');
       card.type = 'button';
       card.className =
@@ -1274,18 +1274,14 @@ export function installOverworldHud(
       title.textContent = pod.name;
       body.append(kicker, title);
 
-      const act = doc.createElement('span');
-      act.className = 'ow-loot-action';
-      act.textContent = actionText;
-
-      card.append(orb, body, act);
+      card.append(orb, body);
       return card;
     };
 
     if (stage.unlockPodId) {
       try {
         const pod = getPodById(stage.unlockPodId);
-        lootCards.push(buildPodLootCard(pod, '首通直领 · 势力舱', '看牌表 ▸'));
+        lootCards.push(buildPodLootCard(pod, '首通直领 · 势力舱'));
       } catch {
         // ignore
       }
@@ -1296,7 +1292,6 @@ export function installOverworldHud(
           buildPodLootCard(
             shopPod,
             `工坊解锁 · ${TIER_LABEL[shopPod.tier]}势力舱`,
-            '看牌表 ▸',
           ),
         );
       }
@@ -1321,11 +1316,7 @@ export function installOverworldHud(
         title.textContent = shopRelic.name;
         body.append(kicker, title);
 
-        const act = doc.createElement('span');
-        act.className = 'ow-loot-action';
-        act.textContent = '悬停详览';
-
-        card.append(orb, body, act);
+        card.append(orb, body);
         lootCards.push(card);
       }
     }
@@ -1361,8 +1352,8 @@ export function installOverworldHud(
       const slotCount = loadoutMode === '2-pod' ? 2 : 3;
       drawerLoadoutLabelEl.textContent =
         loadoutMode === '2-pod'
-          ? '出战双势编组（点击牌组看牌表与配置）'
-          : '出战三势编组（点击牌组看牌表与配置）';
+          ? '出战双势编组'
+          : '出战三势编组';
       drawerSyncBtnEl.hidden = loadoutMode !== '3-pod';
 
       // Build the exact pods that will actually enter battle for this stage
