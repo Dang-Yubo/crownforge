@@ -9908,41 +9908,197 @@
   opacity: 0.88;
 }
 
-/* In-Battle Top Live 3-Star Progress Capsule */
+/* In-Battle Top Compact Victory Goals Trigger Pill (Hover reveals all 3 star conditions) */
 .battle-star-goals {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 8px;
+  padding: 4px 11px;
   border-radius: 999px;
-  border: 1px solid rgb(228 178 78 / 46%);
-  background: rgb(20 8 5 / 88%);
+  border: 1.5px solid rgb(238 190 84 / 68%);
+  background: linear-gradient(180deg, rgb(68 30 12 / 94%) 0%, rgb(32 12 7 / 96%) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 234 176 / 28%), 0 2px 8px rgb(0 0 0 / 45%);
+  color: #ffe8a6;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 11.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  cursor: pointer;
   margin-right: 4px;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease;
 }
 
-.battle-star-chip {
+.battle-star-goals[hidden] {
+  display: none;
+}
+
+.battle-star-goals:hover {
+  border-color: #fff2b2;
+  box-shadow: 0 0 14px rgb(255 204 76 / 45%);
+  transform: translateY(-1px);
+}
+
+.bsg-stars {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 7px;
+  gap: 1px;
+  letter-spacing: 0.02em;
+  font-size: 12px;
+}
+
+.bsg-star {
+  color: #7c6444;
+}
+
+.bsg-star.is-lit {
+  color: #ffd859;
+  text-shadow: 0 0 6px rgb(255 208 68 / 65%);
+}
+
+/* Unified Floating Hover Popover for In-Battle Victory Goals, Player Buffs & Boss Buffs */
+.battle-hud-tip {
+  position: absolute;
+  z-index: 95;
+  width: min(320px, calc(100% - 24px));
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 2px solid #f4c664;
+  background: linear-gradient(180deg, rgb(48 19 10 / 98%) 0%, rgb(20 7 5 / 98%) 100%);
+  box-shadow: 0 14px 36px rgb(0 0 0 / 85%), 0 0 20px rgb(255 196 72 / 26%);
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.battle-hud-tip[hidden] {
+  display: none;
+}
+
+.bht-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.bht-title {
+  color: #ffe696;
+  font-size: 13.5px;
+  font-weight: 900;
+}
+
+.bht-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #ffd678;
+  padding: 1px 7px;
   border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #cfb488;
-  background: rgb(42 18 10 / 72%);
-  border: 1px solid rgb(180 138 76 / 28%);
+  border: 1px solid rgb(255 208 92 / 42%);
+  background: rgb(255 196 66 / 14%);
   white-space: nowrap;
 }
 
-.battle-star-chip.is-met {
-  color: #fff6cf;
-  border-color: #ffd863;
-  background: linear-gradient(180deg, rgb(118 72 12 / 86%) 0%, rgb(62 32 8 / 90%) 100%);
+.bht-tag[hidden] {
+  display: none;
 }
 
-.battle-star-chip.is-failed {
-  color: #d68b80;
-  border-color: rgb(196 86 72 / 45%);
+.bht-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #fbebd0;
+}
+
+.bht-desc[hidden] {
+  display: none;
+}
+
+.bht-goals-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.bht-goals-list[hidden] {
+  display: none;
+}
+
+.bht-goal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgb(214 166 86 / 32%);
+  background: rgb(28 11 7 / 86%);
+}
+
+.bht-goal-row.is-met {
+  border-color: rgb(255 216 98 / 68%);
+  background: linear-gradient(90deg, rgb(92 54 12 / 64%) 0%, rgb(36 16 8 / 86%) 100%);
+}
+
+.bht-goal-row.is-failed {
+  border-color: rgb(214 96 80 / 48%);
+  opacity: 0.72;
+}
+
+.bht-goal-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.bht-goal-num {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1px solid rgb(208 164 96 / 52%);
+  background: rgb(20 8 5 / 92%);
+  color: #c8ae82;
+  font-size: 11px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.bht-goal-row.is-met .bht-goal-num {
+  border-color: #ffea9c;
+  background: linear-gradient(180deg, #f2be47 0%, #c47d15 100%);
+  color: #240b03;
+}
+
+.bht-goal-label {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: #f8e5c4;
+}
+
+.bht-goal-status {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #e6c687;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgb(255 216 122 / 12%);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.bht-goal-row.is-met .bht-goal-status {
+  color: #ffe68e;
+  background: rgb(255 204 68 / 22%);
+}
+
+.bht-goal-row.is-failed .bht-goal-status {
+  color: #f29d92;
+  background: rgb(214 82 68 / 20%);
 }
 
 .gameover-stars-breakdown {
@@ -10696,7 +10852,7 @@
 }
 
 .player-buff-pill {
-  padding: 1px 6px;
+  padding: 1px 7px;
   border-radius: 999px;
   border: 1px solid rgb(94 230 144 / 58%);
   background: rgb(14 44 26 / 90%);
@@ -10704,6 +10860,19 @@
   font-size: 10px;
   font-weight: 800;
   white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.player-buff-pill:hover,
+.boss-trait-pill:hover {
+  border-color: #fff0a8;
+  box-shadow: 0 0 10px rgb(255 212 96 / 45%);
+}
+
+.boss-trait-pill {
+  cursor: pointer;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
 .player-buff-pill.is-relic {
@@ -11222,6 +11391,225 @@
   font-size: 11px;
   color: #d6b682;
   text-align: center;
+}
+
+/* First-Clear Feature Unlock Golden Break-Lock Animation & Spotlight Tour */
+@keyframes owUnlockBurst {
+  0% {
+    transform: scale(0.92);
+    box-shadow: 0 0 0 0 rgb(255 218 92 / 95%), 0 0 24px rgb(255 196 64 / 85%);
+  }
+  45% {
+    transform: scale(1.1);
+    box-shadow: 0 0 0 18px rgb(255 218 92 / 0%), 0 0 38px rgb(255 210 78 / 95%);
+  }
+  100% {
+    transform: scale(1.04);
+    box-shadow: 0 0 0 3px #ffea8a, 0 0 26px rgb(255 204 72 / 88%);
+  }
+}
+
+.ow-unlock-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 54;
+  background: rgb(8 3 2 / 66%);
+  pointer-events: auto;
+}
+
+.ow-unlock-scrim.is-modal-layer {
+  z-index: 66;
+}
+
+.ow-unlock-scrim[hidden],
+.ow-unlock-popover[hidden] {
+  display: none;
+}
+
+.is-unlock-spotlight {
+  position: relative;
+  z-index: 56;
+  border-color: #fff4b2;
+  box-shadow:
+    0 0 0 3px #ffea8a,
+    0 0 26px rgb(255 204 72 / 90%);
+  transform: scale(1.04);
+}
+
+.ow-meta-overlay .is-unlock-spotlight {
+  z-index: 68;
+}
+
+.is-unlock-burst {
+  animation: owUnlockBurst 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ow-unlock-popover {
+  position: absolute;
+  z-index: 58;
+  width: 316px;
+  padding: 13px 15px;
+  border-radius: 13px;
+  border: 2px solid #f7ca68;
+  background: linear-gradient(180deg, #42190e 0%, #1e0a06 100%);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 85%), 0 0 24px rgb(255 198 72 / 34%);
+  color: #fff3d6;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+}
+
+.ow-topbar.has-unlock-spotlight {
+  z-index: 56;
+}
+
+.ow-topbar.has-unlock-spotlight .ow-btn:not(.is-unlock-spotlight),
+.ow-topbar.has-unlock-spotlight .ow-top-left {
+  opacity: 0.34;
+}
+
+.ow-meta-overlay.has-unlock-spotlight {
+  z-index: 68;
+}
+
+.ow-unlock-popover.is-modal-layer {
+  z-index: 72;
+}
+
+.ow-ut-arrow {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border: 8px solid transparent;
+  border-bottom-color: #f7ca68;
+}
+
+.ow-unlock-popover.is-above .ow-ut-arrow {
+  bottom: auto;
+  top: 100%;
+  border-bottom-color: transparent;
+  border-top-color: #f7ca68;
+}
+
+.ow-ut-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.ow-ut-title {
+  color: #ffe694;
+  font-size: 14.5px;
+  font-weight: 900;
+}
+
+.ow-ut-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgb(247 202 104 / 48%);
+  background: rgb(255 204 82 / 16%);
+  color: #ffdb78;
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.ow-ut-desc {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #faead0;
+}
+
+.ow-ut-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ow-ut-skip {
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid rgb(214 174 114 / 38%);
+  background: rgb(24 10 6 / 80%);
+  color: #cbb088;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ow-ut-skip:hover {
+  border-color: #f3c86c;
+  color: #fff0d0;
+}
+
+.ow-ut-next {
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1.5px solid #fff0ab;
+  background: linear-gradient(180deg, #efb139 0%, #bd7214 100%);
+  color: #260d03;
+  font-size: 12.5px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 45%);
+}
+
+.ow-ut-next:hover {
+  filter: brightness(1.08);
+}
+
+/* Star Trials Hall Rich Bounty Cards */
+.ow-trial-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ow-trial-bust-ring {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 2px solid #e7b556;
+  background: radial-gradient(circle at 50% 35%, #5b2514, #1b0805);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.ow-trial-bust {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
+.ow-trial-titles {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ow-trial-rew-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ow-arcade-card .ow-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ow-arcade-card .ow-card-actions button {
+  white-space: nowrap;
 }
 
 .ow-bag-body {

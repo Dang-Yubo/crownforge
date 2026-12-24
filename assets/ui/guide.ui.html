@@ -635,6 +635,16 @@
       </div>
     </div>
   </div>
+
+  <!-- Unified Instant Hover Popover for In-Battle Victory Goals, Player Buffs & Boss Traits -->
+  <div class="battle-hud-tip" data-ui-part="battle-hud-tip" hidden aria-hidden="true">
+    <div class="bht-head">
+      <strong class="bht-title" data-ui-part="bht-title"></strong>
+      <span class="bht-tag" data-ui-part="bht-tag"></span>
+    </div>
+    <p class="bht-desc" data-ui-part="bht-desc"></p>
+    <div class="bht-goals-list" data-ui-part="bht-goals-list" hidden></div>
+  </div>
   </div><!-- /.battle-stage-viewport -->
 
   <!-- Discard Pile Viewer & Interactive Discard Creature Selector Modal -->
@@ -1033,7 +1043,7 @@
         <span class="ow-lock-chip" data-ui-part="ow-workshop-lock">🔒 2-3</span>
       </button>
       <button type="button" class="ow-btn ow-btn-gold" data-ui-action="ow-open-arcade" data-ui-part="ow-arcade-btn">
-        <span>秘境试炼馆</span>
+        <span>星冕试炼馆</span>
         <span class="ow-lock-chip" data-ui-part="ow-arcade-lock">🔒 3-3</span>
       </button>
       <button type="button" class="ow-btn" data-ui-action="ow-open-lore">熔炉秘典</button>
@@ -1348,7 +1358,7 @@
     </div>
   </div>
 
-  <!-- Modal 3: 秘境试炼馆 (Arcade Hall, unlocked at 3-3) -->
+  <!-- Modal 3: 星冕试炼馆 (Exclusive Non-Main-Story Bounty & Master Trials, unlocked at 3-3) -->
   <div class="battle-overlay ow-meta-overlay" data-ui-part="ow-arcade-modal" hidden inert aria-hidden="true">
     <div class="chest ow-meta-box">
       <img class="corner tl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
@@ -1359,19 +1369,15 @@
         <header class="dl-header">
           <img class="modal-crown-icon" src="images/icon-story.svg" alt="" aria-hidden="true" />
           <div class="dl-head-titles">
-            <h3 class="dl-title">秘境试炼馆 · 奇趣试炼与残局秘锁</h3>
-            <span class="dl-meta">随主线进度自动收录全部已解锁的奇趣试炼与一回合残局，随时重温赢取晶珀</span>
+            <h3 class="dl-title">星冕试炼馆 · 专属悬赏与宗师试炼</h3>
+            <span class="dl-meta">独立于主线地图的复合机制高赏金挑战（3-3 启封首战，随总星数解封多首领联军）</span>
           </div>
           <button type="button" class="mini-ctrl-btn" data-ui-action="ow-modal-close">关闭</button>
         </header>
 
         <div class="ow-meta-body ow-arcade-body">
-          <div class="lore-section-head">★ 星冕宗师试炼（总星数解锁 · 60★ / 95★ / 130★）</div>
+          <div class="lore-section-head">★ 专属悬赏与宗师联军（启封即玩 · 40★ · 60★ · 95★ · 130★）</div>
           <div class="ow-arcade-grid" data-ui-part="ow-arcade-trials"></div>
-          <div class="lore-section-head">秘境奇趣试炼</div>
-          <div class="ow-arcade-grid" data-ui-part="ow-arcade-minigames"></div>
-          <div class="lore-section-head">建筑师残局秘锁</div>
-          <div class="ow-arcade-grid" data-ui-part="ow-arcade-puzzles"></div>
         </div>
       </div>
     </div>
@@ -1509,9 +1515,21 @@
       </div>
     </div>
   </div>
+  <!-- First-Clear Feature Unlock Spotlight Overlay (Workshop 2-3 & Star Trials Hall 3-3) -->
+  <div class="ow-unlock-scrim" data-ui-part="ow-unlock-scrim" hidden></div>
+  <div class="ow-unlock-popover" data-ui-part="ow-unlock-popover" hidden>
+    <span class="ow-ut-arrow" aria-hidden="true"></span>
+    <div class="ow-ut-head">
+      <strong class="ow-ut-title" data-ui-part="ow-ut-title"></strong>
+      <span class="ow-ut-badge" data-ui-part="ow-ut-badge">新启封</span>
+    </div>
+    <p class="ow-ut-desc" data-ui-part="ow-ut-desc"></p>
+    <div class="ow-ut-actions">
+      <button type="button" class="ow-ut-skip" data-ui-action="ow-ut-skip">跳过</button>
+      <button type="button" class="ow-ut-next" data-ui-action="ow-ut-next" data-ui-part="ow-ut-next">进入看看 ▸</button>
+    </div>
+  </div>
 </section>
-
-<!-- Shared Curated Rulebook Modal (Accessible from Main Menu Settings & In-Battle Rules) -->
 <div class="battle-overlay rulebook-overlay" data-ui-part="rulebook-modal" hidden inert aria-hidden="true">
   <div class="chest rulebook-box">
     <img class="corner tl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />

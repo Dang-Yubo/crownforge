@@ -142,8 +142,13 @@ export const BROBNAR_HANDLERS: Record<string, CardHandler> = {
   // 010 搜刮尸体: 打出：本回合剩余时间内，每次1个敌方生物被摧毁，你获得1琥魄。
   '010': {
     onPlay(api, state, side) {
-      state.players[side].lootBodiesCount += 1;
-      api.addLog(state, side, '「搜刮尸体」生效：本回合每次摧毁敌方生物，额外获得 1 琥珀！', 'amber');
+      const stacks = api.addTurnEffect(state, side, 'loot-bodies');
+      api.addLog(
+        state,
+        side,
+        `「搜刮尸体」生效${stacks > 1 ? `（当前叠加 ×${stacks}）` : ''}：本回合每次摧毁敌方生物，额外获得 ${stacks} 琥珀！`,
+        'amber',
+      );
     },
   },
 
@@ -277,8 +282,13 @@ export const BROBNAR_HANDLERS: Record<string, CardHandler> = {
   // 018 战歌: 打出：本回合剩余时间内，每次1个友方生物战斗，你获得1琥魄。
   '018': {
     onPlay(api, state, side) {
-      state.players[side].warsongCount += 1;
-      api.addLog(state, side, '「战歌」奏响：本回合每次友方生物发起战斗，额外获得 1 琥珀！', 'amber');
+      const stacks = api.addTurnEffect(state, side, 'warsong');
+      api.addLog(
+        state,
+        side,
+        `「战歌」奏响${stacks > 1 ? `（当前叠加 ×${stacks}）` : ''}：本回合每次友方生物发起战斗，额外获得 ${stacks} 琥珀！`,
+        'amber',
+      );
     },
   },
 
@@ -501,8 +511,13 @@ export const BROBNAR_HANDLERS: Record<string, CardHandler> = {
   // 041 地精搜刮者: 遁行。收获：本回合剩余时间内，每次1个敌方生物被摧毁，你获得1琥魄。
   '041': {
     onReap(api, state, side) {
-      state.players[side].lootBodiesCount += 1;
-      api.addLog(state, side, '「地精搜刮者」收获：本回合每次敌方生物被摧毁，获得 1 琥珀！', 'amber');
+      const stacks = api.addTurnEffect(state, side, 'loot-bodies');
+      api.addLog(
+        state,
+        side,
+        `「地精搜刮者」收获${stacks > 1 ? `（当前叠加 ×${stacks}）` : ''}：本回合每次敌方生物被摧毁，获得 ${stacks} 琥珀！`,
+        'amber',
+      );
     },
   },
 

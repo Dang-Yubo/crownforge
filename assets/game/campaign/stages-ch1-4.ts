@@ -988,7 +988,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
     chapter: 3,
     indexInChapter: 3,
     name: '秘境邀约 · 试炼馆开张',
-    subtitle: '解锁秘境试炼馆 · 随时重玩所有趣味小游戏',
+    subtitle: '解锁星冕试炼馆 · 开启主线之外的专属悬赏与宗师试炼',
     kind: 'unlock',
     difficulty: 5,
     playerDeckMode: 'pod-assembly',
@@ -1003,7 +1003,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
     star3RewardAmber: 30,
     unlockSystem: 'arcade-hall',
     starObjectives: [
-      { star: 1, label: '击败微笑的露丝开启秘境试炼馆', rule: { kind: 'win' } },
+      { star: 1, label: '击败微笑的露丝开启星冕试炼馆', rule: { kind: 'win' } },
       { star: 2, label: '本局累计使用生物（收获/战斗/异能）至少 6 次', rule: { kind: 'use-creatures-total-at-least', target: 6 } },
       { star: 3, label: '获胜时敌方琥珀池不超过 2 颗', rule: { kind: 'ai-amber-at-most', target: 2 } },
     ],
@@ -1018,8 +1018,8 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
         mistakeRate: 0.08,
       },
     },
-    summary: '击败巧舌如簧的秘境掌柜「微笑的露丝」，永久解锁【秘境试炼馆】，随时随地畅玩已发现的所有趣味模式并刷取晶珀！',
-    ruleFocusTag: '解锁秘境试炼馆',
+    summary: '击败巧舌如簧的秘境掌柜「微笑的露丝」，永久解锁【星冕试炼馆】，开启主线之外的专属悬赏与高难宗师试炼！',
+    ruleFocusTag: '解锁星冕试炼馆',
     prereqStageId: '3-2',
   },
   {

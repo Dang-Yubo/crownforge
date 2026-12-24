@@ -63,6 +63,19 @@ export interface ArtifactInPlay {
   effectiveHouse?: HouseId | null;
 }
 
+export type TurnEffectId =
+  | 'full-moon'
+  | 'crystal-hive'
+  | 'soft-landing'
+  | 'next-mars-ready'
+  | 'loot-bodies'
+  | 'warsong'
+  | 'library-access'
+  | 'charge-damage'
+  | 'take-hostages';
+
+export type TurnEffectMap = Partial<Record<TurnEffectId, number>>;
+
 export interface PlayerState {
   readonly side: PlayerSide;
   readonly deckName: string;
@@ -112,21 +125,15 @@ export interface PlayerState {
   forgedKeyLastTurn: boolean;
   creaturesPlayedLastTurn: number;
 
-  /** Per-turn temporary triggered effects (cleared at end of turn) */
-  fullMoonActive: boolean;
-  crystalHiveActive: boolean;
-  softLandingActive: boolean;
-  nextMarsReady: boolean;
+  /** Decoupled stackable per-turn triggered effects & consumable charges (cleared at end of turn) */
+  turnEffects: TurnEffectMap;
+
+  /** Non-stacking boolean/list per-turn state flags (cleared at end of turn) */
   warHorsemanActive: boolean;
-  lootBodiesCount: number;
-  warsongCount: number;
-  libraryAccessCount: number;
   dimensionDoorActive: boolean;
   phaseShiftRemaining: number;
   witchOfWildsUsedThisTurn: boolean;
-  chargeBonusCount: number;
   shieldOfJusticeActive: boolean;
-  takeHostagesCount: number;
   noElusiveThisTurn: boolean;
   cantPlayMoreCardsThisTurn: boolean;
   marsUsableRemaining: number;

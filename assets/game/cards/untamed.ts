@@ -53,8 +53,13 @@ export const UNTAMED_HANDLERS: Record<string, CardHandler> = {
   // 323 满月: 打出：本回合剩余时间内，每次你打出1个生物，你获得1琥魄。
   '323': {
     onPlay(api, state, side) {
-      state.players[side].fullMoonActive = true;
-      api.addLog(state, side, '「满月」升起：本回合每次打出生物获得 1 琥珀！', 'amber');
+      const stacks = api.addTurnEffect(state, side, 'full-moon');
+      api.addLog(
+        state,
+        side,
+        `「满月」升起${stacks > 1 ? `（当前叠加 ×${stacks}）` : ''}：本回合每次打出生物获得 ${stacks} 琥珀！`,
+        'amber',
+      );
     },
   },
 

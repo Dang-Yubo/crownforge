@@ -663,7 +663,7 @@ function applySpireAllyBlessing(api: CardEngineApi, state: BattleState, house: H
       for (const cr of p.battleline) {
         if (cr.card.houseId === 'mars') cr.exhausted = false;
       }
-      p.softLandingActive = true;
+      api.addTurnEffect(state, 'player', 'soft-landing');
       api.gainAmber(state, 'player', 1, '火星盟友赐福');
       return '火星赐福：重整友方火星生物、下张生物重整入场且 +1 琥珀';
     }

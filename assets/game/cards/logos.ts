@@ -140,8 +140,13 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
   // 115 图书馆通行证（勘误）: 打出：本回合剩余时间内，每次你打出另一张卡牌，抽取1张卡牌。清除图书馆通行证。
   '115': {
     onPlay(api, state, side) {
-      state.players[side].libraryAccessCount += 1;
-      api.addLog(state, side, '「图书馆通行证」启动并已被清除：本回合每打出另一张牌额外抽取 1 张牌！', 'info');
+      const stacks = api.addTurnEffect(state, side, 'library-access');
+      api.addLog(
+        state,
+        side,
+        `「图书馆通行证」启动并已被清除${stacks > 1 ? `（当前叠加 ×${stacks}）` : ''}：本回合每打出另一张牌额外抽取 ${stacks} 张牌！`,
+        'info',
+      );
     },
   },
 
@@ -304,9 +309,15 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
       }
       const top = p.deck.pop();
       if (top) {
-        api.emitDeckTopFx(state, side, top.card, 'play');
-        api.addLog(state, side, `「狂野虫洞」直接打出了牌库顶的「${top.card.name}」！`, 'info');
-        api.playCardDirectly(state, side, top, { free: true });
+        const played = api.playCardDirectly(state, side, top, { free: true });
+        if (played) {
+          api.emitDeckTopFx(state, side, top.card, 'play');
+          api.addLog(state, side, `「狂野虫洞」直接打出了牌库顶的「${top.card.name}」！`, 'info');
+        } else {
+          // Official Rule of Six / cannot-play FAQ: card remains on top of deck if it cannot be played
+          p.deck.push(top);
+          api.emitDeckTopFx(state, side, top.card, 'reveal');
+        }
       }
     },
   },
@@ -344,9 +355,14 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
       if (!top) return;
       if (top.card.houseId === choice) {
         p.deck.pop();
-        api.emitDeckTopFx(state, side, top.card, 'play');
-        api.addLog(state, side, `「混乱传送门」命中「${top.card.name}」，立即打出！`, 'info');
-        api.playCardDirectly(state, side, top, { free: true });
+        const played = api.playCardDirectly(state, side, top, { free: true });
+        if (played) {
+          api.emitDeckTopFx(state, side, top.card, 'play');
+          api.addLog(state, side, `「混乱传送门」命中「${top.card.name}」，立即打出！`, 'info');
+        } else {
+          p.deck.push(top);
+          api.emitDeckTopFx(state, side, top.card, 'reveal');
+        }
       } else {
         api.emitDeckTopFx(state, side, top.card, 'reveal');
         api.addLog(state, side, `「混乱传送门」展示了牌库顶「${top.card.name}」（${top.card.house}），未命中。`, 'info');

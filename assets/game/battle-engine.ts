@@ -17,6 +17,24 @@ import {
   type ScenarioRuntimeHooks,
 } from './battle-types.ts';
 import { getCardByNumber, type ArchonDeck } from './decks.ts';
+import {
+  canSatisfyRuleOfSix,
+  recordRuleOfSix,
+  resetRuleOfSix,
+} from './rule-of-six.ts';
+import {
+  addTurnEffect,
+  clearTurnEffects,
+  consumeTurnEffect,
+  createEmptyTurnEffects,
+  dispatchTurnEffectsOnCardPlayed,
+  dispatchTurnEffectsOnCreatureFought,
+  dispatchTurnEffectsOnCreaturePlayed,
+  dispatchTurnEffectsOnCreatureReaped,
+  dispatchTurnEffectsOnEnemyDestroyed,
+  getTurnEffectStacks,
+  type TurnEffectRuntimeHooks,
+} from './turn-effects.ts';
 
 export const HOUSE_NAMES_ZH: Record<HouseId, string> = Object.fromEntries(
   KEYFORGE_HOUSES.map((h) => [h.id, h.name]),
@@ -1017,9 +1035,7 @@ function notifyAnyCreatureDestroyed(
   // 010 搜刮尸体 / 041 地精搜刮者 on active player's turn when an enemy creature is destroyed
   if (ownerSide !== state.activeSide) {
     const activeP = state.players[state.activeSide];
-    if (activeP.lootBodiesCount > 0) {
-      gainAmber(state, state.activeSide, activeP.lootBodiesCount, '「搜刮尸体」战利品');
-    }
+    dispatchTurnEffectsOnEnemyDestroyed(turnEffectHooks, state, state.activeSide);
     // 025 颅骨堆 on active player's board: 1 friendly creature captures 1 Æmber
     const skullPiles = activeP.artifacts.filter((a) => a.card.number === '025').length;
     if (skullPiles > 0 && activeP.battleline.length > 0) {
@@ -1334,13 +1350,7 @@ function healCreature(cr: CreatureInPlay, maxAmount: number, state?: BattleState
   return healed;
 }
 
-export function canSatisfyRuleOfSix(state: BattleState, cardName: string): boolean {
-  return (state.ruleOfSixCounts[cardName] ?? 0) < 6;
-}
-
-function recordRuleOfSix(state: BattleState, cardName: string): void {
-  state.ruleOfSixCounts[cardName] = (state.ruleOfSixCounts[cardName] ?? 0) + 1;
-}
+export { canSatisfyRuleOfSix, getRuleOfSixCount, RULE_OF_SIX_LIMIT } from './rule-of-six.ts';
 
 export function isBlockedByFirstTurnRule(state: BattleState): boolean {
   if (state.matchConfig?.disableFirstTurnRule) return false;
@@ -1515,20 +1525,12 @@ function makeEmptyPlayerState(side: PlayerSide, deck: ArchonDeck): PlayerState {
     forgedKeyThisTurn: false,
     forgedKeyLastTurn: false,
     creaturesPlayedLastTurn: 0,
-    fullMoonActive: false,
-    crystalHiveActive: false,
-    softLandingActive: false,
-    nextMarsReady: false,
+    turnEffects: createEmptyTurnEffects(),
     warHorsemanActive: false,
-    lootBodiesCount: 0,
-    warsongCount: 0,
-    libraryAccessCount: 0,
     dimensionDoorActive: false,
     phaseShiftRemaining: 0,
     witchOfWildsUsedThisTurn: false,
-    chargeBonusCount: 0,
     shieldOfJusticeActive: false,
-    takeHostagesCount: 0,
     noElusiveThisTurn: false,
     cantPlayMoreCardsThisTurn: false,
     marsUsableRemaining: 0,
@@ -1971,7 +1973,7 @@ export function beginTurnStep1(state: BattleState): void {
   state.activeHouse = null;
   state.secondaryActiveHouse = null;
   state.pending = null;
-  state.ruleOfSixCounts = {};
+  resetRuleOfSix(state);
   state.lastForgedEvent = null;
 
   // Promote next-turn locks into this turn's active locks
@@ -2269,6 +2271,12 @@ function commitPlayHandCard(
   const oppSide = otherSide(side);
   const opp = state.players[oppSide];
 
+  // Rule of Six applies to EVERY card play — including direct/free plays from deck, archive, or discard!
+  if (!canSatisfyRuleOfSix(state, inst.card.name)) {
+    addLog(state, side, `受「六次规则」限制，本回合无法第 7 次打出「${inst.card.name}」！`, 'info');
+    return false;
+  }
+
   if (inst.card.type === '生物') {
     const blLimit = getBattlelineLimit(state, side);
     if (blLimit <= 0) return false;
@@ -2288,9 +2296,9 @@ function commitPlayHandCard(
         p.phaseShiftRemaining -= 1;
       }
     }
-    recordRuleOfSix(state, inst.card.name);
     if (state.turn === 1 && side === state.firstPlayer) state.turn1CardsPlayedOrDiscarded += 1;
   }
+  recordRuleOfSix(state, inst.card.name);
 
   // 285 海关: playing an artifact pays 1 Æmber to opponent
   if (inst.card.type === '神器' && opp.artifacts.some((a) => a.card.number === '285') && p.amber > 0) {
@@ -2328,11 +2336,7 @@ function commitPlayHandCard(
     gainAmber(state, side, card.amber, undefined, { fromKind: 'card-play', sourceUid: inst.uid });
   }
 
-  // 115 图书馆通行证: draw 1 card whenever you play another card this turn!
-  if (p.libraryAccessCount > 0 && card.number !== '115') {
-    const drawn = drawCards(state, side, p.libraryAccessCount);
-    if (drawn > 0) addLog(state, side, `「图书馆通行证」触发：抽取 ${drawn} 张牌！`, 'info');
-  }
+  dispatchTurnEffectsOnCardPlayed(turnEffectHooks, state, side, card);
 
   if (card.type === '生物') {
     const blLimit = getBattlelineLimit(state, side);
@@ -2342,18 +2346,17 @@ function commitPlayHandCard(
       removeCreatureFromPlay(state, side, opposite, 'hand');
     }
 
-    const readyByMars = card.houseId === 'mars' && p.nextMarsReady;
-    if (readyByMars) p.nextMarsReady = false;
+    const readyByMars = card.houseId === 'mars' && consumeTurnEffect(p, 'next-mars-ready');
+    const readyBySoftLanding = !readyByMars && consumeTurnEffect(p, 'soft-landing');
     const readyBySpeedSigil =
       p.creaturesPlayedThisTurn === 0 &&
       (p.artifacts.some((a) => a.card.number === '293') || opp.artifacts.some((a) => a.card.number === '293'));
     const enterReady =
       Boolean(state.matchConfig?.creaturesEnterReady) ||
-      p.softLandingActive ||
+      readyBySoftLanding ||
       readyByMars ||
       readyBySpeedSigil ||
       card.number === '311';
-    if (p.softLandingActive) p.softLandingActive = false;
 
     const entersStunned = card.number === '191' || card.number === '205' || card.number === '206';
     const creature: CreatureInPlay = {
@@ -2381,10 +2384,7 @@ function commitPlayHandCard(
     state.fxQueue.push({ kind: 'summon', uid: creature.uid, side, cardType: '生物' });
 
     // Trigger enter-play & creature-played listeners!
-    if (p.fullMoonActive) {
-      const gained = gainAmber(state, side, 1, '「满月」效果');
-      if (side === 'player' && gained > 0) ensureMatchStats(state).creatureBonusAmberTriggers += 1;
-    }
+    dispatchTurnEffectsOnCreaturePlayed(turnEffectHooks, state, side, creature);
     // 367 猎手森巫: each time you play another creature, gain 1 Æmber
     const witches = p.battleline.filter((c) => c.uid !== creature.uid && c.card.number === '367').length;
     if (witches > 0) {
@@ -2420,11 +2420,6 @@ function commitPlayHandCard(
         }
       }
     }
-    // 214 冲锋陷阵: each creature you play deals 2 damage to an enemy creature
-    if (p.chargeBonusCount > 0 && opp.battleline.length > 0 && p.battleline.includes(creature)) {
-      engineApi.promptCreature(state, side, creature.uid, '冲锋陷阵', opp.battleline, '214', 'charge-2', '「冲锋陷阵」：选择造成 2 点伤害的敌方生物');
-    }
-
     if (p.battleline.includes(creature)) {
       const stunBefore = snapshotStunned(state);
       const fxStart = state.fxQueue.length;
@@ -2438,8 +2433,7 @@ function commitPlayHandCard(
   }
 
   if (card.type === '神器') {
-    const enterReady = p.softLandingActive;
-    if (p.softLandingActive) p.softLandingActive = false;
+    const enterReady = consumeTurnEffect(p, 'soft-landing');
     const art: ArtifactInPlay = {
       uid: inst.uid,
       card,
@@ -2682,7 +2676,7 @@ export function reapWithCreature(state: BattleState, side: PlayerSide, uid: stri
   }
 
   // 182 水晶蜂城: +1 Æmber whenever any creature reaps
-  if (p.crystalHiveActive) gainAmber(state, side, 1, '「水晶蜂城」收获加成', { fromKind: 'reap', sourceUid: cr.uid });
+  dispatchTurnEffectsOnCreatureReaped(turnEffectHooks, state, side, cr);
 
   // 133 光谱隧道掘进机: draw 1 card on reap
   if (cr.tempFlankAndDrawReapThisTurn) {
@@ -2779,6 +2773,7 @@ function resolveFight(state: BattleState, attackerSide: PlayerSide, attacker: Cr
       state.fxQueue.push({ kind: 'deck-top-fx', side: attackerSide, cardNumber: top.card.number, cardName: top.card.name, mode: 'discard' });
       if (isHouseActive(state, top.card.houseId)) {
         attacker.exhausted = true;
+        recordRuleOfSix(state, attacker.card.name);
         addLog(state, attackerSide, `「闪避法印」触发！弃掉牌库顶「${top.card.name}」属于当前势力，「${attacker.card.name}」战斗被取消！`, 'info');
         return;
       }
@@ -2795,10 +2790,7 @@ function resolveFight(state: BattleState, attackerSide: PlayerSide, attacker: Cr
   consumeOffHouseUseAllowance(state, attackerSide, attacker.card.houseId);
   recordRuleOfSix(state, attacker.card.name);
 
-  // 018 战歌: gain 1 Æmber whenever a friendly creature fights
-  if (p.warsongCount > 0) gainAmber(state, attackerSide, p.warsongCount, '「战歌」战斗激励');
-  // 226 扣押人质: whenever a friendly creature fights, it captures 1 Æmber
-  if (p.takeHostagesCount > 0) captureAmber(state, attackerSide, attacker, p.takeHostagesCount);
+  dispatchTurnEffectsOnCreatureFought(turnEffectHooks, state, attackerSide, attacker);
 
   state.fxQueue.push({
     kind: 'fight-clash',
@@ -3176,21 +3168,13 @@ export function endTurn(state: BattleState): void {
     if (h?.onTurnEnd) h.onTurnEnd(engineApi, state, side, cr);
   }
 
-  // Clear per-turn active modifiers
-  p.fullMoonActive = false;
-  p.crystalHiveActive = false;
-  p.softLandingActive = false;
-  p.nextMarsReady = false;
+  // Clear per-turn active modifiers (single decoupled call clears ALL stackable turnEffects!)
+  clearTurnEffects(p);
   p.warHorsemanActive = false;
-  p.lootBodiesCount = 0;
-  p.warsongCount = 0;
-  p.libraryAccessCount = 0;
   p.dimensionDoorActive = false;
   p.phaseShiftRemaining = 0;
   p.witchOfWildsUsedThisTurn = false;
-  p.chargeBonusCount = 0;
   p.shieldOfJusticeActive = false;
-  p.takeHostagesCount = 0;
   p.noElusiveThisTurn = false;
   p.cantPlayMoreCardsThisTurn = false;
   p.marsUsableRemaining = 0;
@@ -3311,6 +3295,8 @@ const engineApi: CardEngineApi = {
   sideLabel,
   isAutomated: isAutomatedSide,
   addLog,
+  addTurnEffect: (state, side, effectId, stacks = 1) => addTurnEffect(state.players[side], effectId, stacks),
+  getTurnEffectStacks: (state, side, effectId) => getTurnEffectStacks(state.players[side], effectId),
   shuffle,
   isOnFlank,
   getNeighbors,
@@ -3466,7 +3452,12 @@ const engineApi: CardEngineApi = {
       }
     };
 
-    // Step 2: Check whether this creature can legally trigger a fight right now
+    // Step 2: Check whether this creature can legally trigger a fight right now (Rule of Six: "cannot" beats "must"!)
+    if (!canSatisfyRuleOfSix(state, cr.card.name)) {
+      addLog(state, side, `「${cr.card.name}」已重整，但受「六次规则」限制本回合无法再次战斗，保持重整状态。`, 'info');
+      triggerChainedNext();
+      return;
+    }
     const targets = p.cantFightThisTurn ? [] : getEligibleFightTargets(state, side, cr);
     if (targets.length === 0) {
       // Cannot fight -> stay READY (exhausted = false); player can still use it normally if it matches active house!
@@ -3478,6 +3469,7 @@ const engineApi: CardEngineApi = {
     if (cr.stunned) {
       cr.stunned = false;
       cr.exhausted = true;
+      recordRuleOfSix(state, cr.card.name);
       addLog(state, side, `「${cr.card.name}」重整后尝试战斗，改为解除击晕并横置。`, 'info');
       triggerChainedNext();
       return;
@@ -3553,7 +3545,12 @@ const engineApi: CardEngineApi = {
     return cr;
   },
   useArtifactAsController(state, actorSide, _artSide, art) {
+    if (!canSatisfyRuleOfSix(state, art.card.name)) {
+      addLog(state, actorSide, `受「六次规则」限制，本回合无法再次借用「${art.card.name}」！`, 'info');
+      return;
+    }
     art.exhausted = true;
+    recordRuleOfSix(state, art.card.name);
     const h = getCardHandler(art.card.number);
     if (h?.onArtifactAction) {
       addLog(state, actorSide, `${sideLabel(actorSide)}借用了神器「${art.card.name}」的效果！`, 'info');
@@ -3842,4 +3839,17 @@ const engineApi: CardEngineApi = {
       extra,
     };
   },
+};
+
+const turnEffectHooks: TurnEffectRuntimeHooks = {
+  gainAmber,
+  captureAmber,
+  drawCards,
+  addLog,
+  recordCreatureBonusAmberTrigger(state, side, count) {
+    if (side === 'player') {
+      ensureMatchStats(state).creatureBonusAmberTriggers += count;
+    }
+  },
+  engineApi,
 };

@@ -1378,12 +1378,89 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
 ];
 
 /* ============================================================================
- * BONUS STAR MASTER TRIALS (`trial-1` .. `trial-3`)
- * Hosted inside the Arcade Hall (`秘境试炼馆`), unlocked by high Total Stars
- * (`60★` / `95★` / `130★`) without altering the 52 world-map pins!
+ * EXCLUSIVE STAR BOUNTY & MASTER TRIALS (`trial-0`, `trial-0b`, `trial-1`..`trial-3`)
+ * Hosted exclusively inside the Star Trials Hall (`星冕试炼馆`, unlocked at 3-3):
+ * - `trial-0`: Immediately playable upon clearing 3-3 (0 extra stars)
+ * - `trial-0b`: 40★ | `trial-1`: 60★ | `trial-2`: 95★ | `trial-3`: 130★
  * ============================================================================ */
 
 export const MASTER_TRIAL_STAGES: readonly StageConfig[] = [
+  {
+    id: 'trial-0',
+    chapter: 3,
+    indexInChapter: 7,
+    isMasterTrial: true,
+    name: '星冕初试 · 林海熔谷双霸悬赏',
+    subtitle: '3-3 启封即玩 · 熔岩落石联军悬赏',
+    kind: 'elite',
+    difficulty: 5,
+    playerDeckMode: 'pod-assembly',
+    enemyName: '蘑菇人 & 吐火者',
+    enemyTitle: '星冕悬赏 · 古林炎炮联军',
+    enemyPortraitCard: '362',
+    enemyBustId: 'bust-mushroom',
+    enemyHouses: ['untamed', 'brobnar', 'logos'],
+    enemyCards: [...UNTAMED_WILD, ...BROBNAR_WAR, ...LOGOS_SCIENCE],
+    firstRewardAmber: 60,
+    repeatRewardAmber: 24,
+    star2RewardAmber: 30,
+    star3RewardAmber: 40,
+    star3BonusCard: '031',
+    starObjectives: [
+      { star: 1, label: '赢得星冕初试悬赏胜利', rule: { kind: 'win' } },
+      { star: 2, label: '在战斗中累计击败至少 4 名敌军', rule: { kind: 'destroy-enemies-in-fight-at-least', target: 4 } },
+      { star: 3, label: '在第 17 回合内获胜或敌方王冠 ≤ 1', rule: { kind: 'win-within-turns-or-ai-crowns', maxTurns: 17, maxAiCrowns: 1 } },
+    ],
+    matchConfig: {
+      stageId: 'trial-0',
+      stageName: '星冕初试 · 林海熔谷双霸悬赏',
+      environmentId: 'volcanic-rockfall',
+      playerBoons: { startAmber: 1 },
+      bossTraits: { stunImmune: true },
+      aiProfile: { tier: 'adept', archetype: 'aggro', mistakeRate: 0.08 },
+    },
+    summary: '3-3 启封即可挑战的专属悬赏战！在熔岩落石中正面迎战狂兽古林与蛮族火炮联军！',
+    ruleFocusTag: '启封即玩 · 熔岩落石 + 联军悬赏',
+    prereqStageId: '3-3',
+  },
+  {
+    id: 'trial-0b',
+    chapter: 4,
+    indexInChapter: 7,
+    isMasterTrial: true,
+    requiredStars: 40,
+    name: '星冕进阶 · 雾港黑市暗影赌局',
+    subtitle: '40 ★ 专属悬赏 · 黑市暗税 + 窃珀对决',
+    kind: 'elite',
+    difficulty: 7,
+    playerDeckMode: 'pod-assembly',
+    enemyName: '小刀麦克 & 老鼠麦格达',
+    enemyTitle: '星冕悬赏 · 雾港暗巷双煞',
+    enemyPortraitCard: '302',
+    enemyBustId: 'bust-mack',
+    enemyHouses: ['shadows', 'logos', 'brobnar'],
+    enemyCards: [...SHADOWS_RAID, ...LOGOS_SCIENCE, ...BROBNAR_WAR],
+    firstRewardAmber: 75,
+    repeatRewardAmber: 28,
+    star2RewardAmber: 35,
+    star3RewardAmber: 50,
+    star3BonusCard: '302',
+    starObjectives: [
+      { star: 1, label: '赢得雾港暗影赌局胜利', rule: { kind: 'win' } },
+      { star: 2, label: '本局累计窃取或抢占至少 3 颗琥珀', rule: { kind: 'steal-or-capture-at-least', target: 3 } },
+      { star: 3, label: '获胜时敌方已铸王冠不超过 1 枚', rule: { kind: 'ai-crowns-at-most', target: 1 } },
+    ],
+    matchConfig: {
+      stageId: 'trial-0b',
+      stageName: '星冕进阶 · 雾港黑市暗影赌局',
+      environmentId: 'blackmarket-tax',
+      bossTraits: { stunImmune: true, maxStealPerTurn: 3 },
+      aiProfile: { tier: 'elite', archetype: 'steal', mistakeRate: 0.05 },
+    },
+    summary: '40 ★ 解封的高危黑市赌局！在黑市暗税压迫下与雾港刺客双煞正面周旋！',
+    ruleFocusTag: '40★ 悬赏 · 黑市暗税 + 窃珀攻防',
+    prereqStageId: '3-3',
+  },
   {
     id: 'trial-1',
     chapter: 2,
@@ -1401,10 +1478,10 @@ export const MASTER_TRIAL_STAGES: readonly StageConfig[] = [
     enemyBustId: 'bust-dragon',
     enemyHouses: ['brobnar', 'untamed', 'sanctum'],
     enemyCards: [...BROBNAR_WAR, ...UNTAMED_WILD, ...SANCTUM_SHIELD, '037', '038', '346', '362', '345', '009'],
-    firstRewardAmber: 150,
-    repeatRewardAmber: 45,
-    star2RewardAmber: 60,
-    star3RewardAmber: 90,
+    firstRewardAmber: 90,
+    repeatRewardAmber: 32,
+    star2RewardAmber: 40,
+    star3RewardAmber: 60,
     star3BonusCard: '037',
     starObjectives: [
       { star: 1, label: '赢得星冕试炼 I 胜利', rule: { kind: 'win' } },
@@ -1441,10 +1518,10 @@ export const MASTER_TRIAL_STAGES: readonly StageConfig[] = [
     enemyBustId: 'bust-bruno',
     enemyHouses: ['shadows', 'logos', 'dis'],
     enemyCards: [...SHADOWS_RAID, ...LOGOS_TIME, ...DIS_CHAINS_ELITE, '307', '295', '273', '145', '154', '075'],
-    firstRewardAmber: 220,
-    repeatRewardAmber: 60,
-    star2RewardAmber: 90,
-    star3RewardAmber: 130,
+    firstRewardAmber: 110,
+    repeatRewardAmber: 38,
+    star2RewardAmber: 50,
+    star3RewardAmber: 70,
     star3BonusCard: '273',
     starObjectives: [
       { star: 1, label: '赢得星冕试炼 II 胜利', rule: { kind: 'win' } },
@@ -1481,10 +1558,10 @@ export const MASTER_TRIAL_STAGES: readonly StageConfig[] = [
     enemyBustId: 'bust-horsemen',
     enemyHouses: ['sanctum', 'dis', 'mars'],
     enemyCards: [...SANCTUM_HORSEMEN_BOSS, ...DIS_PITLORD_BOSS, ...MARS_ZORG_BOSS, ...BOSS_REINFORCE_8_3],
-    firstRewardAmber: 350,
-    repeatRewardAmber: 80,
-    star2RewardAmber: 150,
-    star3RewardAmber: 200,
+    firstRewardAmber: 140,
+    repeatRewardAmber: 45,
+    star2RewardAmber: 65,
+    star3RewardAmber: 95,
     star3BonusCard: '263',
     starObjectives: [
       { star: 1, label: '登顶统御神座击败三界至高联军', rule: { kind: 'win' } },

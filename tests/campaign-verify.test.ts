@@ -195,8 +195,8 @@ describe('Gate B · Campaign Pods & 52-Stage Structural Integrity', () => {
     expect(STAGE_DIALOGUES['8-3']?.victoryCutscene?.[0]?.image).toBe('images/story/cutscene-ch8-amber-rain.webp');
     expect(STAGE_DIALOGUES['1-1']?.preBattle.some((l) => Boolean(l.bustId && l.emotion))).toBe(true);
 
-    // Verify all 52 main stages + 3 Master Trials (55 total) have bespoke 3-star objectives & progressive rewards
-    expect(MASTER_TRIAL_STAGES).toHaveLength(3);
+    // Verify all 52 main stages + 5 exclusive Star Trials (57 total) have bespoke 3-star objectives & progressive rewards
+    expect(MASTER_TRIAL_STAGES).toHaveLength(5);
     for (const stage of [...ALL_CAMPAIGN_STAGES, ...MASTER_TRIAL_STAGES]) {
       expect(stage.starObjectives, `Stage ${stage.id} missing starObjectives`).toBeDefined();
       expect(stage.starObjectives).toHaveLength(3);
@@ -219,7 +219,7 @@ describe('Gate B · Campaign Pods & 52-Stage Structural Integrity', () => {
     expect(getStageById('2-7').requiredStars).toBe(20);
     expect(getStageById('8-1').requiredStars).toBe(105);
     expect(getStageById('8-3').requiredStars).toBe(115);
-    expect(MASTER_TRIAL_STAGES.map((t) => t.requiredStars)).toEqual([60, 95, 130]);
+    expect(MASTER_TRIAL_STAGES.map((t) => t.requiredStars)).toEqual([undefined, 40, 60, 95, 130]);
   });
 
   it('maintains macro difficulty progression and undulating relief valleys at X-4 minigames', () => {
@@ -1568,5 +1568,176 @@ describe('Gate B · Live Deterministic Simulation of ALL 6 Puzzles', () => {
     // After endTurn, Shield of Justice expires as per "本回合剩余时间内"
     endTurn(state);
     expect(state.players.player.shieldOfJusticeActive).toBe(false);
+  });
+
+  it('Decoupled TurnEffects stack properly: 2x Full Moon (#323), 2x Crystal Hive (#182), 2x Soft Landing (#177), 2x Charge (#214)', () => {
+    // 1. Two copies of Full Moon (#323) stack independently (+2 Æmber per creature played!)
+    const state = createStageBattle('1-7');
+    state.turn = 3;
+    chooseHouse(state, 'untamed');
+    state.players.player.amber = 0;
+    state.players.player.hand = [
+      { uid: 'fm-1', card: getCardByNumber('323'), owner: 'player' },
+      { uid: 'fm-2', card: getCardByNumber('323'), owner: 'player' },
+      { uid: 'cr-1', card: getCardByNumber('345'), owner: 'player' }, // Ancient Bear (0 printed amber)
+      { uid: 'cr-2', card: getCardByNumber('358'), owner: 'player' }, // Snufflegator (0 printed amber)
+    ];
+    expect(playHandCard(state, 'player', 'fm-1')).toBe(true);
+    expect(playHandCard(state, 'player', 'fm-2')).toBe(true);
+    const amberBeforeCreatures = state.players.player.amber; // Full Moon has 0 printed amber
+    expect(amberBeforeCreatures).toBe(0);
+
+    expect(playHandCard(state, 'player', 'cr-1', 'right')).toBe(true);
+    expect(state.players.player.amber).toBe(amberBeforeCreatures + 2); // Triggered TWICE!
+    expect(playHandCard(state, 'player', 'cr-2', 'right')).toBe(true);
+    expect(state.players.player.amber).toBe(amberBeforeCreatures + 4); // Triggered TWICE again!
+
+    // Clears cleanly at end of turn
+    endTurn(state);
+    expect(state.players.player.turnEffects).toEqual({});
+
+    // 2. Two copies of Soft Landing (#177) grant 2 consumable ready charges; 2x Crystal Hive (#182) grant +2 reap bonus!
+    const marsSt = createStageBattle('5-1');
+    if (marsSt.phase === 'mulligan') resolveMulligan(marsSt, false, 'player');
+    marsSt.turn = 3;
+    marsSt.players.player.artifacts.push(
+      { uid: 'hive-1', card: getCardByNumber('182'), owner: 'player', exhausted: false },
+      { uid: 'hive-2', card: getCardByNumber('182'), owner: 'player', exhausted: false },
+    );
+    chooseHouse(marsSt, 'mars');
+    marsSt.players.player.amber = 0;
+    marsSt.players.player.battleline = [];
+    const api = getEngineApi();
+    expect(useArtifactAction(marsSt, 'player', 'hive-1')).toBe(true);
+    expect(useArtifactAction(marsSt, 'player', 'hive-2')).toBe(true);
+
+    marsSt.players.player.hand = [
+      { uid: 'sl-1', card: getCardByNumber('177'), owner: 'player' },
+      { uid: 'sl-2', card: getCardByNumber('177'), owner: 'player' },
+      { uid: 'm-1', card: getCardByNumber('195'), owner: 'player' },
+      { uid: 'm-2', card: getCardByNumber('199'), owner: 'player' },
+      { uid: 'm-3', card: getCardByNumber('193'), owner: 'player' },
+    ];
+    expect(playHandCard(marsSt, 'player', 'sl-1')).toBe(true);
+    expect(playHandCard(marsSt, 'player', 'sl-2')).toBe(true);
+    expect(playHandCard(marsSt, 'player', 'm-1', 'right')).toBe(true);
+    expect(playHandCard(marsSt, 'player', 'm-2', 'right')).toBe(true);
+    expect(playHandCard(marsSt, 'player', 'm-3', 'right')).toBe(true);
+    expect(marsSt.players.player.battleline[0]!.exhausted).toBe(false); // 1st charge consumed
+    expect(marsSt.players.player.battleline[1]!.exhausted).toBe(false); // 2nd charge consumed
+    expect(marsSt.players.player.battleline[2]!.exhausted).toBe(true);  // no charges left!
+
+    const beforeReap = marsSt.players.player.amber;
+    expect(reapWithCreature(marsSt, 'player', 'm-2')).toBe(true);
+    expect(marsSt.players.player.amber).toBe(beforeReap + 3); // 1 base + 2 from 2x Crystal Hive!
+
+    // 3. Two copies of Charge! (#214) trigger 2 separate 2-damage strikes per creature played!
+    const sancSt = createStageBattle('7-1');
+    if (sancSt.phase === 'mulligan') resolveMulligan(sancSt, false, 'player');
+    sancSt.turn = 3;
+    sancSt.players.player.artifacts.push({ uid: 'sanc-anchor', card: getCardByNumber('235'), owner: 'player', exhausted: true });
+    chooseHouse(sancSt, 'sanctum');
+    sancSt.players.player.battleline = [];
+    sancSt.players.ai.battleline = [];
+    const enemy = api.putCreatureIntoPlay(sancSt, 'ai', { uid: 'ch-e1', card: getCardByNumber('037'), owner: 'ai' }, { ready: false })!;
+    sancSt.players.player.hand = [
+      { uid: 'chg-1', card: getCardByNumber('214'), owner: 'player' },
+      { uid: 'chg-2', card: getCardByNumber('214'), owner: 'player' },
+      { uid: 'k-1', card: getCardByNumber('239'), owner: 'player' },
+    ];
+    expect(playHandCard(sancSt, 'player', 'chg-1')).toBe(true);
+    expect(playHandCard(sancSt, 'player', 'chg-2')).toBe(true);
+    expect(playHandCard(sancSt, 'player', 'k-1', 'right')).toBe(true);
+    expect(sancSt.pending?.handlerCardNumber).toBe('214');
+    resolvePendingChoice(sancSt, enemy.uid);
+    expect(enemy.damage).toBe(2);
+    expect(sancSt.pending?.handlerCardNumber).toBe('214'); // 2nd Charge! stack prompts cleanly!
+    resolvePendingChoice(sancSt, enemy.uid);
+    expect(enemy.damage).toBe(4);
+    expect(sancSt.pending).toBeNull();
+  });
+
+  it('supports stacking Full Moon up to 6 times and strictly enforces Rule of Six across hand plays, free direct plays, and ready-and-fight', () => {
+    const state = createStageBattle('1-7');
+    state.turn = 3;
+    chooseHouse(state, 'untamed');
+    state.players.player.amber = 0;
+    state.players.player.battleline = [];
+    state.players.player.hand = Array.from({ length: 7 }, (_, i) => ({
+      uid: `fm-${i + 1}`,
+      card: getCardByNumber('323'),
+      owner: 'player' as const,
+    }));
+
+    // Plays 1..6 succeed and stack to 6!
+    for (let i = 1; i <= 6; i += 1) {
+      expect(playHandCard(state, 'player', `fm-${i}`)).toBe(true);
+    }
+    expect(state.players.player.turnEffects['full-moon']).toBe(6);
+
+    // 7th Full Moon from hand is strictly blocked by Rule of Six!
+    expect(playHandCard(state, 'player', 'fm-7')).toBe(false);
+    // 7th Full Moon via free direct play (e.g. Wild Wormhole) is ALSO strictly blocked by Rule of Six!
+    const api = getEngineApi();
+    expect(api.playCardDirectly(state, 'player', { uid: 'fm-free-7', card: getCardByNumber('323'), owner: 'player' }, { free: true })).toBe(false);
+    expect(state.players.player.turnEffects['full-moon']).toBe(6);
+
+    // Playing 2 creatures triggers all 6 active Full Moon stacks per creature (+6 each = +12 total, passive triggers do NOT violate Rule of Six!)
+    state.players.player.hand.push(
+      { uid: 'bear-a', card: getCardByNumber('345'), owner: 'player' },
+      { uid: 'bear-b', card: getCardByNumber('358'), owner: 'player' },
+    );
+    expect(playHandCard(state, 'player', 'bear-a', 'right')).toBe(true);
+    expect(state.players.player.amber).toBe(6);
+    expect(playHandCard(state, 'player', 'bear-b', 'right')).toBe(true);
+    expect(state.players.player.amber).toBe(12);
+
+    // Rule of Six also blocks readyAndFight on a creature already played/used 6 times this turn (stays ready!)
+    const bear = state.players.player.battleline[0]!;
+    state.ruleOfSixCounts[bear.card.name] = 6;
+    const dummyEnemy = api.putCreatureIntoPlay(state, 'ai', { uid: 'r6-enemy', card: getCardByNumber('351'), owner: 'ai' }, { ready: false })!;
+    expect(dummyEnemy).toBeTruthy();
+    bear.exhausted = true;
+    api.readyAndFight(state, 'player', bear);
+    expect(bear.exhausted).toBe(false); // Readied, but cannot fight a 7th time!
+    expect(state.pending).toBeNull();
+
+    // Wild Wormhole (#125) hitting a Rule-of-Six-blocked card leaves that card safely on top of deck (never vanishes!)
+    state.players.player.deck.push({ uid: 'fm-top-7', card: getCardByNumber('323'), owner: 'player' });
+    const deckLenBefore = state.players.player.deck.length;
+    state.players.player.hand.push({ uid: 'ww-1', card: getCardByNumber('125'), owner: 'player' });
+    expect(api.playCardDirectly(state, 'player', { uid: 'ww-direct', card: getCardByNumber('125'), owner: 'player' }, { free: true })).toBe(true);
+    expect(state.players.player.deck.length).toBe(deckLenBefore);
+    expect(state.players.player.deck[state.players.player.deck.length - 1]!.uid).toBe('fm-top-7');
+  });
+
+  it('Star Trials Hall hosts 5 exclusive non-main-story trials with trial-0 immediately playable after 3-3', () => {
+    expect(MASTER_TRIAL_STAGES.map((s) => s.id)).toEqual(['trial-0', 'trial-0b', 'trial-1', 'trial-2', 'trial-3']);
+    const store = new Map<string, string>();
+    const prevDesc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => { store.set(k, v); },
+        removeItem: (k: string) => { store.delete(k); },
+      },
+    });
+    try {
+      const save = loadCampaignSave();
+      expect(getStageUnlockStatus(save, getStageById('trial-0')).unlocked).toBe(false);
+
+      // Clearing 3-3 unlocks arcade-hall AND immediately unlocks trial-0 (0 extra stars required!)
+      const c33 = recordStageClear(getStageById('3-3'), 7, 3, 1);
+      expect(c33.newlyUnlockedSystem).toBe('arcade-hall');
+      expect(getStageUnlockStatus(c33.save, getStageById('trial-0')).unlocked).toBe(true);
+      // Replay of 3-3 does NOT re-trigger newlyUnlockedSystem (first clear only!)
+      const replay33 = recordStageClear(getStageById('3-3'), 6, 3, 0);
+      expect(replay33.newlyUnlockedSystem).toBeNull();
+      // 40★ trial-0b stays locked until 40★ reached
+      expect(getStageUnlockStatus(replay33.save, getStageById('trial-0b')).unlocked).toBe(false);
+    } finally {
+      if (prevDesc) Object.defineProperty(globalThis, 'localStorage', prevDesc);
+    }
   });
 });

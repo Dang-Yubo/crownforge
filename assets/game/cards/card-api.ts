@@ -6,6 +6,7 @@ import type {
   CreatureInPlay,
   PendingChoice,
   PlayerSide,
+  TurnEffectId,
 } from '../battle-types.ts';
 
 export interface PromptOptions {
@@ -28,6 +29,9 @@ export interface CardEngineApi {
   sideLabel(side: PlayerSide): string;
   isAutomated(state: BattleState, side: PlayerSide): boolean;
   addLog(state: BattleState, side: PlayerSide | 'system', text: string, tone?: 'forge' | 'combat' | 'amber' | 'info'): void;
+  /** Add stack(s) of a decoupled per-turn triggered effect or consumable charge (always stacks cleanly!). */
+  addTurnEffect(state: BattleState, side: PlayerSide, effectId: TurnEffectId, stacks?: number): number;
+  getTurnEffectStacks(state: BattleState, side: PlayerSide, effectId: TurnEffectId): number;
   shuffle<T>(arr: T[]): void;
   isOnFlank(battleline: readonly CreatureInPlay[], index: number): boolean;
   getNeighbors(battleline: readonly CreatureInPlay[], creature: CreatureInPlay): CreatureInPlay[];

@@ -480,7 +480,9 @@ export const DIS_HANDLERS: Record<string, CardHandler> = {
         const idx = p.discard.findIndex((c) => c.uid === choice);
         if (idx >= 0) {
           const [inst] = p.discard.splice(idx, 1);
-          if (inst) api.playCardDirectly(state, side, inst, { free: true });
+          if (inst && !api.playCardDirectly(state, side, inst, { free: true })) {
+            p.discard.push(inst);
+          }
         }
       }
     },

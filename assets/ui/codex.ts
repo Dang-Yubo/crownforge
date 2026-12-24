@@ -173,8 +173,8 @@ const CAMEO_LORE_ENTRIES: readonly CameoLoreEntry[] = [
     nameEn: 'Unfathomable',
     cameoStageId: '3-3',
     figure: '深渊潮汐石碑 · 暗海遗响',
-    lore: '潜藏于无尽暗海之下的深海秘族。一块渗出幽蓝海雾的潮汐石碑现身黑市拍卖台，平息其低语后开启了雾港地下的秘境试炼馆。',
-    rewardNote: '3-3 开启秘境试炼馆',
+    lore: '潜藏于无尽暗海之下的深海秘族。一块渗出幽蓝海雾的潮汐石碑现身黑市拍卖台，平息其低语后开启了雾港地下的星冕试炼馆。',
+    rewardNote: '3-3 开启星冕试炼馆',
   },
   {
     id: 'cameo-geistoid',

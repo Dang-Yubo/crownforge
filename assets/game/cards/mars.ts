@@ -306,8 +306,13 @@ export const MARS_HANDLERS: Record<string, CardHandler> = {
   // 177 软着陆: 打出：你本回合打出的下一个生物或神器以重整状态入场。
   '177': {
     onPlay(api, state, side) {
-      state.players[side].softLandingActive = true;
-      api.addLog(state, side, '「软着陆」生效：本回合下一个打出的生物或神器将以重整状态入场！', 'info');
+      const stacks = api.addTurnEffect(state, side, 'soft-landing');
+      api.addLog(
+        state,
+        side,
+        `「软着陆」生效${stacks > 1 ? `（剩余 ${stacks} 次）` : ''}：本回合下一个打出的生物或神器将以重整状态入场！`,
+        'info',
+      );
     },
   },
 
@@ -401,8 +406,13 @@ export const MARS_HANDLERS: Record<string, CardHandler> = {
   '182': {
     hasAction: true,
     onArtifactAction(api, state, side) {
-      state.players[side].crystalHiveActive = true;
-      api.addLog(state, side, '「水晶蜂城」启动：本回合每次收获额外获得 1 琥珀！', 'amber');
+      const stacks = api.addTurnEffect(state, side, 'crystal-hive');
+      api.addLog(
+        state,
+        side,
+        `「水晶蜂城」启动${stacks > 1 ? `（当前叠加 ×${stacks}）` : ''}：本回合每次收获额外获得 ${stacks} 琥珀！`,
+        'amber',
+      );
     },
   },
 
@@ -555,8 +565,13 @@ export const MARS_HANDLERS: Record<string, CardHandler> = {
   // 190 比利匹普: 收获：你本回合打出的下一个火星生物以重整状态入场。
   '190': {
     onReap(api, state, side) {
-      state.players[side].nextMarsReady = true;
-      api.addLog(state, side, '「比利匹普」收获触发：本回合下一个打出的火星生物将以重整状态入场！', 'info');
+      const stacks = api.addTurnEffect(state, side, 'next-mars-ready');
+      api.addLog(
+        state,
+        side,
+        `「比利匹普」收获触发${stacks > 1 ? `（剩余 ${stacks} 次）` : ''}：本回合下一个打出的火星生物将以重整状态入场！`,
+        'info',
+      );
     },
   },
 

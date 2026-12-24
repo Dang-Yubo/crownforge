@@ -391,6 +391,11 @@ export function installBattleUi(
   const gameoverCampaignActionsEl = part<HTMLElement>('gameover-campaign-actions');
   const gameoverClaimBtnEl = part<HTMLButtonElement>('gameover-claim-btn');
   const battleStarGoalsEl = part<HTMLElement>('battle-star-goals');
+  const battleHudTipEl = part<HTMLElement>('battle-hud-tip');
+  const bhtTitleEl = part<HTMLElement>('bht-title');
+  const bhtTagEl = part<HTMLElement>('bht-tag');
+  const bhtDescEl = part<HTMLElement>('bht-desc');
+  const bhtGoalsListEl = part<HTMLElement>('bht-goals-list');
 
   const handTpl = root.querySelector<HTMLTemplateElement>('template[data-ui-template="battle-hand-card"]');
   const creatureTpl = root.querySelector<HTMLTemplateElement>('template[data-ui-template="battle-creature"]');
@@ -3092,38 +3097,119 @@ export function installBattleUi(
     }
   };
 
+  let latestStarGoalRows: Array<{
+    readonly star: number;
+    readonly label: string;
+    readonly status: string;
+    readonly met: boolean;
+    readonly failed: boolean;
+  }> = [];
+
+  const hideBattleHudTip = () => {
+    battleHudTipEl.hidden = true;
+  };
+
+  const positionBattleHudTip = (anchorEl: HTMLElement, placement: 'below' | 'above') => {
+    const vpRect = battleViewport.getBoundingClientRect();
+    const aRect = anchorEl.getBoundingClientRect();
+    if (vpRect.width === 0 || aRect.width === 0) return;
+    const tipRect = battleHudTipEl.getBoundingClientRect();
+    const tipW = tipRect.width || 300;
+    const tipH = tipRect.height || 100;
+    const rawLeft = aRect.left + aRect.width / 2 - vpRect.left - tipW / 2;
+    const leftPx = Math.max(10, Math.min(vpRect.width - tipW - 10, rawLeft));
+    const topPx =
+      placement === 'above'
+        ? Math.max(10, aRect.top - vpRect.top - tipH - 10)
+        : Math.min(vpRect.height - tipH - 10, aRect.bottom - vpRect.top + 10);
+    battleHudTipEl.style.left = `${Math.round(leftPx)}px`;
+    battleHudTipEl.style.top = `${Math.round(topPx)}px`;
+  };
+
+  const showBattleBuffTip = (anchorEl: HTMLElement, placement: 'below' | 'above') => {
+    const title = anchorEl.getAttribute('data-hud-tip-title');
+    const desc = anchorEl.getAttribute('data-hud-tip-desc');
+    if (!title || !desc) return;
+    const tag = anchorEl.getAttribute('data-hud-tip-tag') ?? '';
+    bhtTitleEl.textContent = title;
+    bhtTagEl.textContent = tag;
+    bhtTagEl.hidden = !tag;
+    bhtDescEl.textContent = desc;
+    bhtDescEl.hidden = false;
+    bhtGoalsListEl.hidden = true;
+    bhtGoalsListEl.replaceChildren();
+    battleHudTipEl.hidden = false;
+    positionBattleHudTip(anchorEl, placement);
+  };
+
+  const showBattleStarGoalsTip = (anchorEl: HTMLElement) => {
+    if (latestStarGoalRows.length === 0) return;
+    bhtTitleEl.textContent = activeCampaign ? `${activeCampaign.stage.id} · 胜利目标` : '胜利目标';
+    const litCount = latestStarGoalRows.filter((r) => r.met).length;
+    bhtTagEl.textContent = `当前 ${litCount} / 3 ★`;
+    bhtTagEl.hidden = false;
+    bhtDescEl.hidden = true;
+
+    const nodes = latestStarGoalRows.map((g) => {
+      const row = doc.createElement('div');
+      row.className =
+        'bht-goal-row' + (g.met ? ' is-met' : '') + (g.failed ? ' is-failed' : '');
+      const left = doc.createElement('div');
+      left.className = 'bht-goal-left';
+      const num = doc.createElement('span');
+      num.className = 'bht-goal-num';
+      num.textContent = String(g.star);
+      const lbl = doc.createElement('span');
+      lbl.className = 'bht-goal-label';
+      lbl.textContent = g.label;
+      left.append(num, lbl);
+
+      const st = doc.createElement('span');
+      st.className = 'bht-goal-status';
+      st.textContent = g.status;
+      row.append(left, st);
+      return row;
+    });
+    bhtGoalsListEl.replaceChildren(...nodes);
+    bhtGoalsListEl.hidden = false;
+    battleHudTipEl.hidden = false;
+    positionBattleHudTip(anchorEl, 'below');
+  };
+
   const renderBossTraits = () => {
     const mc = state?.matchConfig;
     const traits = mc?.bossTraits;
-    const items: Array<{ text: string; tip: string }> = [];
-    if (traits?.stunImmune) items.push({ text: '🛡️ 首领霸体', tip: '敌方核心首领生物免疫击晕控制' });
+    const items: Array<{ text: string; tag: string; tip: string }> = [];
+    if (traits?.stunImmune) items.push({ text: '🛡️ 首领霸体', tag: '首领特质', tip: '敌方核心首领生物免疫一切击晕控制效果。' });
     if (typeof traits?.wipeDamageCap === 'number') {
-      items.push({ text: `🔰 限伤 ${traits.wipeDamageCap}`, tip: `全场清屏牌对敌方核心首领至多造成 ${traits.wipeDamageCap} 点伤害` });
+      items.push({ text: `🔰 限伤 ${traits.wipeDamageCap}`, tag: '首领特质', tip: `全场清屏类摧毁牌作用于敌方核心首领生物时，改为至多造成 ${traits.wipeDamageCap} 点伤害。` });
     }
     if (typeof traits?.maxStealPerTurn === 'number') {
-      items.push({ text: `🔒 限窃 ${traits.maxStealPerTurn}/回合`, tip: `每回合最多可从首领池中窃取 ${traits.maxStealPerTurn} 颗琥珀` });
+      items.push({ text: `🔒 限窃 ${traits.maxStealPerTurn}/回合`, tag: '首领特质', tip: `每个回合最多只能从首领池中窃取 ${traits.maxStealPerTurn} 颗琥珀。` });
     }
     if (typeof traits?.passiveAmberPerTurn === 'number' && traits.passiveAmberPerTurn > 0) {
-      items.push({ text: `👑 王座 +${traits.passiveAmberPerTurn}珀/回合`, tip: `敌方每回合开始自动获得 ${traits.passiveAmberPerTurn} 颗琥珀` });
+      items.push({ text: `👑 王座 +${traits.passiveAmberPerTurn}珀`, tag: '首领特质', tip: `敌方每回合开始时自动额外获得 ${traits.passiveAmberPerTurn} 颗琥珀。` });
     }
     const aiForge = mc?.baseForgeCost?.ai;
     if (aiForge !== undefined && aiForge !== 6) {
-      items.push({ text: `⚒ 敌锻冠 ${aiForge}珀`, tip: `本关敌方基础熔铸王冠费用为 ${aiForge} 琥珀` });
+      items.push({ text: `⚒ 敌锻冠 ${aiForge}珀`, tag: '关卡规则', tip: `本关敌方基础熔铸王冠费用为 ${aiForge} 琥珀。` });
     }
     const aiHandLim = mc?.baseHandLimit?.ai;
     if (aiHandLim !== undefined && aiHandLim > 6) {
-      items.push({ text: `🃏 敌手牌上限 ${aiHandLim}`, tip: `首领每回合末补牌上限为 ${aiHandLim} 张` });
+      items.push({ text: `🃏 敌手牌 ${aiHandLim}`, tag: '首领特质', tip: `首领每回合末补牌上限提高至 ${aiHandLim} 张。` });
     }
     if (items.length === 0) {
       bossTraitsRowEl.hidden = true;
       bossTraitsRowEl.replaceChildren();
       return;
     }
-    const pills = items.map(({ text, tip }) => {
+    const pills = items.map(({ text, tag, tip }) => {
       const pill = doc.createElement('span');
       pill.className = 'boss-trait-pill';
       pill.textContent = text;
-      pill.title = tip;
+      pill.setAttribute('data-hud-tip-title', text);
+      pill.setAttribute('data-hud-tip-tag', tag);
+      pill.setAttribute('data-hud-tip-desc', tip);
       return pill;
     });
     bossTraitsRowEl.replaceChildren(...pills);
@@ -3136,36 +3222,37 @@ export function installBattleUi(
       playerBuffsRowEl.replaceChildren();
       return;
     }
-    const items: Array<{ text: string; tip: string; isRelic?: boolean; isShield?: boolean }> = [];
+    const items: Array<{ text: string; tag: string; tip: string; isRelic?: boolean; isShield?: boolean }> = [];
     if (state.players.player.shieldOfJusticeActive) {
       items.push({
-        text: '🛡 正义护盾 · 本回合免伤',
-        tip: '本回合剩余时间内，所有友方生物免疫一切伤害（回合结束后失效）',
+        text: '🛡 正义护盾',
+        tag: '本回合增益',
+        tip: '本回合剩余时间内，所有友方生物免疫一切伤害（回合结束后失效）。',
         isShield: true,
       });
     }
     const mc = state.matchConfig;
     const boons = mc?.playerBoons;
     if (boons?.bonusFightPower) {
-      items.push({ text: `⚔ 战意 +${boons.bonusFightPower}力`, tip: `我方生物主动发起战斗时力量 +${boons.bonusFightPower}` });
+      items.push({ text: `⚔ 战意 +${boons.bonusFightPower}力`, tag: '关卡赐福', tip: `本关我方生物主动发起战斗时力量临时 +${boons.bonusFightPower}。` });
     }
     if (boons?.startAmber) {
-      items.push({ text: `✨ 启程 +${boons.startAmber}珀`, tip: `本关开局获赠 +${boons.startAmber} 颗琥珀` });
+      items.push({ text: `✨ 启程 +${boons.startAmber}珀`, tag: '关卡赐福', tip: `本关开局即获赠 +${boons.startAmber} 颗初始琥珀。` });
     }
     if (boons?.extraHandSize) {
-      items.push({ text: `📚 手牌 +${boons.extraHandSize}`, tip: `回合末补牌上限 +${boons.extraHandSize} 张` });
+      items.push({ text: `📚 手牌 +${boons.extraHandSize}`, tag: '关卡赐福', tip: `本关每回合末补牌上限额外 +${boons.extraHandSize} 张。` });
     }
     if (boons?.knightsEnterArmored) {
-      items.push({ text: `🛡 骑士 +${boons.knightsEnterArmored}甲`, tip: `友方圣堂/骑士生物护甲 +${boons.knightsEnterArmored}` });
+      items.push({ text: `🛡 骑士 +${boons.knightsEnterArmored}甲`, tag: '关卡赐福', tip: `本关所有友方圣堂与骑士生物额外获得 +${boons.knightsEnterArmored} 护甲。` });
     }
     if (mc?.minigameId === 'conveyor-blitz') {
-      items.push({ text: '🚚 传送带 +2牌/回合', tip: '每回合传送带自动向你手牌输送 2 张强力援军！' });
+      items.push({ text: '🚚 传送带 +2牌', tag: '战场机制', tip: '每回合传送带自动向你的手牌输送 2 张强力援军！' });
     }
     if (mc?.dualHousePerTurn) {
-      items.push({ text: '⚡ 双势超载', tip: '每回合可同时激活 2 个势力！' });
+      items.push({ text: '⚡ 双势超载', tag: '战场机制', tip: '本关每回合可同时激活 2 个势力出牌与行动！' });
     }
     if (mc?.ignoreHouseRestriction) {
-      items.push({ text: '🌐 全势力畅打', tip: '本关无视势力限制，手牌与场上单位皆可自由使用' });
+      items.push({ text: '🌐 全势力畅打', tag: '战场机制', tip: '本关无视势力限制，手牌与场上单位皆可自由使用。' });
     }
     const relics = mc?.playerRelics ?? [];
     const awakenedSet = new Set([
@@ -3178,7 +3265,8 @@ export function installBattleUi(
         const aw = awakenedSet.has(rid);
         items.push({
           text: `${r.iconGlyph} ${r.name}${aw ? '✦' : ''}`,
-          tip: aw ? `${r.name}（觉醒）：${r.awakenedDescription}` : `${r.name}：${r.description}`,
+          tag: aw ? '远古圣物 · 觉醒' : '远古圣物',
+          tip: aw ? r.awakenedDescription : r.description,
           isRelic: true,
         });
       } catch {
@@ -3190,11 +3278,13 @@ export function installBattleUi(
       playerBuffsRowEl.replaceChildren();
       return;
     }
-    const pills = items.map(({ text, tip, isRelic, isShield }) => {
+    const pills = items.map(({ text, tag, tip, isRelic, isShield }) => {
       const pill = doc.createElement('span');
       pill.className = 'player-buff-pill' + (isRelic ? ' is-relic' : '') + (isShield ? ' is-shield' : '');
       pill.textContent = text;
-      pill.title = tip;
+      pill.setAttribute('data-hud-tip-title', text);
+      pill.setAttribute('data-hud-tip-tag', tag);
+      pill.setAttribute('data-hud-tip-desc', tip);
       return pill;
     });
     playerBuffsRowEl.replaceChildren(...pills);
@@ -4401,31 +4491,6 @@ export function installBattleUi(
     minigameStripEl.hidden = children.length === 0;
   };
 
-  const shortObjectiveTag = (ruleKind: string): string => {
-    switch (ruleKind) {
-      case 'reap-at-least': return '收获';
-      case 'fight-at-least': return '战斗';
-      case 'destroy-enemies-at-least': return '击破';
-      case 'destroy-enemies-in-fight-at-least': return '战杀';
-      case 'destroy-armored-taunt-at-least': return '破盾';
-      case 'play-actions-at-least': return '行动牌';
-      case 'play-creatures-at-least': return '召唤';
-      case 'play-upgrades-at-least': return '升级牌';
-      case 'use-artifacts-at-least': return '用神器';
-      case 'use-abilities-at-least': return '用异能';
-      case 'use-creatures-total-at-least': return '用生物';
-      case 'discard-at-least': return '弃牌';
-      case 'heal-damage-at-least': return '治疗';
-      case 'max-battleline-at-least': return '铺场';
-      case 'recover-captured-amber-at-least': return '夺珀';
-      case 'steal-or-capture-at-least':
-      case 'steal-amber-at-least': return '窃珀';
-      case 'archive-cards-at-least': return '归档';
-      case 'creature-bonus-amber-at-least': return '连携珀';
-      default: return '';
-    }
-  };
-
   const renderBattleStarGoals = () => {
     if (!state || !activeCampaign) {
       battleStarGoalsEl.hidden = true;
@@ -4439,29 +4504,42 @@ export function installBattleUi(
       state.winner === 'player',
       live,
     );
-    const objs = activeCampaign.stage.starObjectives;
     const saved = activeCampaign.savedMask;
 
-    const chips = evals.map((ev, idx) => {
+    latestStarGoalRows = evals.map((ev, idx) => {
       const alreadySaved = saved[idx] === true;
       const metNow = ev.met || alreadySaved;
       const failed = !alreadySaved && Boolean(ev.failedMidBattle);
-      const span = doc.createElement('span');
-      span.className =
-        'battle-star-chip' +
-        (metNow ? ' is-met' : '') +
-        (failed ? ' is-failed' : '');
-      span.title = `★${ev.star}：${ev.label}${alreadySaved ? '（历史已点亮）' : ''}`;
+      let status = ev.progressText;
       if (idx === 0) {
-        span.textContent = metNow ? '★1 凯旋 ✓' : '☆1 获胜';
-      } else {
-        const tag = objs?.[idx] ? shortObjectiveTag(objs[idx]!.rule.kind) : '';
-        const prefix = tag ? `${tag} ` : '';
-        span.textContent = `${metNow ? '★' : '☆'}${ev.star} ${alreadySaved && !ev.met ? `${prefix}已亮` : `${prefix}${ev.progressText}`}`;
+        status = metNow ? '✓ 已达标' : '获胜即可';
+      } else if (alreadySaved && !ev.met) {
+        status = '✓ 历史已亮';
+      } else if (ev.met) {
+        status = `✓ ${ev.progressText || '已达标'}`;
+      } else if (failed) {
+        status = `✗ ${ev.progressText || '未达成'}`;
       }
-      return span;
+      return {
+        star: ev.star,
+        label: ev.label,
+        status,
+        met: metNow,
+        failed,
+      };
     });
-    battleStarGoalsEl.replaceChildren(...chips);
+
+    const lbl = doc.createElement('span');
+    lbl.textContent = '🏆 胜利目标';
+    const starsWrap = doc.createElement('span');
+    starsWrap.className = 'bsg-stars';
+    for (const g of latestStarGoalRows) {
+      const s = doc.createElement('span');
+      s.className = 'bsg-star' + (g.met ? ' is-lit' : '');
+      s.textContent = g.met ? '★' : '☆';
+      starsWrap.append(s);
+    }
+    battleStarGoalsEl.replaceChildren(lbl, starsWrap);
     battleStarGoalsEl.hidden = false;
   };
 
@@ -5934,9 +6012,37 @@ export function installBattleUi(
     hideHoverPreview();
   };
 
+  const handleHudTipHover = (event: Event) => {
+    const t = event.target as Element | null;
+    if (!t) {
+      hideBattleHudTip();
+      return;
+    }
+    const goalsEl = t.closest<HTMLElement>('[data-ui-part="battle-star-goals"]');
+    if (goalsEl && !goalsEl.hidden) {
+      showBattleStarGoalsTip(goalsEl);
+      return;
+    }
+    const playerPill = t.closest<HTMLElement>('.player-buff-pill[data-hud-tip-title]');
+    if (playerPill) {
+      showBattleBuffTip(playerPill, 'above');
+      return;
+    }
+    const bossPill = t.closest<HTMLElement>('.boss-trait-pill[data-hud-tip-title]');
+    if (bossPill) {
+      showBattleBuffTip(bossPill, 'below');
+      return;
+    }
+    hideBattleHudTip();
+  };
+
   battleScreen.addEventListener('mouseover', handleHoverPreview, { signal: ui.signal });
   battleScreen.addEventListener('pointerover', handleHoverPreview, { signal: ui.signal });
-  battleScreen.addEventListener('mouseleave', hideHoverPreview, { signal: ui.signal });
+  battleScreen.addEventListener('pointerover', handleHudTipHover, { signal: ui.signal });
+  battleScreen.addEventListener('mouseleave', () => {
+    hideHoverPreview();
+    hideBattleHudTip();
+  }, { signal: ui.signal });
 
   ui.signal.addEventListener('abort', () => { stopTimers(); pvpClient.leave(); }, { once: true });
 

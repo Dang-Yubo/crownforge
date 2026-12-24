@@ -49,12 +49,34 @@ export const SANCTUM_HANDLERS: Record<string, CardHandler> = {
   // 214 冲锋陷阵: 打出：本回合剩余时间内，你打出的每个生物都获得：“打出：对1个敌方生物造成2点伤害。”
   '214': {
     onPlay(api, state, side) {
-      state.players[side].chargeBonusCount += 1;
-      api.addLog(state, side, '「冲锋陷阵」生效：本回合每打出一个生物可对 1 个敌方生物造成 2 点伤害！', 'combat');
+      const stacks = api.addTurnEffect(state, side, 'charge-damage');
+      api.addLog(
+        state,
+        side,
+        `「冲锋陷阵」生效${stacks > 1 ? `（当前叠加 ×${stacks}）` : ''}：本回合每打出一个生物可触发 ${stacks} 次对敌方生物造成 2 点伤害！`,
+        'combat',
+      );
     },
-    onResolvePending(api, state, side, _p, choice) {
+    onResolvePending(api, state, side, pending, choice) {
       const f = api.findCreature(state, choice);
       if (f) api.dealDamage(state, f.side, f.creature, 2, { killerSide: side });
+      const rem = Number(pending.extra?.remaining ?? 1) - 1;
+      const total = Number(pending.extra?.total ?? 1);
+      const oppBl = state.players[api.otherSide(side)].battleline;
+      if (rem > 0 && oppBl.length > 0) {
+        const curStep = total - rem + 1;
+        api.promptCreature(
+          state,
+          side,
+          pending.sourceUid,
+          '冲锋陷阵',
+          oppBl,
+          '214',
+          'charge-2',
+          `「冲锋陷阵」(${curStep}/${total})：选择造成 2 点伤害的敌方生物`,
+          { extra: { remaining: rem, total } },
+        );
+      }
     },
   },
 
@@ -206,8 +228,13 @@ export const SANCTUM_HANDLERS: Record<string, CardHandler> = {
   // 226 扣押人质: 打出：本回合剩余时间内，每次1个友方生物战斗，它抢占1琥魄。
   '226': {
     onPlay(api, state, side) {
-      state.players[side].takeHostagesCount += 1;
-      api.addLog(state, side, '「扣押人质」生效：本回合每次友方生物战斗时抢占 1 琥珀！', 'amber');
+      const stacks = api.addTurnEffect(state, side, 'take-hostages');
+      api.addLog(
+        state,
+        side,
+        `「扣押人质」生效${stacks > 1 ? `（当前叠加 ×${stacks}）` : ''}：本回合每次友方生物战斗时抢占 ${stacks} 琥珀！`,
+        'amber',
+      );
     },
   },
 

@@ -71,6 +71,7 @@ import {
 } from '../game/decks.ts';
 import type { BattleUiController, CampaignBattleResult } from './battle-ui.ts';
 import type { DecklistModalController } from './decklist-modal.ts';
+import { installOverworldUnlockTour } from './overworld-unlock-tour.ts';
 import layout from './story-atlas-layout.json';
 import { createAtlasEffects } from './story-atlas-fx.ts';
 
@@ -103,7 +104,7 @@ const STAGE_KIND_LABEL: Readonly<Record<StageKind, string>> = {
 const SYSTEM_UNLOCK_LABEL: Readonly<Record<SystemUnlockId, string>> = {
   'codex-lore': '《熔炉秘典》世界观与金印',
   'amber-workshop': '蝰蜳琥珀工坊 + 圣物槽 1',
-  'arcade-hall': '秘境试炼馆（奇趣试炼与残局挑战）',
+  'arcade-hall': '星冕试炼馆（专属悬赏与宗师试炼）',
   'pod-tuner': '单卡微调台 + 60珀秘库盲匣',
   'relic-slot-2': '圣物槽 2 + 2× 量子加速',
   'relic-awaken': '圣物觉醒铭刻',
@@ -344,11 +345,9 @@ export function installOverworldHud(
   const buyCrateBtn = part<HTMLButtonElement>('ow-buy-crate-btn');
   const crateRevealEl = part<HTMLElement>('ow-crate-reveal');
 
-  // Modal 3: Arcade Hall
+  // Modal 3: Star Trials Hall (Exclusive Non-Main-Story Bounty & Master Trials)
   const arcadeModalEl = part<HTMLElement>('ow-arcade-modal');
   const arcadeTrialsEl = part<HTMLElement>('ow-arcade-trials');
-  const arcadeMinigamesEl = part<HTMLElement>('ow-arcade-minigames');
-  const arcadePuzzlesEl = part<HTMLElement>('ow-arcade-puzzles');
 
   // Modal 4: Star Road & Chapter Full-Star Chests
   const starroadModalEl = part<HTMLElement>('ow-starroad-modal');
@@ -1746,6 +1745,10 @@ export function installOverworldHud(
               postToEngine({ channel: OVERWORLD_PORT_CHANNEL, kind: 'focus-stage', stageId: nextId, chapter: activeChapter });
             }
             renderAllOverworld();
+            // First-clear major hub unlock (2-3 Workshop / 3-3 Star Trials Hall) triggers golden break-lock spotlight!
+            if (clearRes.newlyUnlockedSystem) {
+              unlockTour.triggerForSystem(clearRes.newlyUnlockedSystem);
+            }
           };
 
           const stageStory = STAGE_DIALOGUES[stage.id];
@@ -2209,77 +2212,92 @@ export function installOverworldHud(
     }
   };
 
-  /* ==================== Modal 3: Arcade Hall ==================== */
+  /* ==================== Modal 3: Star Trials Hall (Exclusive Trials Only) ==================== */
   const renderArcadeModal = () => {
     const save = loadCampaignSave();
     const totalStars = getTotalCampaignStars(save);
-    const minigames = ALL_CAMPAIGN_STAGES.filter(
-      (s) => s.matchConfig.minigameId && s.matchConfig.minigameId !== 'puzzle-lethal',
-    );
-    const puzzles = ALL_CAMPAIGN_STAGES.filter((s) => s.kind === 'puzzle');
 
-    const buildCards = (stages: readonly StageConfig[]) =>
-      stages.map((st) => {
-        const info = getLandmarkState(save, st);
-        const unlocked = info.state !== 'locked';
-        const rewSpec = getStageStarRewards(st);
-        const card = doc.createElement('div');
-        card.className = 'ow-arcade-card' + (!unlocked ? ' is-locked' : '');
+    const cards = MASTER_TRIAL_STAGES.map((st) => {
+      const info = getLandmarkState(save, st);
+      const unlocked = info.state !== 'locked';
+      const rewSpec = getStageStarRewards(st);
+      const card = doc.createElement('div');
+      card.className = 'ow-arcade-card' + (!unlocked ? ' is-locked' : '');
 
-        const top = doc.createElement('div');
-        top.className = 'ow-card-top';
-        const nm = doc.createElement('strong');
-        nm.className = 'ow-card-name';
-        nm.textContent = st.isMasterTrial ? st.name : `${st.id} ${st.name}`;
-        const tag = doc.createElement('span');
-        tag.className = 'ow-tier-tag';
-        tag.textContent =
-          info.stars > 0
-            ? `${'★'.repeat(info.stars)}${'☆'.repeat(3 - info.stars)} 已通`
-            : unlocked
-            ? '可挑战'
-            : st.requiredStars && totalStars < st.requiredStars
-            ? `🔒 需 ${st.requiredStars}★`
-            : '未解锁';
-        top.append(nm, tag);
+      const head = doc.createElement('div');
+      head.className = 'ow-trial-card-head';
 
-        const desc = doc.createElement('p');
-        desc.className = 'ow-card-desc';
-        desc.textContent = st.isMasterTrial
-          ? `${st.ruleFocusTag}（2：${getStageStarObjectives(st)[1].label} ｜ 3：${getStageStarObjectives(st)[2].label}）`
-          : st.ruleFocusTag;
+      const bustRing = doc.createElement('div');
+      bustRing.className = 'ow-trial-bust-ring';
+      const bustImg = doc.createElement('img');
+      bustImg.className = 'ow-trial-bust';
+      bustImg.src = bustUrl(st.enemyBustId, st.enemyPortraitCard, st.enemyHouses[0], st.enemyName);
+      bustImg.alt = st.enemyName;
+      bustRing.append(bustImg);
 
-        const acts = doc.createElement('div');
-        acts.className = 'ow-card-actions';
-        const rew = doc.createElement('span');
-        rew.className = 'ow-tier-tag';
-        if (info.stars >= 3) {
-          rew.append(doc.createTextNode(`重玩 +${st.repeatRewardAmber}`), makeAmberIcon());
-        } else {
-          const cardNote = rewSpec.star3BonusCard ? ` +「${getCardByNumber(rewSpec.star3BonusCard).name}」` : '';
-          rew.append(doc.createTextNode(`满三星 +${rewSpec.total3StarAmber}`), makeAmberIcon(), doc.createTextNode(cardNote));
-        }
-        const playBtn = doc.createElement('button');
-        playBtn.type = 'button';
-        playBtn.className = 'ow-btn ow-btn-gold';
-        playBtn.disabled = !unlocked;
-        playBtn.setAttribute('data-arcade-stage', st.id);
-        playBtn.textContent = unlocked
-          ? st.isMasterTrial
-            ? '挑战宗师试炼'
-            : '立即试炼'
+      const titles = doc.createElement('div');
+      titles.className = 'ow-trial-titles';
+      const top = doc.createElement('div');
+      top.className = 'ow-card-top';
+      const nm = doc.createElement('strong');
+      nm.className = 'ow-card-name';
+      nm.textContent = st.name;
+      const tag = doc.createElement('span');
+      tag.className = 'ow-tier-tag';
+      tag.textContent =
+        info.stars > 0
+          ? `${'★'.repeat(info.stars)}${'☆'.repeat(3 - info.stars)}`
+          : unlocked
+          ? '可挑战'
           : st.requiredStars && totalStars < st.requiredStars
-          ? `还差 ${st.requiredStars - totalStars} ★（${totalStars}/${st.requiredStars}★）`
-          : `需先通 ${st.prereqStageId ?? '前置'}`;
-        acts.append(rew, playBtn);
+          ? `🔒 ${st.requiredStars}★`
+          : '未解锁';
+      top.append(nm, tag);
 
-        card.append(top, desc, acts);
-        return card;
-      });
+      const desc = doc.createElement('p');
+      desc.className = 'ow-card-desc';
+      desc.textContent = `${st.enemyName} · ${st.ruleFocusTag}`;
+      titles.append(top, desc);
+      head.append(bustRing, titles);
 
-    arcadeTrialsEl.replaceChildren(...buildCards(MASTER_TRIAL_STAGES));
-    arcadeMinigamesEl.replaceChildren(...buildCards(minigames));
-    arcadePuzzlesEl.replaceChildren(...buildCards(puzzles));
+      const rewRow = doc.createElement('div');
+      rewRow.className = 'ow-trial-rew-row';
+      const rew = doc.createElement('span');
+      rew.className = 'ow-tier-tag';
+      if (info.stars >= 3) {
+        rew.append(doc.createTextNode(`重玩 +${st.repeatRewardAmber}`), makeAmberIcon());
+      } else {
+        const cardNote = rewSpec.star3BonusCard ? ` +「${getCardByNumber(rewSpec.star3BonusCard).name}」` : '';
+        rew.append(doc.createTextNode(`满三星 +${rewSpec.total3StarAmber}`), makeAmberIcon(), doc.createTextNode(cardNote));
+      }
+      rewRow.append(rew);
+
+      const acts = doc.createElement('div');
+      acts.className = 'ow-card-actions';
+
+      const intelBtn = doc.createElement('button');
+      intelBtn.type = 'button';
+      intelBtn.className = 'mini-ctrl-btn';
+      intelBtn.textContent = '敌方情报';
+      intelBtn.setAttribute('data-arcade-intel', st.id);
+
+      const playBtn = doc.createElement('button');
+      playBtn.type = 'button';
+      playBtn.className = 'ow-btn ow-btn-gold';
+      playBtn.disabled = !unlocked;
+      playBtn.setAttribute('data-arcade-stage', st.id);
+      playBtn.textContent = unlocked
+        ? '立即挑战'
+        : st.requiredStars && totalStars < st.requiredStars
+        ? `还差 ${st.requiredStars - totalStars} ★`
+        : `需先通 ${st.prereqStageId ?? '前置'}`;
+      acts.append(intelBtn, playBtn);
+
+      card.append(head, rewRow, acts);
+      return card;
+    });
+
+    arcadeTrialsEl.replaceChildren(...cards);
   };
 
   /* ==================== Modal 4: Star Road & Full-Star Chapter Chests ==================== */
@@ -2858,6 +2876,22 @@ export function installOverworldHud(
     }
   };
 
+  const unlockTour = installOverworldUnlockTour(screen, ui.signal, {
+    openWorkshopTab(tab) {
+      hidePodHoverPreviews();
+      setModalOpen(arcadeModalEl, false);
+      shopModalTab = tab;
+      setModalOpen(workshopModalEl, true);
+      renderWorkshopModal();
+    },
+    openTrialsHall() {
+      hidePodHoverPreviews();
+      setModalOpen(workshopModalEl, false);
+      setModalOpen(arcadeModalEl, true);
+      renderArcadeModal();
+    },
+  });
+
   const renderAllOverworld = () => {
     const save = loadCampaignSave();
     const prog = computeProgressSummary(save);
@@ -3091,16 +3125,18 @@ export function installOverworldHud(
       shopModalTab = 'relics';
       setModalOpen(workshopModalEl, true);
       renderWorkshopModal();
+      unlockTour.onHubOpened('amber-workshop');
       return;
     }
     if (action === 'ow-open-arcade') {
       const save = loadCampaignSave();
       if (!save.unlockedSystems.includes('arcade-hall')) {
-        showToast('🔒 通关 3-3「深渊潮汐石碑」解锁秘境试炼馆！');
+        showToast('🔒 通关 3-3「深渊潮汐石碑」解锁星冕试炼馆！');
         return;
       }
       setModalOpen(arcadeModalEl, true);
       renderArcadeModal();
+      unlockTour.onHubOpened('arcade-hall');
       return;
     }
     if (action === 'ow-open-enemy-intel' && selectedStageId) {
@@ -3125,6 +3161,7 @@ export function installOverworldHud(
       return;
     }
     if (action === 'ow-modal-close') {
+      unlockTour.dismiss();
       setModalOpen(podsModalEl, false);
       setModalOpen(workshopModalEl, false);
       setModalOpen(arcadeModalEl, false);
@@ -3437,8 +3474,17 @@ export function installOverworldHud(
     }
 
     // Arcade Hall launch
+    const arcadeIntelBtn = target.closest<HTMLButtonElement>('[data-arcade-intel]');
+    if (arcadeIntelBtn) {
+      const st = getStageById(arcadeIntelBtn.getAttribute('data-arcade-intel')!);
+      renderEnemyIntelModal(st);
+      setModalOpen(enemyIntelModalEl, true);
+      return;
+    }
+
     const arcadeBtnEl = target.closest<HTMLButtonElement>('[data-arcade-stage]');
     if (arcadeBtnEl) {
+      unlockTour.dismiss();
       const st = getStageById(arcadeBtnEl.getAttribute('data-arcade-stage')!);
       setModalOpen(arcadeModalEl, false);
       startStageBattle(st, true);
@@ -3550,6 +3596,7 @@ export function installOverworldHud(
 
   return {
     open() {
+      unlockTour.dismiss();
       const save = loadCampaignSave();
       const prog = computeProgressSummary(save);
       const frontier = getStageById(prog.currentStageId);

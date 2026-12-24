@@ -773,7 +773,7 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         side: 'right',
         portraitCard: '300',
         house: 'shadows',
-        text: '小家伙，只要打败麦格达，我便把暗影秘密「秘境试炼馆」的通行印交给你——随时重温各类奇趣小游戏！',
+        text: '小家伙，只要通过考验，我便把暗影秘密「星冕试炼馆」的通行印交给你——里面全是主线之外的专属悬赏与宗师联军挑战！',
       },
     ],
     postVictory: [
@@ -784,7 +784,7 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         portraitCard: '300',
         emotion: 'laugh',
         house: 'shadows',
-        text: '好身手！「秘境试炼馆」现已向你开放。顺便，你要查的那位「破表先生」可是我们黑市三百年的老主顾——每隔几十年就来找布鲁诺老大赊账买冥府时间砂修他那台「穿越自助机」，老大每次还真按成本价留货！',
+        text: '好身手！「星冕试炼馆」现已向你开放，首场专属悬赏随时可以挑战。顺便，你要查的那位「破表先生」可是我们黑市三百年的老主顾——每隔几十年就来找布鲁诺老大赊账买冥府时间砂修他那台「穿越自助机」，老大每次还真按成本价留货！',
       },
     ],
   },

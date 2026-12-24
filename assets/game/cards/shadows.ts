@@ -306,8 +306,12 @@ export const SHADOWS_HANDLERS: Record<string, CardHandler> = {
       api.removeArtifact(state, side, art, 'discard');
       const card = stored[0];
       if (card) {
-        api.addLog(state, side, `「总体规划」揭晓！直接打出藏匿牌「${card.card.name}」！`, 'info');
-        api.playCardDirectly(state, side, card, { free: true });
+        const played = api.playCardDirectly(state, side, card, { free: true });
+        if (played) {
+          api.addLog(state, side, `「总体规划」揭晓！直接打出藏匿牌「${card.card.name}」！`, 'info');
+        } else {
+          state.players[card.owner].discard.push(card);
+        }
       }
     },
     onResolvePending(api, state, side, pending, choice) {
