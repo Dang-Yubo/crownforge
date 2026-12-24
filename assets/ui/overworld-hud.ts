@@ -250,12 +250,29 @@ export function installOverworldHud(
   const drawerRuleEl = part<HTMLElement>('ow-drawer-rule');
   const drawerRecordEl = part<HTMLElement>('ow-drawer-record');
   const drawerStarGoalsEl = part<HTMLElement>('ow-drawer-star-goals');
+  const drawerRewardsTotalEl = part<HTMLElement>('ow-drawer-rewards-total');
+  const drawerBountyTrackEl = part<HTMLElement>('ow-drawer-bounty-track');
   const drawerRewardsEl = part<HTMLElement>('ow-drawer-rewards');
   const drawerLoadoutEl = part<HTMLElement>('ow-drawer-loadout');
   const drawerLoadoutLabelEl = part<HTMLElement>('ow-drawer-loadout-label');
   const drawerSyncBtnEl = part<HTMLButtonElement>('ow-drawer-sync-btn');
   const drawerSlotsEl = part<HTMLElement>('ow-drawer-slots');
+  const drawerHouseTabsEl = part<HTMLElement>('ow-drawer-house-tabs');
   const drawerPodPoolEl = part<HTMLElement>('ow-drawer-pod-pool');
+  const podHoverListEl = part<HTMLElement>('ow-pod-hover-list');
+  const phlHouseEl = part<HTMLImageElement>('ow-phl-house');
+  const phlTitleEl = part<HTMLElement>('ow-phl-title');
+  const phlCountEl = part<HTMLElement>('ow-phl-count');
+  const phlCardsEl = part<HTMLElement>('ow-phl-cards');
+  const phlFooterEl = part<HTMLElement>('ow-phl-footer');
+  const podHoverCardEl = part<HTMLElement>('ow-pod-hover-card');
+  const phcImgEl = part<HTMLImageElement>('ow-phc-img');
+  const phcNameEl = part<HTMLElement>('ow-phc-name');
+  const relicHoverTipEl = part<HTMLElement>('ow-relic-hover-tip');
+  const rhtGlyphEl = part<HTMLElement>('ow-rht-glyph');
+  const rhtNameEl = part<HTMLElement>('ow-rht-name');
+  const rhtDescEl = part<HTMLElement>('ow-rht-desc');
+  const rhtAwakenEl = part<HTMLElement>('ow-rht-awaken');
   const drawerRelicsLblEl = part<HTMLElement>('ow-drawer-relics-lbl');
   const drawerRelicsEl = part<HTMLElement>('ow-drawer-relics');
   const drawerLockedHintEl = part<HTMLElement>('ow-drawer-locked-hint');
@@ -349,6 +366,26 @@ export function installOverworldHud(
   const bagCardsHintEl = part<HTMLElement>('ow-bag-cards-hint');
   const bagCardsEl = part<HTMLElement>('ow-bag-cards');
   const bagItemsEl = part<HTMLElement>('ow-bag-items');
+
+  // Modal 6: Enemy Intel & Full Decklist
+  const enemyIntelModalEl = part<HTMLElement>('ow-enemy-intel-modal');
+  const eiBustEl = part<HTMLImageElement>('ow-ei-bust');
+  const eiNameEl = part<HTMLElement>('ow-ei-name');
+  const eiMetaEl = part<HTMLElement>('ow-ei-meta');
+  const eiHousesEl = part<HTMLElement>('ow-ei-houses');
+  const eiStatsEl = part<HTMLElement>('ow-ei-stats');
+  const eiBuffsEl = part<HTMLElement>('ow-ei-buffs');
+  const eiPhasesEl = part<HTMLElement>('ow-ei-phases');
+  const eiDeckColsEl = part<HTMLElement>('ow-ei-deck-cols');
+  const eiPreviewImgEl = part<HTMLImageElement>('ow-ei-preview-img');
+  const eiPreviewNameEl = part<HTMLElement>('ow-ei-preview-name');
+  const eiPreviewSubEl = part<HTMLElement>('ow-ei-preview-sub');
+  const eiHoverTipEl = part<HTMLElement>('ow-ei-hover-tip');
+  const eiHtTitleEl = part<HTMLElement>('ow-ei-ht-title');
+  const eiHtTagEl = part<HTMLElement>('ow-ei-ht-tag');
+  const eiHtDescEl = part<HTMLElement>('ow-ei-ht-desc');
+  const eiHtQuoteEl = part<HTMLElement>('ow-ei-ht-quote');
+  const eiWellEl = enemyIntelModalEl.querySelector<HTMLElement>('.ow-ei-well')!;
 
   const resolveAsset = (rel: string): string => {
     const r = ui.resourceUrl(rel);
@@ -824,10 +861,201 @@ export function installOverworldHud(
     }
   };
 
+  let drawerSelectedHouse: HouseId | null = null;
+  let pinnedPodId: string | null = null;
+  let pinnedPodAnchorEl: HTMLElement | null = null;
+
+  const hidePodHoverPreviews = () => {
+    pinnedPodId = null;
+    pinnedPodAnchorEl = null;
+    podHoverListEl.hidden = true;
+    podHoverCardEl.hidden = true;
+    relicHoverTipEl.hidden = true;
+    for (const el of drawerEl.querySelectorAll<HTMLElement>('.is-inspecting')) {
+      el.classList.remove('is-inspecting');
+    }
+  };
+
+  const CARD_TYPE_ORDER: Readonly<Record<string, number>> = {
+    生物: 0,
+    神器: 1,
+    行动: 2,
+    升级: 3,
+  };
+
+  const refreshPinnedPodFooter = (save: CampaignSaveState, pod: HousePod) => {
+    const unlocked = save.unlockedPodIds.includes(pod.id);
+    const activeStage = selectedStageId ? getStageById(selectedStageId) : null;
+    const slotCap = activeStage && getStageLoadoutMode(activeStage) === '2-pod' ? 2 : 3;
+    const effectiveIds = save.activeLoadoutPodIds.slice(0, slotCap);
+    const isEquipped = effectiveIds.includes(pod.id);
+    const sameHouseEquipped = effectiveIds.some((id) => {
+      try {
+        return id !== pod.id && getPodById(id).houseId === pod.houseId;
+      } catch {
+        return false;
+      }
+    });
+
+    if (!unlocked) {
+      const note = doc.createElement('span');
+      note.className = 'ow-phl-shop-note';
+      note.textContent =
+        pod.unlockSource === 'shop' && pod.shopPrice
+          ? `通关 ${pod.unlockStageId ?? ''} 后于工坊 ${pod.shopPrice} 晶珀解锁`
+          : `通关 ${pod.unlockStageId ?? '主线'} 直接解锁`;
+      phlFooterEl.replaceChildren(note);
+      return;
+    }
+
+    const eqBtn = doc.createElement('button');
+    eqBtn.type = 'button';
+    eqBtn.className = 'ow-phl-equip-btn' + (isEquipped ? ' is-equipped' : '');
+    eqBtn.setAttribute('data-pod-id', pod.id);
+    eqBtn.textContent = isEquipped
+      ? '✓ 已编入出战（点击卸下）'
+      : sameHouseEquipped
+        ? '⇄ 替换同势力出战'
+        : '⚡ 设为出战编组';
+    phlFooterEl.replaceChildren(eqBtn);
+  };
+
+  const openPodCardListPopover = (podId: string, anchorEl: HTMLElement) => {
+    relicHoverTipEl.hidden = true;
+    const save = loadCampaignSave();
+    let pod: HousePod;
+    try {
+      pod = getPodById(podId);
+    } catch {
+      return;
+    }
+    pinnedPodId = pod.id;
+    pinnedPodAnchorEl = anchorEl;
+
+    for (const el of drawerEl.querySelectorAll<HTMLElement>('.is-inspecting')) {
+      el.classList.remove('is-inspecting');
+    }
+    anchorEl.classList.add('is-inspecting');
+
+    const cardNums = save.customPodCards[pod.id] ?? pod.cards;
+    const hasCustom = Boolean(save.customPodCards[pod.id]);
+
+    phlHouseEl.src = houseIconUrl(pod.houseId);
+    phlHouseEl.alt = HOUSE_NAMES_ZH[pod.houseId];
+    phlTitleEl.textContent = pod.name.replace(/^[^·]+·\s*/, '');
+    phlCountEl.textContent = hasCustom ? '12 张·微调' : '12 张';
+
+    const counts = new Map<string, number>();
+    for (const num of cardNums) counts.set(num, (counts.get(num) ?? 0) + 1);
+    const uniqueCards = [...counts.entries()]
+      .map(([num, qty]) => ({ card: getCardByNumber(num), qty }))
+      .sort((a, b) => {
+        const ta = CARD_TYPE_ORDER[a.card.type] ?? 9;
+        const tb = CARD_TYPE_ORDER[b.card.type] ?? 9;
+        if (ta !== tb) return ta - tb;
+        return a.card.number.localeCompare(b.card.number);
+      });
+
+    const rows = uniqueCards.map(({ card, qty }) => {
+      const row = doc.createElement('div');
+      row.className = 'ow-phl-row';
+      row.setAttribute('data-hover-card', card.number);
+
+      const left = doc.createElement('div');
+      left.className = 'ow-phl-row-left';
+      const typeTag = doc.createElement('span');
+      typeTag.className = 'ow-phl-type';
+      typeTag.textContent = card.type.slice(0, 1);
+      const nm = doc.createElement('span');
+      nm.className = 'ow-phl-name';
+      nm.textContent = card.name;
+      left.append(typeTag, nm);
+
+      const meta = doc.createElement('span');
+      meta.className = 'ow-phl-meta';
+      const parts: string[] = [];
+      if (qty > 1) parts.push(`×${qty}`);
+      if (card.amber > 0) parts.push(`+${card.amber}珀`);
+      meta.textContent = parts.join(' ');
+
+      row.append(left, meta);
+      return row;
+    });
+    phlCardsEl.replaceChildren(...rows);
+    refreshPinnedPodFooter(save, pod);
+    podHoverCardEl.hidden = true;
+    podHoverListEl.hidden = false;
+
+    const screenRect = screen.getBoundingClientRect();
+    const drawerRect = drawerEl.getBoundingClientRect();
+    const anchorRect = anchorEl.getBoundingClientRect();
+    const listRect = podHoverListEl.getBoundingClientRect();
+    const listW = listRect.width || 236;
+    const listH = listRect.height || 360;
+
+    const leftPx = Math.max(12, drawerRect.left - screenRect.left - listW - 10);
+    const idealTop = anchorRect.top - screenRect.top - 50;
+    const topPx = Math.max(66, Math.min(screenRect.height - listH - 58, idealTop));
+    podHoverListEl.style.left = `${Math.round(leftPx)}px`;
+    podHoverListEl.style.top = `${Math.round(topPx)}px`;
+  };
+
+  const openCardFacePopover = (cardNumber: string, anchorEl: HTMLElement, alignLeftOfDrawer = false) => {
+    const card = getCardByNumber(cardNumber);
+    for (const r of phlCardsEl.querySelectorAll<HTMLElement>('.ow-phl-row.is-hovered')) {
+      r.classList.remove('is-hovered');
+    }
+    if (anchorEl.classList.contains('ow-phl-row')) anchorEl.classList.add('is-hovered');
+
+    phcImgEl.src = cardArtUrl(cardNumber);
+    phcImgEl.alt = card.name;
+    phcNameEl.textContent = `${card.name} · ${card.house} ${card.type}`;
+    podHoverCardEl.hidden = false;
+
+    const screenRect = screen.getBoundingClientRect();
+    const refRect = alignLeftOfDrawer ? drawerEl.getBoundingClientRect() : podHoverListEl.getBoundingClientRect();
+    const rowRect = anchorEl.getBoundingClientRect();
+    const cardW = 248;
+    const cardH = podHoverCardEl.getBoundingClientRect().height || 360;
+
+    const leftPx = Math.max(12, refRect.left - screenRect.left - cardW - 10);
+    const idealTop = rowRect.top + rowRect.height / 2 - screenRect.top - cardH / 2;
+    const topPx = Math.max(64, Math.min(screenRect.height - cardH - 56, idealTop));
+    podHoverCardEl.style.left = `${Math.round(leftPx)}px`;
+    podHoverCardEl.style.top = `${Math.round(topPx)}px`;
+  };
+
+  const openRelicHoverTip = (relicId: string, anchorEl: HTMLElement) => {
+    let relic;
+    try {
+      relic = getRelicById(relicId);
+    } catch {
+      return;
+    }
+    rhtGlyphEl.textContent = relic.iconGlyph;
+    rhtNameEl.textContent = `${relic.name} · ${relic.price} 晶珀`;
+    rhtDescEl.textContent = relic.description;
+    rhtAwakenEl.textContent = `✦ 觉醒效果：${relic.awakenedDescription}`;
+    relicHoverTipEl.hidden = false;
+
+    const screenRect = screen.getBoundingClientRect();
+    const drawerRect = drawerEl.getBoundingClientRect();
+    const anchorRect = anchorEl.getBoundingClientRect();
+    const tipW = relicHoverTipEl.getBoundingClientRect().width || 268;
+    const tipH = relicHoverTipEl.getBoundingClientRect().height || 150;
+    const leftPx = Math.max(12, drawerRect.left - screenRect.left - tipW - 10);
+    const idealTop = anchorRect.top + anchorRect.height / 2 - screenRect.top - tipH / 2;
+    const topPx = Math.max(66, Math.min(screenRect.height - tipH - 58, idealTop));
+    relicHoverTipEl.style.left = `${Math.round(leftPx)}px`;
+    relicHoverTipEl.style.top = `${Math.round(topPx)}px`;
+  };
+
   const toggleQuickPodInLoadout = (podId: string) => {
     const save = loadCampaignSave();
     if (!save.unlockedPodIds.includes(podId)) return;
     const pod = getPodById(podId);
+    const activeStage = selectedStageId ? getStageById(selectedStageId) : null;
+    const activeSlotCap = activeStage && getStageLoadoutMode(activeStage) === '2-pod' ? 2 : 3;
     const current = [...save.activeLoadoutPodIds];
     const existingIdx = current.indexOf(podId);
     if (existingIdx >= 0) {
@@ -846,8 +1074,10 @@ export function installOverworldHud(
       });
       if (sameHouseIdx >= 0) {
         current[sameHouseIdx] = podId;
-      } else if (current.length < 3) {
+      } else if (current.length < activeSlotCap) {
         current.push(podId);
+      } else if (activeSlotCap === 2) {
+        current[1] = podId;
       } else {
         current[2] = podId;
       }
@@ -855,6 +1085,13 @@ export function installOverworldHud(
     const res = setActiveLoadoutPods(current);
     if (!res.ok && res.reason) showToast(res.reason);
     renderAllOverworld();
+    if (pinnedPodId && !podHoverListEl.hidden) {
+      try {
+        refreshPinnedPodFooter(loadCampaignSave(), getPodById(pinnedPodId));
+      } catch {
+        // ignore
+      }
+    }
   };
 
   const syncCurrentLoadoutToMyDecks = () => {
@@ -928,7 +1165,7 @@ export function installOverworldHud(
       drawerRecordEl.hidden = true;
     }
 
-    // 3-Star Objectives & Cumulative Star-Tier Rewards Panel
+    // 3-Star Challenge Objectives (clean 3 numbered rows — star bounty tiers unified inside 试炼战利品 below!)
     const objs = getStageStarObjectives(stage);
     const rewSpec = getStageStarRewards(stage);
     const mask: readonly [boolean, boolean, boolean] = rec?.objectiveMask ?? (
@@ -959,85 +1196,173 @@ export function installOverworldHud(
       }
       return row;
     });
-
-    // Separate cumulative 1★ / 2★ / 3★ reward strip (strictly bound to total star count, never mis-attached to Goal #2/#3!)
-    const tiersBar = doc.createElement('div');
-    tiersBar.className = 'ow-star-tiers-bar';
-    const cardNote = rewSpec.star3BonusCard ? ` +「${getCardByNumber(rewSpec.star3BonusCard).name}」` : '';
-    const tierDefs: ReadonlyArray<{ readonly star: 1 | 2 | 3; readonly amber: number; readonly extra?: string }> = [
-      { star: 1, amber: rewSpec.star1Amber },
-      { star: 2, amber: rewSpec.star2Amber },
-      { star: 3, amber: rewSpec.star3Amber, extra: cardNote },
-    ];
-    for (const td of tierDefs) {
-      const reached = claimedStars >= td.star;
-      const chip = doc.createElement('span');
-      chip.className = 'ow-star-tier-chip' + (reached ? ' is-claimed' : '');
-      chip.append(
-        doc.createTextNode(`${td.star}★ +${td.amber}`),
-        makeAmberIcon(),
-      );
-      if (td.extra) chip.append(doc.createTextNode(td.extra));
-      tiersBar.append(chip);
-    }
-    goalRows.push(tiersBar);
     drawerStarGoalsEl.replaceChildren(...goalRows);
 
-    // Rewards chips
-    const rewardChips: HTMLElement[] = [];
-    const amberChip = doc.createElement('span');
-    amberChip.className = 'ow-reward-chip';
-    amberChip.textContent = rec
-      ? `重玩保底 +${stage.repeatRewardAmber} 晶珀（满三星总赏 ${rewSpec.total3StarAmber} 晶珀）`
-      : `满三星总赏 +${rewSpec.total3StarAmber} 晶化琥珀（${rewSpec.star1Amber}+${rewSpec.star2Amber}+${rewSpec.star3Amber}）`;
-    rewardChips.push(amberChip);
+    // Unified Forged-Gold Treasure Showcase (试炼战利品): 3-Tier Star Bounty Track + Interactive Visual Loot Cards
+    drawerRewardsTotalEl.replaceChildren(
+      doc.createTextNode(
+        rec
+          ? `重玩保底 +${stage.repeatRewardAmber}`
+          : `满星总赏 +${rewSpec.total3StarAmber}`,
+      ),
+      makeAmberIcon(),
+    );
+
+    const tierDefs: ReadonlyArray<{ readonly star: 1 | 2 | 3; readonly amber: number; readonly cardNum?: string }> = [
+      { star: 1, amber: rewSpec.star1Amber },
+      { star: 2, amber: rewSpec.star2Amber },
+      { star: 3, amber: rewSpec.star3Amber, cardNum: rewSpec.star3BonusCard },
+    ];
+    const bountyNodes = tierDefs.map((td) => {
+      const reached = claimedStars >= td.star;
+      const node = doc.createElement('div');
+      node.className = 'ow-bounty-node' + (reached ? ' is-claimed' : '');
+
+      const starTag = doc.createElement('span');
+      starTag.className = 'ow-bounty-star';
+      starTag.textContent = reached ? `${td.star}★ ✓` : `${td.star}★`;
+
+      const val = doc.createElement('span');
+      val.className = 'ow-bounty-val';
+      val.append(doc.createTextNode(`+${td.amber}`), makeAmberIcon());
+      node.append(starTag, val);
+
+      if (td.cardNum) {
+        const bonusCard = getCardByNumber(td.cardNum);
+        const cardBtn = doc.createElement('button');
+        cardBtn.type = 'button';
+        cardBtn.className = 'ow-bounty-card-chip';
+        cardBtn.setAttribute('data-bounty-card', td.cardNum);
+        const thumb = doc.createElement('img');
+        thumb.className = 'ow-bounty-card-thumb';
+        thumb.src = cardArtUrl(td.cardNum);
+        thumb.alt = bonusCard.name;
+        const nm = doc.createElement('span');
+        nm.className = 'ow-bounty-card-name';
+        nm.textContent = bonusCard.name;
+        cardBtn.append(thumb, nm);
+        node.append(cardBtn);
+      }
+
+      return node;
+    });
+    drawerBountyTrackEl.replaceChildren(...bountyNodes);
+
+    const lootCards: HTMLElement[] = [];
+    const buildPodLootCard = (pod: HousePod, kickerText: string, actionText: string): HTMLElement => {
+      const card = doc.createElement('button');
+      card.type = 'button';
+      card.className =
+        'ow-loot-card' +
+        (pod.tier === 'legendary' ? ' is-legendary' : pod.tier === 'advanced' ? ' is-advanced' : '');
+      card.setAttribute('data-loot-pod-inspect', pod.id);
+
+      const orb = doc.createElement('span');
+      orb.className = 'ow-loot-icon-orb';
+      const ico = doc.createElement('img');
+      ico.src = houseIconUrl(pod.houseId);
+      ico.alt = HOUSE_NAMES_ZH[pod.houseId];
+      orb.append(ico);
+
+      const body = doc.createElement('span');
+      body.className = 'ow-loot-body';
+      const kicker = doc.createElement('span');
+      kicker.className = 'ow-loot-kicker';
+      kicker.textContent = kickerText;
+      const title = doc.createElement('strong');
+      title.className = 'ow-loot-title';
+      title.textContent = pod.name;
+      body.append(kicker, title);
+
+      const act = doc.createElement('span');
+      act.className = 'ow-loot-action';
+      act.textContent = actionText;
+
+      card.append(orb, body, act);
+      return card;
+    };
 
     if (stage.unlockPodId) {
       try {
         const pod = getPodById(stage.unlockPodId);
-        const podChip = doc.createElement('span');
-        podChip.className = 'ow-reward-chip is-unlock';
-        podChip.textContent = `解锁势力舱：${pod.name}`;
-        rewardChips.push(podChip);
+        lootCards.push(buildPodLootCard(pod, '首通直领 · 势力舱', '看牌表 ▸'));
       } catch {
         // ignore
       }
     }
-    // Also preview any Advanced / Legendary Pods or Relics unlocked in Ekwidon's Workshop by clearing this stage!
     for (const shopPod of CAMPAIGN_PODS) {
       if (shopPod.unlockSource === 'shop' && shopPod.unlockStageId === stage.id) {
-        const chip = doc.createElement('span');
-        chip.className = 'ow-reward-chip is-unlock';
-        chip.textContent = `工坊上架${TIER_LABEL[shopPod.tier]}舱：${shopPod.name}`;
-        rewardChips.push(chip);
+        lootCards.push(
+          buildPodLootCard(
+            shopPod,
+            `工坊解锁 · ${TIER_LABEL[shopPod.tier]}势力舱`,
+            '看牌表 ▸',
+          ),
+        );
       }
     }
     for (const shopRelic of CAMPAIGN_RELICS) {
       if (shopRelic.unlockStageId === stage.id) {
-        const chip = doc.createElement('span');
-        chip.className = 'ow-reward-chip is-unlock';
-        chip.textContent = `工坊上架圣物：${shopRelic.name}`;
-        rewardChips.push(chip);
+        const card = doc.createElement('div');
+        card.className = 'ow-loot-card is-relic';
+        card.setAttribute('data-loot-relic-tip', shopRelic.id);
+
+        const orb = doc.createElement('span');
+        orb.className = 'ow-loot-icon-orb';
+        orb.textContent = shopRelic.iconGlyph;
+
+        const body = doc.createElement('span');
+        body.className = 'ow-loot-body';
+        const kicker = doc.createElement('span');
+        kicker.className = 'ow-loot-kicker';
+        kicker.textContent = `工坊解锁 · 远古圣物 (${shopRelic.price} 晶珀)`;
+        const title = doc.createElement('strong');
+        title.className = 'ow-loot-title';
+        title.textContent = shopRelic.name;
+        body.append(kicker, title);
+
+        const act = doc.createElement('span');
+        act.className = 'ow-loot-action';
+        act.textContent = '悬停详览';
+
+        card.append(orb, body, act);
+        lootCards.push(card);
       }
     }
     if (stage.unlockSystem) {
-      const sysChip = doc.createElement('span');
-      sysChip.className = 'ow-reward-chip is-unlock';
-      sysChip.textContent = `解锁系统：${SYSTEM_UNLOCK_LABEL[stage.unlockSystem]}`;
-      rewardChips.push(sysChip);
+      const card = doc.createElement('div');
+      card.className = 'ow-loot-card is-system';
+
+      const orb = doc.createElement('span');
+      orb.className = 'ow-loot-icon-orb';
+      orb.textContent = '✦';
+
+      const body = doc.createElement('span');
+      body.className = 'ow-loot-body';
+      const kicker = doc.createElement('span');
+      kicker.className = 'ow-loot-kicker';
+      kicker.textContent = '新系统启封';
+      const title = doc.createElement('strong');
+      title.className = 'ow-loot-title';
+      title.textContent = SYSTEM_UNLOCK_LABEL[stage.unlockSystem];
+      body.append(kicker, title);
+
+      card.append(orb, body);
+      lootCards.push(card);
     }
-    drawerRewardsEl.replaceChildren(...rewardChips);
+    drawerRewardsEl.replaceChildren(...lootCards);
 
     // Inline Pod Quick Picker for customizable 2-pod (1-7 / 2-1) and 3-pod (2-2+) stages
     const loadoutMode = getStageLoadoutMode(stage);
     const showLoadout = loadoutMode !== 'fixed';
     drawerLoadoutEl.hidden = !showLoadout;
+    if (!showLoadout) hidePodHoverPreviews();
     if (showLoadout) {
       const slotCount = loadoutMode === '2-pod' ? 2 : 3;
       drawerLoadoutLabelEl.textContent =
         loadoutMode === '2-pod'
-          ? '出战双势编组（取前 2 槽 · 点击下方切换）'
-          : '出战三势编组（点击下方势力舱切换）';
+          ? '出战双势编组（点击牌组看牌表与配置）'
+          : '出战三势编组（点击牌组看牌表与配置）';
       drawerSyncBtnEl.hidden = loadoutMode !== '3-pod';
 
       // Build the exact pods that will actually enter battle for this stage
@@ -1072,14 +1397,20 @@ export function installOverworldHud(
       }
       void effectiveDeck;
 
+      drawerSlotsEl.setAttribute('data-slots', String(slotCount));
       const slotNodes: HTMLElement[] = [];
+      const effectiveHouses = new Set<HouseId>();
       for (let i = 0; i < slotCount; i += 1) {
         const pid = effectivePods[i];
-        const slot = doc.createElement('div');
+        const slot = doc.createElement('button');
+        slot.type = 'button';
         if (pid) {
           try {
             const pod = getPodById(pid);
-            slot.className = 'ow-slot-pill';
+            effectiveHouses.add(pod.houseId);
+            slot.className = 'ow-slot-pill' + (pinnedPodId === pod.id ? ' is-inspecting' : '');
+            slot.setAttribute('data-drawer-slot-pod', pod.id);
+            slot.setAttribute('data-drawer-house', pod.houseId);
             const img = doc.createElement('img');
             img.src = houseIconUrl(pod.houseId);
             img.alt = HOUSE_NAMES_ZH[pod.houseId];
@@ -1099,17 +1430,46 @@ export function installOverworldHud(
       drawerSlotsEl.replaceChildren(...slotNodes);
 
       const unlockedPods = CAMPAIGN_PODS.filter((p) => save.unlockedPodIds.includes(p.id));
-      const poolBtns = unlockedPods.map((pod) => {
+      const unlockedHouses = KEYFORGE_HOUSES.filter((h) => unlockedPods.some((p) => p.houseId === h.id));
+      if (!drawerSelectedHouse || !unlockedHouses.some((h) => h.id === drawerSelectedHouse)) {
+        const firstEquippedPod = effectivePods[0] ? getPodById(effectivePods[0]) : null;
+        drawerSelectedHouse = firstEquippedPod?.houseId ?? unlockedHouses[0]?.id ?? 'logos';
+      }
+
+      const houseTabNodes = unlockedHouses.map((h) => {
+        const tab = doc.createElement('button');
+        tab.type = 'button';
+        tab.className =
+          'ow-drawer-house-tab' +
+          (h.id === drawerSelectedHouse ? ' is-selected' : '') +
+          (effectiveHouses.has(h.id) ? ' is-equipped-house' : '');
+        tab.setAttribute('data-drawer-house', h.id);
+        const img = doc.createElement('img');
+        img.src = houseIconUrl(h.id);
+        img.alt = '';
+        const lbl = doc.createElement('span');
+        lbl.textContent = h.name;
+        tab.append(img, lbl);
+        return tab;
+      });
+      drawerHouseTabsEl.replaceChildren(...houseTabNodes);
+
+      const housePods = unlockedPods.filter((p) => p.houseId === drawerSelectedHouse);
+      const poolBtns = housePods.map((pod) => {
         const b = doc.createElement('button');
         b.type = 'button';
-        b.className = 'ow-quick-pod-btn' + (effectivePods.includes(pod.id) ? ' active' : '');
-        b.setAttribute('data-pod-id', pod.id);
-        const img = doc.createElement('img');
-        img.src = houseIconUrl(pod.houseId);
-        img.alt = '';
+        b.className =
+          'ow-quick-pod-btn' +
+          (effectivePods.includes(pod.id) ? ' active' : '') +
+          (pinnedPodId === pod.id ? ' is-inspecting' : '');
+        b.setAttribute('data-drawer-pod-inspect', pod.id);
+        const tier = doc.createElement('span');
+        tier.className = `ow-quick-pod-tier tier-${pod.tier}`;
+        tier.textContent = TIER_LABEL[pod.tier];
         const txt = doc.createElement('span');
-        txt.textContent = pod.name;
-        b.append(img, txt);
+        txt.className = 'ow-quick-pod-name';
+        txt.textContent = pod.name.replace(/^[^·]+·\s*/, '');
+        b.append(tier, txt);
         return b;
       });
       drawerPodPoolEl.replaceChildren(...poolBtns);
@@ -1366,6 +1726,7 @@ export function installOverworldHud(
       setModalOpen(arcadeModalEl, false);
       setModalOpen(starroadModalEl, false);
       setModalOpen(bagModalEl, false);
+      setModalOpen(enemyIntelModalEl, false);
 
       battleUi.startCampaignStage(stage, playerDeck, (result: CampaignBattleResult) => {
         callbacks.showOverworld();
@@ -2167,6 +2528,345 @@ export function installOverworldHud(
     bagItemsEl.replaceChildren(...itemNodes);
   };
 
+  const ENV_INTEL_DESC: Readonly<Record<string, { readonly title: string; readonly desc: string }>> = {
+    'volcanic-rockfall': { title: '🌋 熔岩落石', desc: '每第 3 回合开始，所有非侧翼生物受到 1 点伤害' },
+    'blackmarket-tax': { title: '💰 黑市暗税', desc: '回合结束时持有 ≥8 琥珀将向对手渗漏 1 琥珀' },
+    'quantum-surge': { title: '⚡ 量子涌动', desc: '每回合双方打出的第 1 张行动牌额外抽 1 牌' },
+    'orbital-scan': { title: '🛰 轨道扫描', desc: '手牌含 ≥2 张同势力牌时，本回合首个登场生物重整入场' },
+    'soul-tax': { title: '💀 灵魂税', desc: '每回合首个被摧毁生物的操控者失 1 琥珀、对手 +1 琥珀' },
+    'holy-blessing': { title: '✨ 圣光赐福', desc: '每回合首次治疗受伤生物额外 +1 琥珀' },
+    'spire-allies': { title: '✦ 锻塔盟友', desc: '七族友军每回合轮替为你降下专属赐福' },
+  };
+
+  const setEnemyIntelPreviewCard = (cardNum: string) => {
+    const c = getCardByNumber(cardNum);
+    eiPreviewImgEl.src = cardArtUrl(cardNum);
+    eiPreviewImgEl.alt = c.name;
+    eiPreviewNameEl.textContent = c.name;
+    const stats = c.power !== null ? ` · 力${c.power}${c.armor ? ` / 甲${c.armor}` : ''}` : '';
+    eiPreviewSubEl.textContent = `${c.house} · ${c.type}${c.amber > 0 ? ` · +${c.amber}珀` : ''}${stats}`;
+  };
+
+  const BOSS_PHASE_EFFECT_DESC: Readonly<Record<string, string>> = {
+    'ch1-boss-p1': '开局召唤核心首领生物「蘑菇人」进场坐镇战线。',
+    'ch1-boss-p2': '召唤「粗枝」进场，并击晕我方战线最左侧的 1 名生物。',
+    'ch1-boss-p3': '敌方获得 +1 琥珀，并为全体受伤敌方生物治疗 2 点伤害。',
+    'ch2-boss-p1': '开局召唤核心首领生物「峭壁之王」进场坐镇战线。',
+    'ch2-boss-p2': '敌方竖起神器「方尖铁塔」（我方铸冠费抬升），对我方所有非侧翼生物造成 1 点伤害，并获得 +1 琥珀。',
+    'ch2-boss-p3': '12 力量传说巨兽「凯里菲巨龙」重整降临战场，敌方获得 +2 琥珀并对我方最左侧生物造成 2 点伤害。',
+    'ch3-boss-p1': '开局召唤「老布鲁诺」进场，并从我方抢占最多 2 枚琥珀（我方无珀则敌方 +1 琥珀）。',
+    'ch3-boss-p2': '敌方部署神器「毒刺号」（我方铸冠消耗的琥珀归对手）并窃取我方 1 枚琥珀。',
+    'ch3-boss-p3': '召唤「老鼠麦格达」、窃取 1 枚琥珀，并将琥珀矿车向敌方方向强拉 2 格。',
+    'ch4-boss-p1': '开局召唤核心首领生物「母机」进场坐镇（扩大敌方手牌上限）。',
+    'ch4-boss-p2': '召唤「中子鲨鱼」进场，且敌方立即额外抽取 2 张卡牌。',
+    'ch4-boss-p3': '敌方归档牌库顶 2 张卡牌、获得 +2 琥珀，并立即重整全体敌方生物。',
+    'zorg-p1-deploy': '开局部署「抓攫干扰机」进场，抬升我方铸冠费用。',
+    'zorg-p2-emp-stun': '最高长老「佐格」降临战场，并释放电磁脉冲击晕我方最多 2 名未击晕生物。',
+    'zorg-p3-orbital-barrage': '空降「伊兹利克斯支配者」与「“约翰·史密斯”」，并对我方全体生物造成 2 点轨道轰炸伤害。',
+    'pitlord-p1-lash': '开局召唤「深渊领主」并竖起神器「碎梦鞭梢」压迫战场。',
+    'pitlord-p2-hammer': '令我方下回合熔铸费 +3、将「碎钥铁锤」置入敌方手牌，并对我方最左侧生物造成 2 点伤害。',
+    'pitlord-p3-gateway': '同时召唤「魅魔」与「余烬小鬼」进场，并向我方施加 2 层枷锁。',
+    'horsemen-p1-famine-pestilence': '开局同时召唤「饥荒天启骑士」与「瘟疫天启骑士」列阵圣殿。',
+    'horsemen-p2-war-joins': '「战争天启骑士」重整降临战场，敌方获得 +1 琥珀且本回合全体敌军可跨势力总攻。',
+    'horsemen-p3-death-revive': '「死亡天启骑士」重整降临，并召回所有已陨落的天启骑士重返战场！',
+    'mirror-p1-sync': '开局召唤「复刻体」进场，并令敌方额外抽取 1 张卡牌。',
+    'mirror-p2-refract': '复刻我方当前力量最高的生物置入敌方战线，并凝聚 +2 琥珀。',
+    'mirror-p3-convergence': '增援「玛可西娜女士」、击晕我方力量最高生物，并获得 +2 琥珀。',
+    'architect-p1-genesis': '开局召唤「时间旅行者」进场，开启七族传送带共鸣。',
+    'architect-p2-entropy': '法则风暴对全场所有生物造成 2 点伤害，敌方归档 1 牌且令我方下回合铸冠费 +1。',
+    'architect-p3-coronation': '「战争天启骑士」重整降临，立即重整全体敌军并获得 +2 琥珀。',
+  };
+
+  const ROMAN_PHASE: Readonly<Record<number, string>> = { 1: 'Ⅰ', 2: 'Ⅱ', 3: 'Ⅲ' };
+
+  const showEnemyIntelTip = (anchorEl: HTMLElement) => {
+    const title = anchorEl.getAttribute('data-ei-tip-title');
+    const desc = anchorEl.getAttribute('data-ei-tip-desc');
+    if (!title || !desc) return;
+    const tag = anchorEl.getAttribute('data-ei-tip-tag') ?? '';
+    const quote = anchorEl.getAttribute('data-ei-tip-quote') ?? '';
+
+    eiHtTitleEl.textContent = title;
+    eiHtTagEl.textContent = tag;
+    eiHtTagEl.hidden = !tag;
+    eiHtDescEl.textContent = desc;
+    eiHtQuoteEl.textContent = quote;
+    eiHtQuoteEl.hidden = !quote;
+    eiHoverTipEl.hidden = false;
+
+    const wellRect = eiWellEl.getBoundingClientRect();
+    const anchorRect = anchorEl.getBoundingClientRect();
+    const tipW = eiHoverTipEl.getBoundingClientRect().width || 300;
+    const rawLeft = anchorRect.left + anchorRect.width / 2 - wellRect.left - tipW / 2;
+    const clampedLeft = Math.max(10, Math.min(wellRect.width - tipW - 10, rawLeft));
+    const topPx = anchorRect.bottom - wellRect.top + 8;
+    eiHoverTipEl.style.left = `${Math.round(clampedLeft)}px`;
+    eiHoverTipEl.style.top = `${Math.round(topPx)}px`;
+  };
+
+  const hideEnemyIntelTip = () => {
+    eiHoverTipEl.hidden = true;
+  };
+
+  const renderEnemyIntelModal = (stage: StageConfig) => {
+    hideEnemyIntelTip();
+    eiBustEl.src = bustUrl(
+      stage.enemyBustId,
+      stage.enemyPortraitCard,
+      stage.enemyHouses[0],
+      stage.enemyName,
+    );
+    eiBustEl.alt = stage.enemyName;
+    eiNameEl.textContent = `${stage.id} · ${stage.enemyName}`;
+    eiMetaEl.textContent = `${stage.enemyTitle} · 敌方牌库 ${stage.enemyCards.length} 张 · ${stage.ruleFocusTag}`;
+
+    const hNodes = stage.enemyHouses.map((h) => {
+      const chip = doc.createElement('span');
+      chip.className = 'ow-house-mini';
+      const img = doc.createElement('img');
+      img.src = houseIconUrl(h);
+      img.alt = HOUSE_NAMES_ZH[h];
+      const txt = doc.createElement('span');
+      txt.textContent = HOUSE_NAMES_ZH[h];
+      chip.append(img, txt);
+      return chip;
+    });
+    eiHousesEl.replaceChildren(...hNodes);
+
+    const mc = stage.matchConfig;
+    const aiCrowns = mc.crownsToWin?.ai ?? 3;
+    const aiForge = mc.baseForgeCost?.ai ?? 6;
+    const aiHand = mc.baseHandLimit?.ai ?? 6;
+    const statDefs: Array<{ label: string; title: string; tag: string; desc: string }> = [
+      { label: `👑 ${aiCrowns}冠`, title: '敌方获胜目标', tag: '规则参数', desc: `对手率先熔铸 ${aiCrowns} 枚王冠碎片即可赢得本局。` },
+      { label: `🔥 ${aiForge}费`, title: '敌方基础铸冠费', tag: '规则参数', desc: `对手每次熔铸王冠碎片默认需要消耗 ${aiForge} 枚琥珀（受双方卡牌增减费影响）。` },
+      { label: `🃏 ${aiHand}手牌`, title: '敌方手牌上限', tag: '规则参数', desc: `对手每回合结束补牌上限为 ${aiHand} 张（受母机、魅魔与枷锁等效果修正）。` },
+      { label: `📦 ${stage.enemyCards.length}张`, title: '敌方牌库规模', tag: '牌库信息', desc: `对手本关牌库共包含 ${stage.enemyCards.length} 张卡牌，可在下方分势力列表逐张检视。` },
+    ];
+    if (mc.drawPerTurnCap?.ai !== undefined) {
+      statDefs.push({
+        label: `📥 抽≤${mc.drawPerTurnCap.ai}`,
+        title: '敌方每回合抽牌上限',
+        tag: '规则参数',
+        desc: `对手每回合结束时至多抽取 ${mc.drawPerTurnCap.ai} 张牌。`,
+      });
+    }
+    const aiInit = mc.initialSetup?.ai;
+    if (aiInit?.amber && aiInit.amber > 0) {
+      statDefs.push({
+        label: `✨ 初珀 ${aiInit.amber}`,
+        title: '敌方初始琥珀',
+        tag: '开局优势',
+        desc: `对手开局即自带 ${aiInit.amber} 枚琥珀。`,
+      });
+    }
+    if (aiInit?.crowns && aiInit.crowns > 0) {
+      statDefs.push({
+        label: `♛ 初冠 ${aiInit.crowns}`,
+        title: '敌方初始王冠',
+        tag: '开局优势',
+        desc: `对手开局已预先熔铸 ${aiInit.crowns} 枚王冠碎片。`,
+      });
+    }
+    eiStatsEl.replaceChildren(
+      ...statDefs.map((sd) => {
+        const s = doc.createElement('span');
+        s.className = 'ow-ei-stat-pill';
+        s.textContent = sd.label;
+        s.setAttribute('data-ei-tip-title', sd.title);
+        s.setAttribute('data-ei-tip-tag', sd.tag);
+        s.setAttribute('data-ei-tip-desc', sd.desc);
+        return s;
+      }),
+    );
+
+    const buffNodes: HTMLElement[] = [];
+    const addBuff = (keyword: string, tag: string, desc: string, cls = '') => {
+      const box = doc.createElement('span');
+      box.className = 'ow-ei-buff-card' + (cls ? ` ${cls}` : '');
+      box.textContent = keyword;
+      box.setAttribute('data-ei-tip-title', keyword);
+      box.setAttribute('data-ei-tip-tag', tag);
+      box.setAttribute('data-ei-tip-desc', desc);
+      buffNodes.push(box);
+    };
+
+    const traits = mc.bossTraits;
+    if (traits?.stunImmune) {
+      addBuff('🛡 首领霸体', '首领特质', '敌方核心首领生物免疫一切击晕控制效果。');
+    }
+    if (traits?.wipeDamageCap) {
+      addBuff(`🧱 毁灭结界 ≤${traits.wipeDamageCap}伤`, '首领特质', `全场清场类摧毁效果作用于敌方核心首领生物时，改为至多造成 ${traits.wipeDamageCap} 点伤害。`);
+    }
+    if (traits?.passiveAmberPerTurn) {
+      addBuff(`👑 王座共鸣 +${traits.passiveAmberPerTurn}珀`, '首领特质', `对手每回合开始时自动额外获得 ${traits.passiveAmberPerTurn} 枚琥珀。`);
+    }
+    if (traits?.maxStealPerTurn) {
+      addBuff(`🔒 窃珀限额 ${traits.maxStealPerTurn}`, '首领特质', `每个回合至多只能从该首领处窃取 ${traits.maxStealPerTurn} 枚琥珀。`);
+    }
+
+    if (aiInit?.battleline && aiInit.battleline.length > 0) {
+      const names = aiInit.battleline.map((c) => `「${getCardByNumber(c.cardNumber).name}」`).join('、');
+      addBuff(`⚔ 开局站场 ×${aiInit.battleline.length}`, '开局布阵', `敌方开局已预先在战线上部署：${names}。`);
+    }
+    if (aiInit?.artifacts && aiInit.artifacts.length > 0) {
+      const names = aiInit.artifacts.map((a) => `「${getCardByNumber(a.cardNumber).name}」`).join('、');
+      addBuff(`🏛 开局神器 ×${aiInit.artifacts.length}`, '开局布阵', `敌方开局已在神器区部署：${names}。`);
+    }
+
+    if (mc.environmentId && mc.environmentId !== 'none' && ENV_INTEL_DESC[mc.environmentId]) {
+      const ev = ENV_INTEL_DESC[mc.environmentId]!;
+      addBuff(ev.title, '战场环境', ev.desc, 'is-env');
+    }
+    if (mc.dualHousePerTurn) {
+      addBuff('⚡ 双势超载', '特殊规则', '本关每回合可同时激活 2 个势力出牌与行动。', 'is-env');
+    }
+    if (mc.ignoreHouseRestriction) {
+      addBuff('🌐 全势力畅打', '特殊规则', '本关手牌与场上所有单位均无视势力限制自由使用。', 'is-env');
+    }
+
+    const boons = mc.playerBoons;
+    if (boons?.bonusFightPower) {
+      addBuff(`⚔ 战意 +${boons.bonusFightPower}力`, '我方赐福', `本关我方生物主动发起战斗时力量临时 +${boons.bonusFightPower}。`, 'is-boon');
+    }
+    if (boons?.startAmber) {
+      addBuff(`✨ 启程 +${boons.startAmber}珀`, '我方赐福', `本关开局即获赠 ${boons.startAmber} 枚初始琥珀。`, 'is-boon');
+    }
+    if (boons?.knightsEnterArmored) {
+      addBuff(`🛡 圣印 +${boons.knightsEnterArmored}甲`, '我方赐福', `本关所有友方圣堂与骑士生物额外获得 +${boons.knightsEnterArmored} 护甲。`, 'is-boon');
+    }
+    if (boons?.extraHandSize) {
+      addBuff(`📚 手牌 +${boons.extraHandSize}`, '我方赐福', `本关我方每回合末补牌上限额外 +${boons.extraHandSize} 张。`, 'is-boon');
+    }
+
+    if (buffNodes.length === 0) {
+      const plain = doc.createElement('span');
+      plain.className = 'ow-ei-buff-card is-neutral';
+      plain.textContent = '标准战局 · 无额外 Buff';
+      buffNodes.push(plain);
+    }
+    eiBuffsEl.replaceChildren(...buffNodes);
+
+    if (mc.boss?.phases && mc.boss.phases.length > 0) {
+      eiPhasesEl.hidden = false;
+      eiPhasesEl.replaceChildren(
+        ...mc.boss.phases.map((ph) => {
+          const pc = doc.createElement('div');
+          pc.className = 'ow-ei-phase-chip' + (ph.phase === 3 ? ' is-p3' : '');
+          const trigShort = ph.triggerPlayerCrowns === 0 ? '开局' : `${ph.triggerPlayerCrowns}冠触发`;
+          const trigFull = ph.triggerPlayerCrowns === 0 ? '开局即生效' : `我方熔铸第 ${ph.triggerPlayerCrowns} 冠时触发`;
+          const effectDesc = BOSS_PHASE_EFFECT_DESC[ph.effectKey] ?? mc.boss?.passiveDesc ?? '触发首领阶段强化效果。';
+
+          pc.setAttribute('data-ei-tip-title', `阶段 ${ROMAN_PHASE[ph.phase] ?? ph.phase} · ${ph.title}`);
+          pc.setAttribute('data-ei-tip-tag', trigFull);
+          pc.setAttribute('data-ei-tip-desc', effectDesc);
+          if (ph.quote) pc.setAttribute('data-ei-tip-quote', ph.quote);
+
+          const left = doc.createElement('span');
+          left.className = 'ow-ei-phase-left';
+          const num = doc.createElement('span');
+          num.className = 'ow-ei-phase-num';
+          num.textContent = ROMAN_PHASE[ph.phase] ?? String(ph.phase);
+          const tt = doc.createElement('strong');
+          tt.className = 'ow-ei-phase-title';
+          tt.textContent = ph.title;
+          left.append(num, tt);
+
+          const trig = doc.createElement('span');
+          trig.className = 'ow-ei-phase-trig';
+          trig.textContent = trigShort;
+
+          pc.append(left, trig);
+          return pc;
+        }),
+      );
+    } else {
+      eiPhasesEl.hidden = true;
+      eiPhasesEl.replaceChildren();
+    }
+
+    // Group enemy cards by house -> multi-column decklist with hover art preview!
+    const byHouse = new Map<HouseId, Map<string, number>>();
+    for (const h of stage.enemyHouses) byHouse.set(h, new Map());
+    for (const num of stage.enemyCards) {
+      const c = getCardByNumber(num);
+      let map = byHouse.get(c.houseId);
+      if (!map) {
+        map = new Map();
+        byHouse.set(c.houseId, map);
+      }
+      map.set(num, (map.get(num) ?? 0) + 1);
+    }
+
+    let firstPreviewNum: string | null = stage.enemyPortraitCard ?? null;
+    const colNodes: HTMLElement[] = [];
+    for (const [houseId, cardMap] of byHouse.entries()) {
+      if (cardMap.size === 0) continue;
+      const totalInHouse = [...cardMap.values()].reduce((a, b) => a + b, 0);
+      const col = doc.createElement('div');
+      col.className = 'ow-ei-house-col';
+
+      const head = doc.createElement('div');
+      head.className = 'ow-ei-col-head';
+      const hl = doc.createElement('span');
+      hl.className = 'ow-ei-col-head-left';
+      const ico = doc.createElement('img');
+      ico.src = houseIconUrl(houseId);
+      ico.alt = HOUSE_NAMES_ZH[houseId];
+      hl.append(ico, doc.createTextNode(HOUSE_NAMES_ZH[houseId]));
+      const cnt = doc.createElement('span');
+      cnt.className = 'ow-ei-col-count';
+      cnt.textContent = `${totalInHouse} 张`;
+      head.append(hl, cnt);
+
+      const list = doc.createElement('div');
+      list.className = 'ow-ei-col-list';
+      const entries = [...cardMap.entries()]
+        .map(([num, qty]) => ({ card: getCardByNumber(num), qty }))
+        .sort((a, b) => {
+          const ta = CARD_TYPE_ORDER[a.card.type] ?? 9;
+          const tb = CARD_TYPE_ORDER[b.card.type] ?? 9;
+          if (ta !== tb) return ta - tb;
+          return a.card.number.localeCompare(b.card.number);
+        });
+
+      for (const { card, qty } of entries) {
+        if (!firstPreviewNum) firstPreviewNum = card.number;
+        const row = doc.createElement('div');
+        row.className = 'ow-phl-row';
+        row.setAttribute('data-ei-card', card.number);
+
+        const left = doc.createElement('div');
+        left.className = 'ow-phl-row-left';
+        const typeTag = doc.createElement('span');
+        typeTag.className = 'ow-phl-type';
+        typeTag.textContent = card.type.slice(0, 1);
+        const nm = doc.createElement('span');
+        nm.className = 'ow-phl-name';
+        nm.textContent = card.name;
+        left.append(typeTag, nm);
+
+        const meta = doc.createElement('span');
+        meta.className = 'ow-phl-meta';
+        const parts: string[] = [];
+        if (qty > 1) parts.push(`×${qty}`);
+        if (card.amber > 0) parts.push(`+${card.amber}珀`);
+        meta.textContent = parts.join(' ');
+
+        row.append(left, meta);
+        list.append(row);
+      }
+
+      col.append(head, list);
+      colNodes.push(col);
+    }
+    eiDeckColsEl.replaceChildren(...colNodes);
+
+    if (firstPreviewNum) {
+      setEnemyIntelPreviewCard(firstPreviewNum);
+    }
+  };
+
   const renderAllOverworld = () => {
     const save = loadCampaignSave();
     const prog = computeProgressSummary(save);
@@ -2298,13 +2998,15 @@ export function installOverworldHud(
       target === workshopModalEl ||
       target === arcadeModalEl ||
       target === starroadModalEl ||
-      target === bagModalEl
+      target === bagModalEl ||
+      target === enemyIntelModalEl
     ) {
       setModalOpen(podsModalEl, false);
       setModalOpen(workshopModalEl, false);
       setModalOpen(arcadeModalEl, false);
       setModalOpen(starroadModalEl, false);
       setModalOpen(bagModalEl, false);
+      setModalOpen(enemyIntelModalEl, false);
       setModalOpen(bagModalEl, false);
       return;
     }
@@ -2410,6 +3112,12 @@ export function installOverworldHud(
       renderArcadeModal();
       return;
     }
+    if (action === 'ow-open-enemy-intel' && selectedStageId) {
+      hidePodHoverPreviews();
+      renderEnemyIntelModal(getStageById(selectedStageId));
+      setModalOpen(enemyIntelModalEl, true);
+      return;
+    }
     if (action === 'ow-open-bag') {
       setModalOpen(bagModalEl, true);
       renderBagModal();
@@ -2431,11 +3139,13 @@ export function installOverworldHud(
       setModalOpen(arcadeModalEl, false);
       setModalOpen(starroadModalEl, false);
       setModalOpen(bagModalEl, false);
+      setModalOpen(enemyIntelModalEl, false);
       setModalOpen(bagModalEl, false);
       renderAllOverworld();
       return;
     }
     if (action === 'ow-drawer-close') {
+      hidePodHoverPreviews();
       selectedStageId = null;
       postToEngine({ channel: OVERWORLD_PORT_CHANNEL, kind: 'focus-stage', stageId: null, chapter: activeChapter });
       drawerEl.hidden = true;
@@ -2447,6 +3157,7 @@ export function installOverworldHud(
       return;
     }
     if (action === 'ow-launch-stage' && selectedStageId) {
+      hidePodHoverPreviews();
       const stage = getStageById(selectedStageId);
       const unlockInfo = getStageUnlockStatus(loadCampaignSave(), stage, ALL_CAMPAIGN_STAGES);
       if (!unlockInfo.unlocked) {
@@ -2500,9 +3211,15 @@ export function installOverworldHud(
       return;
     }
 
+    if (action === 'ow-pod-popover-close') {
+      hidePodHoverPreviews();
+      return;
+    }
+
     // Open a briefing by selecting the corresponding landmark.
     const stBtn = target.closest<HTMLButtonElement>('[data-stage-id]');
     if (stBtn) {
+      hidePodHoverPreviews();
       const stageId = stBtn.getAttribute('data-stage-id')!;
       const st = getStageById(stageId);
       activeChapter = st.chapter;
@@ -2514,11 +3231,72 @@ export function installOverworldHud(
       return;
     }
 
-    // Pod equip / quick toggle
+    // Click an equipped slot pill -> focus that house AND pin its 12-card list!
+    const drawerSlotBtn = target.closest<HTMLElement>('[data-drawer-slot-pod]');
+    if (drawerSlotBtn) {
+      const pid = drawerSlotBtn.getAttribute('data-drawer-slot-pod');
+      const h = drawerSlotBtn.getAttribute('data-drawer-house') as HouseId | null;
+      if (h) drawerSelectedHouse = h;
+      if (pid) {
+        if (pinnedPodId === pid && !podHoverListEl.hidden) {
+          hidePodHoverPreviews();
+        } else {
+          openPodCardListPopover(pid, drawerSlotBtn);
+        }
+      }
+      renderDrawer(loadCampaignSave());
+      return;
+    }
+
+    // Drawer House Selector tab
+    const drawerHouseBtn = target.closest<HTMLElement>('[data-drawer-house]');
+    if (drawerHouseBtn) {
+      const h = drawerHouseBtn.getAttribute('data-drawer-house') as HouseId | null;
+      if (h) {
+        drawerSelectedHouse = h;
+        renderDrawer(loadCampaignSave());
+      }
+      return;
+    }
+
+    // Click a Pod card in the 3-column drawer grid -> open/pin its 12-card list (no accidental hover switch!)
+    const drawerPodInspectBtn = target.closest<HTMLElement>('[data-drawer-pod-inspect]');
+    if (drawerPodInspectBtn) {
+      const pid = drawerPodInspectBtn.getAttribute('data-drawer-pod-inspect');
+      if (pid) {
+        if (pinnedPodId === pid && !podHoverListEl.hidden) {
+          hidePodHoverPreviews();
+        } else {
+          openPodCardListPopover(pid, drawerPodInspectBtn);
+        }
+      }
+      return;
+    }
+
+    // Click a Loot Showcase Pod card -> open/pin its 12-card list preview!
+    const lootPodBtn = target.closest<HTMLElement>('[data-loot-pod-inspect]');
+    if (lootPodBtn) {
+      const pid = lootPodBtn.getAttribute('data-loot-pod-inspect');
+      if (pid) {
+        if (pinnedPodId === pid && !podHoverListEl.hidden) {
+          hidePodHoverPreviews();
+        } else {
+          openPodCardListPopover(pid, lootPodBtn);
+        }
+      }
+      return;
+    }
+
+    // Pod equip / quick toggle (inside Pod Popover footer or Pod Warehouse modal)
     const podBtn = target.closest<HTMLButtonElement>('[data-pod-id]');
     if (podBtn) {
       toggleQuickPodInLoadout(podBtn.getAttribute('data-pod-id')!);
       return;
+    }
+
+    // Click outside the pinned 12-card popover -> close it cleanly
+    if (pinnedPodId && !podHoverListEl.hidden && !podHoverListEl.contains(target)) {
+      hidePodHoverPreviews();
     }
 
     // Inspect pod 12 cards
@@ -2676,7 +3454,97 @@ export function installOverworldHud(
     }
   }, { signal: ui.signal });
 
+  // Double-click any 3-column pod card for instant 1-step equip
+  drawerPodPoolEl.addEventListener('dblclick', (event) => {
+    const t = event.target as Element | null;
+    const podEl = t?.closest<HTMLElement>('[data-drawer-pod-inspect]');
+    const pid = podEl?.getAttribute('data-drawer-pod-inspect');
+    if (pid) toggleQuickPodInLoadout(pid);
+  }, { signal: ui.signal });
+
+  // Inside the click-pinned 12-card list: hovering a card name smoothly shows its full Card Face Artwork!
+  podHoverListEl.addEventListener('pointerover', (event) => {
+    const t = event.target as Element | null;
+    const rowEl = t?.closest<HTMLElement>('[data-hover-card]');
+    if (rowEl) {
+      const num = rowEl.getAttribute('data-hover-card');
+      if (num) openCardFacePopover(num, rowEl, false);
+    }
+  }, { signal: ui.signal });
+
+  podHoverListEl.addEventListener('pointerleave', () => {
+    podHoverCardEl.hidden = true;
+    for (const r of phlCardsEl.querySelectorAll<HTMLElement>('.ow-phl-row.is-hovered')) {
+      r.classList.remove('is-hovered');
+    }
+  }, { signal: ui.signal });
+
+  // Interactive Treasure Showcase hover previews: 3★ Bonus Card face & Workshop Relic details!
+  drawerBountyTrackEl.addEventListener('pointerover', (event) => {
+    const t = event.target as Element | null;
+    const cardBtn = t?.closest<HTMLElement>('[data-bounty-card]');
+    if (cardBtn) {
+      const num = cardBtn.getAttribute('data-bounty-card');
+      if (num) {
+        relicHoverTipEl.hidden = true;
+        openCardFacePopover(num, cardBtn, true);
+      }
+    }
+  }, { signal: ui.signal });
+
+  drawerBountyTrackEl.addEventListener('pointerleave', () => {
+    podHoverCardEl.hidden = true;
+  }, { signal: ui.signal });
+
+  drawerRewardsEl.addEventListener('pointerover', (event) => {
+    const t = event.target as Element | null;
+    const relicEl = t?.closest<HTMLElement>('[data-loot-relic-tip]');
+    if (relicEl) {
+      const rid = relicEl.getAttribute('data-loot-relic-tip');
+      if (rid) {
+        podHoverCardEl.hidden = true;
+        openRelicHoverTip(rid, relicEl);
+      }
+    }
+  }, { signal: ui.signal });
+
+  drawerRewardsEl.addEventListener('pointerout', (event) => {
+    const related = event.relatedTarget as Element | null;
+    if (related && related.closest<HTMLElement>('[data-loot-relic-tip]')) return;
+    relicHoverTipEl.hidden = true;
+  }, { signal: ui.signal });
+
+  enemyIntelModalEl.addEventListener('pointerover', (event) => {
+    const t = event.target as Element | null;
+    const tipEl = t?.closest<HTMLElement>('[data-ei-tip-title]');
+    if (tipEl) {
+      showEnemyIntelTip(tipEl);
+    }
+  }, { signal: ui.signal });
+
+  enemyIntelModalEl.addEventListener('pointerout', (event) => {
+    const related = event.relatedTarget as Element | null;
+    if (related && related.closest<HTMLElement>('[data-ei-tip-title]')) return;
+    hideEnemyIntelTip();
+  }, { signal: ui.signal });
+
+  eiDeckColsEl.addEventListener('pointerover', (event) => {
+    const t = event.target as Element | null;
+    const rowEl = t?.closest<HTMLElement>('[data-ei-card]');
+    if (rowEl) {
+      const num = rowEl.getAttribute('data-ei-card');
+      if (num) {
+        for (const r of eiDeckColsEl.querySelectorAll<HTMLElement>('.ow-phl-row.is-hovered')) {
+          r.classList.remove('is-hovered');
+        }
+        rowEl.classList.add('is-hovered');
+        setEnemyIntelPreviewCard(num);
+      }
+    }
+  }, { signal: ui.signal });
+
   const cleanup = () => {
+    hidePodHoverPreviews();
     disposed = true;
     stopFxLoop();
     visibilityObserver.disconnect();
@@ -2706,6 +3574,7 @@ export function installOverworldHud(
       setModalOpen(arcadeModalEl, false);
       setModalOpen(starroadModalEl, false);
       setModalOpen(bagModalEl, false);
+      setModalOpen(enemyIntelModalEl, false);
       mapZoom = MIN_MAP_ZOOM;
       targetZoom = MIN_MAP_ZOOM;
       mapPanX = 0;

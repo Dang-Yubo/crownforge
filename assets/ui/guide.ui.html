@@ -1067,7 +1067,7 @@
     <div class="ow-drawer-scroll">
       <h2 class="ow-drawer-title" data-ui-part="ow-drawer-title"></h2>
 
-      <div class="ow-enemy-card">
+      <div class="ow-enemy-card is-clickable" data-ui-action="ow-open-enemy-intel" role="button" tabindex="0" aria-label="点击查看敌方详情、场上增益与完整牌表">
         <div class="ow-enemy-medallion">
           <img class="ow-enemy-portrait" data-ui-part="ow-enemy-portrait" src="images/story/bust-witch.webp" alt="" />
         </div>
@@ -1088,24 +1088,29 @@
 
       <div class="ow-stars-box" data-ui-part="ow-drawer-stars-box">
         <div class="ow-stars-box-head">
-          <span class="ow-box-label">三星小目标与递进赏金</span>
+          <span class="ow-box-label">三星挑战目标</span>
           <span class="ow-stars-box-hint">重玩只需补做未亮目标即可合并满星</span>
         </div>
         <div class="ow-stars-goal-list" data-ui-part="ow-drawer-star-goals"></div>
       </div>
 
       <div class="ow-rewards-box">
-        <span class="ow-box-label">试炼战利品</span>
-        <div class="ow-rewards-list" data-ui-part="ow-drawer-rewards"></div>
+        <div class="ow-rewards-head">
+          <span class="ow-box-label">试炼战利品</span>
+          <span class="ow-rewards-total" data-ui-part="ow-drawer-rewards-total"></span>
+        </div>
+        <div class="ow-bounty-track" data-ui-part="ow-drawer-bounty-track"></div>
+        <div class="ow-loot-showcase" data-ui-part="ow-drawer-rewards"></div>
       </div>
 
       <!-- Inline Pod Quick Picker & Relics (shown for customizable 2-pod and 3-pod stages) -->
       <div class="ow-loadout-box" data-ui-part="ow-drawer-loadout" hidden>
         <div class="ow-loadout-head">
-          <span class="ow-box-label" data-ui-part="ow-drawer-loadout-label">出战三势编组（点击势力舱切换）</span>
+          <span class="ow-box-label" data-ui-part="ow-drawer-loadout-label">出战三势编组（点击牌组看牌表）</span>
           <button type="button" class="ow-mini-btn" data-ui-action="ow-sync-deck" data-ui-part="ow-drawer-sync-btn">同步到我的牌库</button>
         </div>
         <div class="ow-loadout-slots" data-ui-part="ow-drawer-slots"></div>
+        <div class="ow-drawer-house-tabs" data-ui-part="ow-drawer-house-tabs"></div>
         <div class="ow-quick-pod-pool" data-ui-part="ow-drawer-pod-pool"></div>
         <div class="ow-drawer-relics-row">
           <span class="ow-relics-lbl" data-ui-part="ow-drawer-relics-lbl">已装备圣物</span>
@@ -1123,6 +1128,30 @@
       </button>
     </div>
   </aside>
+
+  <!-- Click-Pinned Pod 12-Card Popover + Hover Card Face Artwork Popover -->
+  <div class="ow-pod-hover-list" data-ui-part="ow-pod-hover-list" hidden>
+    <div class="ow-phl-head">
+      <img class="ow-phl-house" data-ui-part="ow-phl-house" src="images/house-logos.png" alt="" />
+      <strong class="ow-phl-title" data-ui-part="ow-phl-title"></strong>
+      <span class="ow-phl-count" data-ui-part="ow-phl-count">12 张</span>
+      <button type="button" class="ow-phl-close" data-ui-action="ow-pod-popover-close" aria-label="关闭牌表">×</button>
+    </div>
+    <div class="ow-phl-cards" data-ui-part="ow-phl-cards"></div>
+    <div class="ow-phl-footer" data-ui-part="ow-phl-footer"></div>
+  </div>
+  <div class="ow-pod-hover-card" data-ui-part="ow-pod-hover-card" hidden aria-hidden="true">
+    <img class="ow-phc-img" data-ui-part="ow-phc-img" src="images/cards/001.webp" alt="" />
+    <span class="ow-phc-name" data-ui-part="ow-phc-name"></span>
+  </div>
+  <div class="ow-relic-hover-tip" data-ui-part="ow-relic-hover-tip" hidden aria-hidden="true">
+    <div class="ow-rht-head">
+      <span class="ow-rht-glyph" data-ui-part="ow-rht-glyph">✦</span>
+      <strong class="ow-rht-name" data-ui-part="ow-rht-name"></strong>
+    </div>
+    <p class="ow-rht-desc" data-ui-part="ow-rht-desc"></p>
+    <p class="ow-rht-awaken" data-ui-part="ow-rht-awaken"></p>
+  </div>
 
   <footer class="ow-bottom-dock">
     <nav class="ow-chapter-ribbon" data-ui-part="ow-chapter-ribbon" aria-label="章节切换"></nav>
@@ -1421,6 +1450,61 @@
 
           <div class="lore-section-head">远古圣物 &amp; 剧情关键线索</div>
           <div class="ow-bag-items-grid" data-ui-part="ow-bag-items"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 6: 敌方情报与牌表 (Enemy Intel: Buffs, Battlefield Rules, Boss Phases & Full Decklist) -->
+  <div class="battle-overlay ow-meta-overlay ow-enemy-intel-overlay" data-ui-part="ow-enemy-intel-modal" hidden inert aria-hidden="true">
+    <div class="chest ow-meta-box ow-ei-box">
+      <img class="corner tl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner tr" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner bl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <img class="corner br" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
+      <div class="chest-well ow-meta-well ow-ei-well">
+        <header class="dl-header">
+          <div class="ow-ei-bust-ring">
+            <img class="ow-ei-bust" data-ui-part="ow-ei-bust" src="images/story/bust-witch.webp" alt="" />
+          </div>
+          <div class="dl-head-titles">
+            <h3 class="dl-title" data-ui-part="ow-ei-name">敌方情报</h3>
+            <span class="dl-meta" data-ui-part="ow-ei-meta"></span>
+          </div>
+          <div class="ow-ei-houses" data-ui-part="ow-ei-houses"></div>
+          <button type="button" class="mini-ctrl-btn" data-ui-action="ow-modal-close">关闭</button>
+        </header>
+
+        <div class="ow-ei-body">
+          <!-- Compact Keyword Tactical Ribbon & Sculpted Boss Phase Track (Hover any badge for full effect!) -->
+          <section class="ow-ei-intel-panel">
+            <div class="ow-ei-top-ribbon">
+              <div class="ow-ei-stats-row" data-ui-part="ow-ei-stats"></div>
+              <span class="ow-ei-ribbon-div" aria-hidden="true"></span>
+              <div class="ow-ei-buffs-grid" data-ui-part="ow-ei-buffs"></div>
+            </div>
+            <div class="ow-ei-phases-row" data-ui-part="ow-ei-phases" hidden></div>
+          </section>
+
+          <!-- Main Section: Multi-Column Enemy Decklist + Right High-Res Card Preview -->
+          <section class="ow-ei-deck-stage">
+            <div class="ow-ei-deck-cols" data-ui-part="ow-ei-deck-cols"></div>
+            <aside class="ow-ei-preview-pane">
+              <img class="ow-ei-preview-img" data-ui-part="ow-ei-preview-img" src="images/cards/001.webp" alt="" />
+              <strong class="ow-ei-preview-name" data-ui-part="ow-ei-preview-name"></strong>
+              <span class="ow-ei-preview-sub" data-ui-part="ow-ei-preview-sub">悬停左侧牌名预览卡面原图</span>
+            </aside>
+          </section>
+        </div>
+
+        <!-- Sculpted Hover Tooltip for Enemy Intel Keyword Badges & Boss Phases -->
+        <div class="ow-ei-hover-tip" data-ui-part="ow-ei-hover-tip" hidden aria-hidden="true">
+          <div class="ow-ei-ht-head">
+            <strong data-ui-part="ow-ei-ht-title"></strong>
+            <span class="ow-ei-ht-tag" data-ui-part="ow-ei-ht-tag"></span>
+          </div>
+          <p class="ow-ei-ht-desc" data-ui-part="ow-ei-ht-desc"></p>
+          <p class="ow-ei-ht-quote" data-ui-part="ow-ei-ht-quote" hidden></p>
         </div>
       </div>
     </div>
