@@ -92,6 +92,12 @@ import {
 } from '../game/decks.ts';
 import { defaultPvpServerUrl, PvpClient } from '../game/pvp-client.ts';
 import type { DecklistModalController } from './decklist-modal.ts';
+import {
+  FOG_SHROUD_CARD_SVG,
+  isCreatureHiddenByFog,
+  maskLogTextForFog,
+  shouldMaskVisualCardEvent,
+} from './fog-mask.ts';
 import { sfx } from './sfx.ts';
 
 const ENVIRONMENT_LABELS: Readonly<Record<EnvironmentId, string>> = {
@@ -436,6 +442,8 @@ export function installBattleUi(
     selectedBowlingThrow: BoulderThrowKind | null;
     bowlingTourStep: number | null;
     bowlingTourCompleted: boolean;
+    minecartTourStep: number | null;
+    minecartTourCompleted: boolean;
   } | null = null;
   let currentBattleSpeed: 1 | 2 = loadCampaignSave().battleSpeed;
   let selectedItem: { kind: 'hand' | 'creature' | 'artifact'; uid: string } | null = null;
@@ -463,13 +471,7 @@ export function installBattleUi(
     speedToggleBtn.classList.toggle('is-fast', currentBattleSpeed === 2);
   };
 
-  const isCreatureFogHidden = (st: BattleState, side: PlayerSide, cr: CreatureInPlay): boolean => {
-    if (side !== 'ai' || st.matchConfig?.minigameId !== 'fog-of-shadows') return false;
-    const bag = st.customState ?? {};
-    if (bag.lightningActive === true) return false;
-    const revealed = Array.isArray(bag.fogRevealedUids) ? (bag.fogRevealedUids as string[]) : [];
-    return !revealed.includes(cr.uid);
-  };
+  const isCreatureFogHidden = isCreatureHiddenByFog;
 
   // Track newly summoned permanent UIDs so they play the heavy Hearthstone slam entrance
   const recentlySummonedUids = new Set<string>();
@@ -1958,7 +1960,7 @@ export function installBattleUi(
       btn.setAttribute('aria-label', fogHidden ? '迷雾中的敌方生物' : cr.card.name);
 
       const frameImg = btn.querySelector<HTMLImageElement>('.b-creature-frame')!;
-      frameImg.src = resolveAsset(rarityFrameFile(cr.card.rarity));
+      frameImg.src = resolveAsset(fogHidden ? 'frame-minion-common.svg' : rarityFrameFile(cr.card.rarity));
       frameImg.draggable = false;
 
       const kw = creatureKeywords(cr, state, side);
@@ -2029,7 +2031,7 @@ export function installBattleUi(
       btn.classList.toggle('selected', selectedItem?.kind === 'creature' && selectedItem.uid === cr.uid);
 
       const artImg = btn.querySelector<HTMLImageElement>('.b-creature-art')!;
-      artImg.src = cardArtSrc(cr.card.number);
+      artImg.src = fogHidden ? FOG_SHROUD_CARD_SVG : cardArtSrc(cr.card.number);
       artImg.alt = fogHidden ? '迷雾潜伏单位' : cr.card.name;
       artImg.draggable = false;
 
@@ -2665,9 +2667,16 @@ export function installBattleUi(
       }, dur);
     } else if (evt.kind === 'card-play' && evt.cardNumber) {
       if (cardFlyTimer !== null) clearTimeout(cardFlyTimer);
-      cardFlyImg.src = cardArtSrc(evt.cardNumber);
-      cardFlyTitle.textContent = renderPerspectiveText(evt.title, 'player');
-      cardFlySub.textContent = renderPerspectiveText(evt.subtitle, 'player');
+      const maskedByFog = shouldMaskVisualCardEvent(state, evt, (n) => CARD_BY_NUM.get(n));
+      if (maskedByFog) {
+        cardFlyImg.src = FOG_SHROUD_CARD_SVG;
+        cardFlyTitle.textContent = '敌方潜伏入场';
+        cardFlySub.textContent = '暗影迷雾 · 身份未知（进攻或偶数回合闪电照亮）';
+      } else {
+        cardFlyImg.src = cardArtSrc(evt.cardNumber);
+        cardFlyTitle.textContent = renderPerspectiveText(evt.title, 'player');
+        cardFlySub.textContent = renderPerspectiveText(evt.subtitle, 'player');
+      }
 
       cardFlyActor.classList.remove('fly-from-player', 'fly-from-ai');
       cardFlyStage.hidden = false;
@@ -2684,7 +2693,8 @@ export function installBattleUi(
   /** Renders every log line with clickable/hoverable `「卡名」` spans so players can preview any mentioned card! */
   const renderLogs = () => {
     if (!state) return;
-    const entries = [...state.log].reverse().map((e) => {
+    const st = state;
+    const entries = [...st.log].reverse().map((e) => {
       const item = doc.createElement('div');
       item.className = `log-card tone-${e.tone ?? 'info'} side-${e.side}`;
       const tag = doc.createElement('span');
@@ -2693,7 +2703,7 @@ export function installBattleUi(
 
       const txt = doc.createElement('span');
       txt.className = 'log-text';
-      const localizedText = renderPerspectiveText(e.text, 'player');
+      const localizedText = maskLogTextForFog(st, renderPerspectiveText(e.text, 'player'));
       const parts = localizedText.split(/(「[^」]+」)/g);
       for (const seg of parts) {
         if (!seg) continue;
@@ -4107,6 +4117,7 @@ export function installBattleUi(
     const rawLeft = btnRect.left + btnRect.width / 2 - fieldRect.left;
     const clampedLeft = Math.max(popWidth / 2 + 12, Math.min(fieldRect.width - popWidth / 2 - 12, rawLeft));
     const topPx = Math.max(120, btnRect.top - fieldRect.top - 14);
+    bowlingTourPopoverEl.classList.remove('is-below');
     bowlingTourPopoverEl.style.left = `${clampedLeft}px`;
     bowlingTourPopoverEl.style.top = `${topPx}px`;
     const arrowEl = bowlingTourPopoverEl.querySelector<HTMLElement>('.btp-arrow');
@@ -4241,6 +4252,90 @@ export function installBattleUi(
     }
   };
 
+  const MINECART_TOUR_STEPS: ReadonlyArray<{
+    readonly selector: string;
+    readonly title: string;
+    readonly desc: string;
+    readonly cta: string;
+  }> = [
+    {
+      selector: '.mc-track-wrap',
+      title: '⛏ 琥珀矿车拔河轨道',
+      desc: '每获得 1 琥珀将矿车向己方推 1 格，窃取琥珀双倍推 2 格！率先推至终点（+6）立即 0 费免费熔铸 1 枚王冠！',
+      cta: '下一个 ▸',
+    },
+    {
+      selector: '.mc-brakes',
+      title: '🛑 抢占手刹',
+      desc: '每次「抢占」琥珀会叠加手刹层数，自动抵消对手等量格数的矿车推进。光标移到轨道或手刹上随时查看详情！',
+      cta: '开始对决 ▸',
+    },
+  ];
+
+  const positionMinecartTourPopover = () => {
+    if (!activeCampaign || activeCampaign.minecartTourStep === null || bowlingTourPopoverEl.hidden) return;
+    const step = MINECART_TOUR_STEPS[activeCampaign.minecartTourStep];
+    if (!step) return;
+    const targetEl = minigameStripEl.querySelector<HTMLElement>(step.selector);
+    if (!targetEl) return;
+    const fieldRect = battlefieldEl.getBoundingClientRect();
+    const tRect = targetEl.getBoundingClientRect();
+    if (fieldRect.width === 0 || tRect.width === 0) return;
+    const popWidth = 280;
+    const rawLeft = tRect.left + tRect.width / 2 - fieldRect.left;
+    const clampedLeft = Math.max(popWidth / 2 + 12, Math.min(fieldRect.width - popWidth / 2 - 12, rawLeft));
+    const topPx = tRect.bottom - fieldRect.top + 14;
+    bowlingTourPopoverEl.classList.add('is-below');
+    bowlingTourPopoverEl.style.left = `${clampedLeft}px`;
+    bowlingTourPopoverEl.style.top = `${topPx}px`;
+    const arrowEl = bowlingTourPopoverEl.querySelector<HTMLElement>('.btp-arrow');
+    if (arrowEl) {
+      const arrowOffset = Math.max(24, Math.min(popWidth - 24, popWidth / 2 + (rawLeft - clampedLeft)));
+      arrowEl.style.left = `${arrowOffset}px`;
+    }
+  };
+
+  const syncMinecartTourOverlay = () => {
+    if (!state || state.matchConfig?.minigameId !== 'minecart-tug') {
+      minigameStripEl.classList.remove('is-tour-active');
+      return;
+    }
+    // Auto-trigger 2-step spotlight once on entering Turn 1 main phase (after choosing house)
+    if (
+      activeCampaign &&
+      !activeCampaign.minecartTourCompleted &&
+      activeCampaign.minecartTourStep === null &&
+      state.activeSide === 'player' &&
+      state.phase === 'main'
+    ) {
+      activeCampaign.minecartTourStep = 0;
+    }
+
+    const stepIdx = activeCampaign?.minecartTourStep ?? null;
+    if (stepIdx === null) {
+      minigameStripEl.classList.remove('is-tour-active');
+      bowlingTourScrimEl.hidden = true;
+      bowlingTourPopoverEl.hidden = true;
+      bowlingTourPopoverEl.classList.remove('is-below');
+      return;
+    }
+
+    const step = MINECART_TOUR_STEPS[stepIdx];
+    if (!step) return;
+    minigameStripEl.classList.add('is-tour-active');
+    const targetEl = minigameStripEl.querySelector<HTMLElement>(step.selector);
+    targetEl?.classList.add('is-tour-spotlight');
+
+    btpTitleEl.textContent = step.title;
+    btpStepEl.textContent = `${stepIdx + 1} / ${MINECART_TOUR_STEPS.length}`;
+    btpDescEl.textContent = step.desc;
+    btpNextBtnEl.textContent = step.cta;
+    bowlingTourScrimEl.hidden = false;
+    bowlingTourPopoverEl.hidden = false;
+    positionMinecartTourPopover();
+    requestAnimationFrame(() => positionMinecartTourPopover());
+  };
+
   const renderMinigameStrip = () => {
     if (!state) {
       minigameStripEl.hidden = true;
@@ -4288,28 +4383,92 @@ export function installBattleUi(
     if (mg === 'boulder-bowling') {
       // Rendered in the dedicated mid-arena sculpted `.bowling-dock` instead of the cramped top strip!
     } else if (mg === 'minecart-tug') {
-      const cartPos = Number(bag.cartPos ?? 0);
+      const cartPos = Math.max(-6, Math.min(6, Number(bag.cartPos ?? 0)));
       const brakes = (bag.cartBrake as Record<PlayerSide, number> | undefined) ?? { player: 0, ai: 0 };
-      const lbl = doc.createElement('span');
-      lbl.className = 'mg-label';
-      lbl.textContent = `⛏ 琥珀矿车拔河 (${cartPos > 0 ? `+${cartPos}` : cartPos} / ±6)`;
-      const rail = doc.createElement('div');
-      rail.className = 'mg-rail';
-      for (let pos = -6; pos <= 6; pos += 1) {
-        const slot = doc.createElement('span');
-        slot.className =
-          'mg-rail-slot' +
-          (pos === 0 ? ' is-center' : '') +
-          (pos === -6 ? ' is-ai-goal' : '') +
-          (pos === 6 ? ' is-player-goal' : '') +
-          (pos === cartPos ? ' has-cart' : '');
-        slot.textContent = pos === cartPos ? '⛏' : pos > 0 ? `+${pos}` : String(pos);
-        rail.append(slot);
+
+      const widget = doc.createElement('div');
+      widget.className = 'minecart-widget';
+
+      const aiEnd = doc.createElement('span');
+      aiEnd.className = 'mc-end-badge is-ai';
+      aiEnd.textContent = '👑 敌方 -6';
+      aiEnd.setAttribute('data-hud-tip-title', '敌方冲线终点 (-6)');
+      aiEnd.setAttribute('data-hud-tip-tag', '矿车规则');
+      aiEnd.setAttribute('data-hud-tip-desc', '当矿车被拉到 -6 时，敌方立即 0 费用免费熔铸 1 枚王冠碎片，随后矿车归位 0 重新拔河！');
+
+      const trackWrap = doc.createElement('div');
+      trackWrap.className = 'mc-track-wrap';
+      trackWrap.setAttribute('data-hud-tip-title', `⛏ 琥珀矿车拔河（当前 ${cartPos > 0 ? `+${cartPos}` : cartPos} / ±6）`);
+      trackWrap.setAttribute('data-hud-tip-tag', '核心机制');
+      trackWrap.setAttribute(
+        'data-hud-tip-desc',
+        '每获得 1 琥珀向己方推车 1 格；通过「窃取」获得琥珀双倍猛推 2 格！率先把矿车推到己方终点（+6 / -6）即可 0 费用免费熔铸 1 枚王冠碎片！',
+      );
+
+      const railBar = doc.createElement('div');
+      railBar.className = 'mc-rail-bar';
+      const centerTick = doc.createElement('span');
+      centerTick.className = 'mc-rail-center-tick';
+      railBar.append(centerTick);
+
+      const pct = ((cartPos + 6) / 12) * 100;
+      if (cartPos !== 0) {
+        const fill = doc.createElement('span');
+        fill.className = 'mc-rail-fill ' + (cartPos > 0 ? 'is-player' : 'is-ai');
+        fill.style.left = cartPos > 0 ? '50%' : `${pct}%`;
+        fill.style.width = `${Math.abs(pct - 50)}%`;
+        railBar.append(fill);
       }
-      const sub = doc.createElement('span');
-      sub.className = 'mg-sub';
-      sub.textContent = `敌手刹 ${brakes.ai} · 我手刹 ${brakes.player}（窃珀双倍推进）`;
-      children.push(lbl, rail, sub);
+
+      const cartMarker = doc.createElement('span');
+      cartMarker.className = 'mc-cart-marker';
+      cartMarker.style.left = `${Math.max(7, Math.min(93, pct))}%`;
+      cartMarker.textContent = `⛏ ${cartPos > 0 ? `+${cartPos}` : cartPos}`;
+      railBar.append(cartMarker);
+
+      const ticks = doc.createElement('div');
+      ticks.className = 'mc-ticks';
+      for (const n of [-6, -4, -2, 0, 2, 4, 6]) {
+        const tk = doc.createElement('span');
+        if (n === 0) tk.className = 'is-zero';
+        tk.textContent = n > 0 ? `+${n}` : String(n);
+        ticks.append(tk);
+      }
+      trackWrap.append(railBar, ticks);
+
+      const playerEnd = doc.createElement('span');
+      playerEnd.className = 'mc-end-badge is-player';
+      playerEnd.textContent = '+6 我方 👑';
+      playerEnd.setAttribute('data-hud-tip-title', '我方冲线终点 (+6)');
+      playerEnd.setAttribute('data-hud-tip-tag', '免费锻冠');
+      playerEnd.setAttribute('data-hud-tip-desc', '把矿车推到 +6 时，我方立即 0 费用免费熔铸 1 枚王冠碎片，随后矿车归位 0 开启下一轮拔河！');
+
+      const brakesBox = doc.createElement('div');
+      brakesBox.className = 'mc-brakes';
+      const aiBrake = doc.createElement('span');
+      aiBrake.className = 'mc-brake-pill is-ai';
+      aiBrake.textContent = `🛑 敌刹 ${brakes.ai}`;
+      aiBrake.setAttribute('data-hud-tip-title', `敌方矿车手刹（${brakes.ai} 层）`);
+      aiBrake.setAttribute('data-hud-tip-tag', '抢占制动');
+      aiBrake.setAttribute('data-hud-tip-desc', '敌方通过「抢占」琥珀积攒的手刹，每 1 层可自动抵消我方 1 格矿车推进。');
+
+      const playerBrake = doc.createElement('span');
+      playerBrake.className = 'mc-brake-pill is-player';
+      playerBrake.textContent = `🛑 我刹 ${brakes.player}`;
+      playerBrake.setAttribute('data-hud-tip-title', `我方矿车手刹（${brakes.player} 层）`);
+      playerBrake.setAttribute('data-hud-tip-tag', '抢占制动');
+      playerBrake.setAttribute('data-hud-tip-desc', '你每次「抢占」琥珀都会叠加等量手刹，每 1 层可自动抵消对手 1 格矿车推进！');
+
+      const helpBtn = doc.createElement('button');
+      helpBtn.type = 'button';
+      helpBtn.className = 'bowling-help-btn';
+      helpBtn.setAttribute('data-ui-action', 'minecart-tour-replay');
+      helpBtn.setAttribute('aria-label', '查看矿车玩法说明');
+      helpBtn.textContent = '?';
+
+      brakesBox.append(aiBrake, playerBrake, helpBtn);
+      widget.append(aiEnd, trackWrap, playerEnd, brakesBox);
+      children.push(widget);
     } else if (mg === 'fog-of-shadows') {
       const lightning = bag.lightningActive === true;
       const lbl = doc.createElement('span');
@@ -4489,6 +4648,7 @@ export function installBattleUi(
 
     minigameStripEl.replaceChildren(...children);
     minigameStripEl.hidden = children.length === 0;
+    syncMinecartTourOverlay();
   };
 
   const renderBattleStarGoals = () => {
@@ -4991,6 +5151,8 @@ export function installBattleUi(
       selectedBowlingThrow: null,
       bowlingTourStep: null,
       bowlingTourCompleted: false,
+      minecartTourStep: null,
+      minecartTourCompleted: false,
     };
 
     state = createBattleState(playerDeck, enemyDeck, 'player', 'pve', matchConfig);
@@ -5548,6 +5710,17 @@ export function installBattleUi(
 
     const bowlingAction = target.closest<HTMLElement>('[data-ui-action]')?.getAttribute('data-ui-action');
     if (activeCampaign && bowlingAction === 'bowling-tour-next') {
+      if (activeCampaign.minecartTourStep !== null) {
+        const cur = activeCampaign.minecartTourStep;
+        if (cur + 1 < MINECART_TOUR_STEPS.length) {
+          activeCampaign.minecartTourStep = cur + 1;
+        } else {
+          activeCampaign.minecartTourStep = null;
+          activeCampaign.minecartTourCompleted = true;
+        }
+        renderAll();
+        return;
+      }
       const cur = activeCampaign.bowlingTourStep ?? 0;
       if (cur + 1 < BOWLING_TOUR_ORDER.length) {
         activeCampaign.bowlingTourStep = cur + 1;
@@ -5559,6 +5732,12 @@ export function installBattleUi(
       return;
     }
     if (activeCampaign && bowlingAction === 'bowling-tour-skip') {
+      if (activeCampaign.minecartTourStep !== null) {
+        activeCampaign.minecartTourStep = null;
+        activeCampaign.minecartTourCompleted = true;
+        renderAll();
+        return;
+      }
       activeCampaign.bowlingTourStep = null;
       activeCampaign.bowlingTourCompleted = true;
       renderAll();
@@ -5567,6 +5746,11 @@ export function installBattleUi(
     if (activeCampaign && bowlingAction === 'bowling-tour-replay') {
       activeCampaign.selectedBowlingThrow = null;
       activeCampaign.bowlingTourStep = 0;
+      renderAll();
+      return;
+    }
+    if (activeCampaign && bowlingAction === 'minecart-tour-replay') {
+      activeCampaign.minecartTourStep = 0;
       renderAll();
       return;
     }
@@ -6031,6 +6215,11 @@ export function installBattleUi(
     const bossPill = t.closest<HTMLElement>('.boss-trait-pill[data-hud-tip-title]');
     if (bossPill) {
       showBattleBuffTip(bossPill, 'below');
+      return;
+    }
+    const mgTipEl = t.closest<HTMLElement>('.minecart-widget [data-hud-tip-title]');
+    if (mgTipEl && activeCampaign?.minecartTourStep === null) {
+      showBattleBuffTip(mgTipEl, 'below');
       return;
     }
     hideBattleHudTip();

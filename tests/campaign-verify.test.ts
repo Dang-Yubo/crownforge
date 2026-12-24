@@ -27,6 +27,11 @@ import {
 } from '../assets/game/battle-engine.ts';
 import { getCardByNumber, PRESET_DECKS, validateHousePod, type ArchonDeck } from '../assets/game/decks.ts';
 import {
+  isCreatureHiddenByFog,
+  maskLogTextForFog,
+  shouldMaskVisualCardEvent,
+} from '../assets/ui/fog-mask.ts';
+import {
   ALL_CAMPAIGN_STAGES,
   CAMPAIGN_PODS,
   CAMPAIGN_RELICS,
@@ -1739,5 +1744,42 @@ describe('Gate B · Live Deterministic Simulation of ALL 6 Puzzles', () => {
     } finally {
       if (prevDesc) Object.defineProperty(globalThis, 'localStorage', prevDesc);
     }
+  });
+
+  it('Fog-of-Shadows (3-4) completely masks unrevealed AI creatures across board, card-play animation, and battle log', () => {
+    const state = createStageBattle('3-4');
+    const api = getEngineApi();
+    state.players.ai.battleline = [];
+    const hiddenCr = api.putCreatureIntoPlay(state, 'ai', { uid: 'fog-noddy', card: getCardByNumber('306'), owner: 'ai' }, { ready: false })!;
+    expect(isCreatureHiddenByFog(state, 'ai', hiddenCr)).toBe(true);
+
+    // Card-play animation event for AI creature must be masked
+    expect(
+      shouldMaskVisualCardEvent(
+        state,
+        { id: 1, kind: 'card-play', side: 'ai', cardNumber: '306', title: '敌方打出「窃贼诺迪」', subtitle: '暗影 · 生物' },
+        (n) => getCardByNumber(n),
+      ),
+    ).toBe(true);
+    // AI action cards are NOT masked
+    expect(
+      shouldMaskVisualCardEvent(
+        state,
+        { id: 2, kind: 'card-play', side: 'ai', cardNumber: '267', title: '敌方打出「诱导消费」', subtitle: '暗影 · 行动' },
+        (n) => getCardByNumber(n),
+      ),
+    ).toBe(false);
+
+    // Battle log text replaces hidden creature names with 迷雾潜影 & strips summon amber leak
+    const maskedSummon = maskLogTextForFog(state, '敌方打出了生物「窃贼诺迪」（+1 琥珀）。');
+    expect(maskedSummon).not.toContain('窃贼诺迪');
+    expect(maskedSummon).toContain('迷雾战线');
+    const maskedReap = maskLogTextForFog(state, '敌方「窃贼诺迪」收获并获得 1 琥珀！');
+    expect(maskedReap).toBe('敌方「迷雾潜影」收获并获得 1 琥珀！');
+
+    // Once lightning activates, creature reveals cleanly and logs un-mask!
+    state.customState!.lightningActive = true;
+    expect(isCreatureHiddenByFog(state, 'ai', hiddenCr)).toBe(false);
+    expect(maskLogTextForFog(state, '敌方「窃贼诺迪」收获并获得 1 琥珀！')).toContain('窃贼诺迪');
   });
 });

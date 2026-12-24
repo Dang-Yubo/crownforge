@@ -2537,6 +2537,20 @@ export function installOverworldHud(
     bagItemsEl.replaceChildren(...itemNodes);
   };
 
+  const MINIGAME_INTEL_DESC: Readonly<Record<string, { readonly title: string; readonly desc: string }>> = {
+    'vault-cracker': { title: '🏺 秘匣盲破', desc: '本关不从牌库抽牌，每回合初从 6 个古代陶罐任选 3 个敲碎获取跨势力卡牌与琥珀。' },
+    'conveyor-blitz': { title: '🚚 传送带援军', desc: '每回合传送带自动向你手牌输送 2 张强力援军卡牌。' },
+    'boulder-bowling': { title: '🎳 巨石保龄球', desc: '战场中央每回合免费补满 3 件投掷神技（苍穹滚石/烈焰酒桶/震荡号角），单次连倒 2/3 敌奖 +2/+3 琥珀。' },
+    'fog-of-shadows': { title: '🌫 暗影迷雾战线', desc: '敌方未现形生物潜伏在浓雾中（卡面、属性与日志全屏蔽）；伤害/交战可照亮目标及相邻单位，偶数回合闪电照亮全场。' },
+    'minecart-tug': { title: '⛏ 琥珀矿车拔河', desc: '轨道范围 -6（敌终点）至 +6（我终点）：每得 1 琥珀推车 1 格，窃取琥珀双倍推 2 格；抢占琥珀可叠加手刹抵消对手推进；率先推至 ±6 立即 0 费免费熔铸 1 冠并归零！' },
+    'time-loop': { title: '⏳ 时间悖论循环', desc: '每隔数回合触发时空倒流，仅保留双方王冠、琥珀与归档区卡牌。' },
+    'twin-gravity': { title: '⚡ 双势超载', desc: '每回合可同时激活 2 个势力出牌与行动。' },
+    'saucer-whack': { title: '🛸 飞碟拦截', desc: '敌方飞碟企图用牵引光束绑架我方生物，及时击落可获额外琥珀奖赏。' },
+    'i-imp': { title: '👹 我是冥府小鬼', desc: '消耗精魄调遣冥府奇兵拆解敌方圣堂守阵夺回琥珀。' },
+    'chains-auction': { title: '⛓ 枷锁拍卖', desc: '每回合初可选择承受枷锁换取高额琥珀或强力卡牌补给。' },
+    'last-stand': { title: '🛡 孤城死守', desc: '战前自由编排五槽守军站位，顶住三波圣堂突击骑士围攻。' },
+  };
+
   const ENV_INTEL_DESC: Readonly<Record<string, { readonly title: string; readonly desc: string }>> = {
     'volcanic-rockfall': { title: '🌋 熔岩落石', desc: '每第 3 回合开始，所有非侧翼生物受到 1 点伤害' },
     'blackmarket-tax': { title: '💰 黑市暗税', desc: '回合结束时持有 ≥8 琥珀将向对手渗漏 1 琥珀' },
@@ -2723,6 +2737,10 @@ export function installOverworldHud(
       addBuff(`🏛 开局神器 ×${aiInit.artifacts.length}`, '开局布阵', `敌方开局已在神器区部署：${names}。`);
     }
 
+    if (mc.minigameId && MINIGAME_INTEL_DESC[mc.minigameId]) {
+      const mg = MINIGAME_INTEL_DESC[mc.minigameId]!;
+      addBuff(mg.title, '专属机制', mg.desc, 'is-env');
+    }
     if (mc.environmentId && mc.environmentId !== 'none' && ENV_INTEL_DESC[mc.environmentId]) {
       const ev = ENV_INTEL_DESC[mc.environmentId]!;
       addBuff(ev.title, '战场环境', ev.desc, 'is-env');

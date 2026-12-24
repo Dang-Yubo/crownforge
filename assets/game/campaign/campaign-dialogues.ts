@@ -896,7 +896,7 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         bustId: 'bust-bruno',
         emotion: 'laugh',
         house: 'shadows',
-        text: '呜呜——地下专列发车咯！想要【暗影碎片】和通往逻机城底层的矿车钥匙？先在这辆「琥珀矿车拔河」里赢过老布鲁诺再说！',
+        text: '呜呜——地下专列发车咯！欢迎来到「琥珀矿车拔河」：每得 1 琥珀就把矿车向自己推 1 格，窃取琥珀更是双倍猛推 2 格——谁先推到终点（±6），直接 0 费用免费铸 1 冠！',
       },
       {
         speaker: '“冒险家”吉诃',
@@ -906,7 +906,7 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         bustId: 'bust-quixo',
         emotion: 'exclaim',
         house: 'logos',
-        text: '这家伙一入场就抢占 3 颗琥珀还自带遁行！抢回矿车控制权，直插逻机城地底！',
+        text: '留神他还会用「抢占」给矿车拉手刹抵消我方推进！善用窃珀冲刺与抢占制动，抢回矿车控制权直插逻机城地底！',
       },
     ],
     postVictory: [
