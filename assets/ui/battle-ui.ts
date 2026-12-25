@@ -100,15 +100,15 @@ import {
 } from './fog-mask.ts';
 import { sfx } from './sfx.ts';
 
-const ENVIRONMENT_LABELS: Readonly<Record<EnvironmentId, string>> = {
-  none: '',
-  'volcanic-rockfall': '🌋 熔岩落石：每第 3 回合开始，所有非侧翼生物受 1 点伤害',
-  'blackmarket-tax': '💰 黑市暗税：回合结束时持有 ≥8 琥珀将向对手渗漏 1 琥珀',
-  'quantum-surge': '⚡ 量子涌动：每回合双方打出的第 1 张行动牌额外抽 1 牌',
-  'orbital-scan': '🛰 轨道扫描：手牌含 ≥2 张同势力牌时，本回合首个登场生物重整入场',
-  'soul-tax': '💀 灵魂税：每回合首个被摧毁生物的操控者失 1 琥珀、对手 +1 琥珀',
-  'holy-blessing': '✨ 圣光赐福：每回合首次治疗受伤生物额外 +1 琥珀',
-  'spire-allies': '✦ 锻塔盟友：七族友军每回合轮替为你降下专属赐福',
+const ENVIRONMENT_META: Readonly<Record<EnvironmentId, { readonly title: string; readonly desc: string }>> = {
+  none: { title: '', desc: '' },
+  'volcanic-rockfall': { title: '🌋 熔岩落石', desc: '每第 3 回合开始，所有非侧翼生物受到 1 点伤害。' },
+  'blackmarket-tax': { title: '💰 黑市暗税', desc: '回合结束时持有 ≥8 琥珀将向对手渗漏 1 琥珀。' },
+  'quantum-surge': { title: '⚡ 量子涌动', desc: '每回合双方打出的第 1 张行动牌额外抽 1 牌。' },
+  'orbital-scan': { title: '🛰 轨道扫描', desc: '手牌含 ≥2 张同势力牌时，本回合首个登场生物重整入场。' },
+  'soul-tax': { title: '💀 灵魂税', desc: '每回合首个被摧毁生物的操控者失 1 琥珀、对手 +1 琥珀。' },
+  'holy-blessing': { title: '✨ 圣光赐福', desc: '每回合首次治疗受伤生物额外 +1 琥珀。' },
+  'spire-allies': { title: '✦ 锻塔盟友', desc: '七族友军每回合轮替为你降下专属赐福。' },
 };
 
 const BOWLING_SKILL_META: Readonly<Record<BoulderThrowKind, {
@@ -2199,9 +2199,12 @@ export function installBattleUi(
     return b;
   };
 
+  const isPreGameSpotlightActive = (): boolean =>
+    Boolean(activeCampaign && (activeCampaign.minecartTourStep !== null || activeCampaign.bowlingTourStep !== null));
+
   /** Renders large center-screen interactive decision overlays with Peek-Board Hide/Show toggle! */
   const renderCenterDecision = () => {
-    if (!state || state.phase === 'game-over') {
+    if (!state || state.phase === 'game-over' || isPreGameSpotlightActive()) {
       centerDecisionEl.hidden = true;
       decisionRestorePill.hidden = true;
       return;
@@ -2235,6 +2238,7 @@ export function installBattleUi(
       return;
     }
 
+    decisionSubEl.hidden = false;
     const phaseKey = `${state.turn}:${state.phase}:${state.pending?.kind ?? ''}:${needsSecondaryHouse ? 'sec' : ''}`;
     if (phaseKey !== lastDecisionPhase) {
       lastDecisionPhase = phaseKey;
@@ -2366,9 +2370,11 @@ export function installBattleUi(
       const eligibleHouses = getEligibleHousesToChoose(state, 'player');
       const displayHouses = [...new Set<HouseId>([...p.houses, ...eligibleHouses])];
       decisionTitleEl.textContent = '请选择本回合激活势力';
-      decisionSubEl.textContent = eligibleHouses.length < displayHouses.length
+      const restricted = eligibleHouses.length < displayHouses.length;
+      decisionSubEl.textContent = restricted
         ? '受场上/卡牌效果限制，仅高亮势力为本回合合法选项'
-        : '点击任意势力徽章，本回合可打出、弃置并使用该势力的全部卡牌';
+        : '';
+      decisionSubEl.hidden = !restricted;
       const tutStep = getActiveTutorialStep(state);
       const reqHouse = tutStep?.requiredHouse ?? tutStep?.targetCardNumber;
       const orbs = doc.createElement('div');
@@ -2382,7 +2388,7 @@ export function installBattleUi(
         orb.type = 'button';
         const spotlightHouse = Boolean(
           allowed &&
-          tutStep &&
+          tutStep?.strictLock &&
           tutStep.highlightAction === 'choose-house' &&
           (!reqHouse || reqHouse === h),
         );
@@ -3066,6 +3072,10 @@ export function installBattleUi(
         return;
       }
     } else if (mode === 'click-house-orb') {
+      if (!step.strictLock) {
+        hideTutorialCursor();
+        return;
+      }
       const orbEl = !centerDecisionEl.hidden
         ? centerDecisionEl.querySelector<HTMLElement>('.house-orb-btn.tutorial-spotlight') ??
           centerDecisionEl.querySelector<HTMLElement>('.house-orb-btn:not(.tutorial-locked):not(:disabled)')
@@ -3189,7 +3199,17 @@ export function installBattleUi(
   const renderBossTraits = () => {
     const mc = state?.matchConfig;
     const traits = mc?.bossTraits;
-    const items: Array<{ text: string; tag: string; tip: string }> = [];
+    const items: Array<{ text: string; tag: string; tip: string; isEnv?: boolean }> = [];
+    const envId = mc?.environmentId;
+    if (envId && envId !== 'none') {
+      const meta = ENVIRONMENT_META[envId];
+      const envState = state?.customState?.envState as { lastSpireBlessingDesc?: string } | undefined;
+      const tip =
+        envId === 'spire-allies' && envState?.lastSpireBlessingDesc
+          ? `${meta.desc}（本回合赐福：${envState.lastSpireBlessingDesc}）`
+          : meta.desc;
+      items.push({ text: meta.title, tag: '战场环境', tip, isEnv: true });
+    }
     if (traits?.stunImmune) items.push({ text: '🛡️ 首领霸体', tag: '首领特质', tip: '敌方核心首领生物免疫一切击晕控制效果。' });
     if (typeof traits?.wipeDamageCap === 'number') {
       items.push({ text: `🔰 限伤 ${traits.wipeDamageCap}`, tag: '首领特质', tip: `全场清屏类摧毁牌作用于敌方核心首领生物时，改为至多造成 ${traits.wipeDamageCap} 点伤害。` });
@@ -3213,9 +3233,9 @@ export function installBattleUi(
       bossTraitsRowEl.replaceChildren();
       return;
     }
-    const pills = items.map(({ text, tag, tip }) => {
+    const pills = items.map(({ text, tag, tip, isEnv }) => {
       const pill = doc.createElement('span');
-      pill.className = 'boss-trait-pill';
+      pill.className = 'boss-trait-pill' + (isEnv ? ' is-env' : '');
       pill.textContent = text;
       pill.setAttribute('data-hud-tip-title', text);
       pill.setAttribute('data-hud-tip-tag', tag);
@@ -3934,6 +3954,10 @@ export function installBattleUi(
 
   const renderBossCutsceneIfNew = () => {
     if (!state || !activeCampaign) return;
+    if (isPreGameSpotlightActive()) {
+      bossPhaseBannerEl.hidden = true;
+      return;
+    }
     const payload = state.customState?.lastBossCutscene as BossCutscenePayload | undefined;
     if (!payload) return;
     const key = `${payload.bossId}:${payload.phase}:${payload.turn}`;
@@ -4141,17 +4165,7 @@ export function installBattleUi(
     const kills = Number(bag.bowlingTotalKills ?? 0);
     const hand = Array.isArray(bag.bowlingHand) ? (bag.bowlingHand as BoulderThrowKind[]) : [];
 
-    // Trigger the 3-button in-battle spotlight tour once on entering Turn 1 main phase!
-    if (
-      activeCampaign &&
-      !activeCampaign.bowlingTourCompleted &&
-      activeCampaign.bowlingTourStep === null &&
-      state.activeSide === 'player' &&
-      state.phase === 'main'
-    ) {
-      activeCampaign.bowlingTourStep = 0;
-    }
-
+    // Pre-game spotlight initializes immediately at battle start (before house selection / gameplay begins)
     const tourStep = activeCampaign?.bowlingTourStep ?? null;
     const spotlightKind = tourStep !== null ? BOWLING_TOUR_ORDER[tourStep] ?? null : null;
 
@@ -4299,16 +4313,6 @@ export function installBattleUi(
     if (!state || state.matchConfig?.minigameId !== 'minecart-tug') {
       minigameStripEl.classList.remove('is-tour-active');
       return;
-    }
-    // Auto-trigger 2-step spotlight once on entering Turn 1 main phase (after choosing house)
-    if (
-      activeCampaign &&
-      !activeCampaign.minecartTourCompleted &&
-      activeCampaign.minecartTourStep === null &&
-      state.activeSide === 'player' &&
-      state.phase === 'main'
-    ) {
-      activeCampaign.minecartTourStep = 0;
     }
 
     const stepIdx = activeCampaign?.minecartTourStep ?? null;
@@ -4635,17 +4639,7 @@ export function installBattleUi(
       children.push(lbl, sub);
     }
 
-    if (envId && envId !== 'none') {
-      const envTag = doc.createElement('span');
-      envTag.className = mg ? 'mg-sub' : 'mg-label';
-      const envState = bag.envState as { lastSpireBlessingDesc?: string } | undefined;
-      envTag.textContent =
-        envId === 'spire-allies' && envState?.lastSpireBlessingDesc
-          ? `✦ 本回合盟友赐福：${envState.lastSpireBlessingDesc}`
-          : ENVIRONMENT_LABELS[envId];
-      children.push(envTag);
-    }
-
+    // Regional environments (e.g. 量子涌动 / 熔岩落石 / 黑市暗税) now live cleanly in the top buff bar (`boss-traits-row`)!
     minigameStripEl.replaceChildren(...children);
     minigameStripEl.hidden = children.length === 0;
     syncMinecartTourOverlay();
@@ -4915,6 +4909,7 @@ export function installBattleUi(
   const scheduleAiIfNeeded = (extraDelayMs = 0) => {
     if (isOnlinePvp) return;
     if (aiTimer !== null) { clearTimeout(aiTimer); aiTimer = null; }
+    if (isPreGameSpotlightActive()) return;
     if (!state || state.phase === 'game-over' || state.activeSide !== 'ai') return;
     const speedFactor = activeCampaign && currentBattleSpeed === 2 ? 0.5 : 1;
     const baseDelay = Math.round((state.phase === 'choose-house' ? 1900 : 2950) * speedFactor);
@@ -5149,10 +5144,10 @@ export function installBattleUi(
       hintUsedInSession: prevHintUsed,
       savedMask,
       selectedBowlingThrow: null,
-      bowlingTourStep: null,
-      bowlingTourCompleted: false,
-      minecartTourStep: null,
-      minecartTourCompleted: false,
+      bowlingTourStep: stage.matchConfig.minigameId === 'boulder-bowling' ? 0 : null,
+      bowlingTourCompleted: stage.matchConfig.minigameId !== 'boulder-bowling',
+      minecartTourStep: stage.matchConfig.minigameId === 'minecart-tug' ? 0 : null,
+      minecartTourCompleted: stage.matchConfig.minigameId !== 'minecart-tug',
     };
 
     state = createBattleState(playerDeck, enemyDeck, 'player', 'pve', matchConfig);
@@ -5719,6 +5714,7 @@ export function installBattleUi(
           activeCampaign.minecartTourCompleted = true;
         }
         renderAll();
+        scheduleAiIfNeeded();
         return;
       }
       const cur = activeCampaign.bowlingTourStep ?? 0;
@@ -5729,6 +5725,7 @@ export function installBattleUi(
         activeCampaign.bowlingTourCompleted = true;
       }
       renderAll();
+      scheduleAiIfNeeded();
       return;
     }
     if (activeCampaign && bowlingAction === 'bowling-tour-skip') {
@@ -5736,11 +5733,13 @@ export function installBattleUi(
         activeCampaign.minecartTourStep = null;
         activeCampaign.minecartTourCompleted = true;
         renderAll();
+        scheduleAiIfNeeded();
         return;
       }
       activeCampaign.bowlingTourStep = null;
       activeCampaign.bowlingTourCompleted = true;
       renderAll();
+      scheduleAiIfNeeded();
       return;
     }
     if (activeCampaign && bowlingAction === 'bowling-tour-replay') {

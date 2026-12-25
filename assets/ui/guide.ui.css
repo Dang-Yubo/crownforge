@@ -11042,6 +11042,12 @@
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
+.boss-trait-pill.is-env {
+  border-color: rgb(116 208 255 / 72%);
+  background: linear-gradient(180deg, rgb(22 58 86 / 92%) 0%, rgb(12 30 46 / 94%) 100%);
+  color: #bdeeff;
+}
+
 .player-buff-pill.is-relic {
   border-color: rgb(255 212 104 / 68%);
   background: rgb(62 34 10 / 92%);

@@ -896,7 +896,7 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         bustId: 'bust-bruno',
         emotion: 'laugh',
         house: 'shadows',
-        text: '呜呜——地下专列发车咯！欢迎来到「琥珀矿车拔河」：每得 1 琥珀就把矿车向自己推 1 格，窃取琥珀更是双倍猛推 2 格——谁先推到终点（±6），直接 0 费用免费铸 1 冠！',
+        text: '呜呜——地下专列发车咯！欢迎来到「琥珀矿车拔河」：每得 1 琥珀就把矿车向自己推 1 格，窃取琥珀更是双倍猛推 2 格——谁先推到终点，直接 0 费用免费铸 1 冠！',
       },
       {
         speaker: '“冒险家”吉诃',
