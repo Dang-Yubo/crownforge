@@ -3460,6 +3460,66 @@ export function installBattleUi(
           : meta.desc;
       items.push({ text: meta.title, tag: '战场环境', tip, isEnv: true });
     }
+    const mg = mc?.minigameId;
+    const bag = state?.customState ?? {};
+    if (mg === 'twin-gravity') {
+      items.push({
+        text: '⚡ 双势超载',
+        tag: '特殊规则',
+        tip: '每回合可同时宣言 2 个势力 · 生物重整入场 · 战线上限 5 槽（满槽侧翼挤出弹射）！',
+        isEnv: true,
+      });
+    } else if (mg === 'conveyor-blitz') {
+      const ignoreHouse = Boolean(mc?.ignoreHouseRestriction);
+      items.push({
+        text: ignoreHouse ? '🎞 全能传送带' : '🎞 传送带补给',
+        tag: '特殊规则',
+        tip: ignoreHouse
+          ? '无视势力限制自由出牌，每回合传送带自动输送强力援军！'
+          : '每回合开始传送带自动额外输送 +2 张手牌，助你正面迎战首领！',
+        isEnv: true,
+      });
+    } else if (mg === 'fog-of-shadows') {
+      const lightning = bag.lightningActive === true;
+      items.push({
+        text: lightning ? '⚡ 迷雾照亮' : '🌫 暗影迷雾',
+        tag: '特殊规则',
+        tip: lightning
+          ? '本回合闪电照亮全场，所有潜伏敌军现形！'
+          : '未显形敌军隐藏在紫雾中（每 3 回合闪电照亮，或通过战斗/伤害显形相邻单位）。',
+        isEnv: true,
+      });
+    } else if (mg === 'time-loop') {
+      const loopCount = Number(bag.loopCount ?? 0);
+      const loopTurn = Number(bag.loopTurn ?? 1);
+      const maxTurns = Number(bag.loopMaxTurns ?? 4);
+      const archived = state?.players.player.archive.length ?? 0;
+      items.push({
+        text: `🌀 轮回 #${loopCount + 1} (${loopTurn}/${maxTurns})`,
+        tag: '时间悖论',
+        tip: `每 ${maxTurns} 回合触发时空逆流重置（场面、手牌、琥珀与王冠归零），唯有我方归档区跨轮保留（当前已安全归档 ${archived} 张王牌）！`,
+        isEnv: true,
+      });
+    } else if (mg === 'saucer-whack') {
+      const beams = Array.isArray(bag.tractorBeamIndices) ? (bag.tractorBeamIndices as number[]) : [];
+      const destroyed = Number(bag.saucersDestroyed ?? 0);
+      const slotStr = beams.map((i) => i + 1).join(',');
+      items.push({
+        text: `🛸 飞碟 ${destroyed}架 · 槽[${slotStr}]`,
+        tag: '特殊规则',
+        tip: `绿光牵引槽位 [${slotStr}]：敌回合初将绑架该位生物，放置诱饵可反爆 +2 琥珀！`,
+        isEnv: true,
+      });
+    } else if (mg === 'last-stand' && bag.prepDone === true) {
+      const wave = Number(bag.wave ?? 1);
+      const maxWaves = Number(bag.maxWaves ?? 3);
+      items.push({
+        text: `🛡 孤城波次 ${wave}/${maxWaves}`,
+        tag: '特殊规则',
+        tip: '铁壁阵地已就绪：守住全部 3 波圣骑攻势并熔铸 1 枚碎片即可大捷！',
+        isEnv: true,
+      });
+    }
     if (traits?.stunImmune) items.push({ text: '🛡️ 首领霸体', tag: '首领特质', tip: '敌方核心首领生物免疫一切击晕控制效果。' });
     if (typeof traits?.wipeDamageCap === 'number') {
       items.push({ text: `🔰 限伤 ${traits.wipeDamageCap}`, tag: '首领特质', tip: `全场清屏类摧毁牌作用于敌方核心首领生物时，改为至多造成 ${traits.wipeDamageCap} 点伤害。` });
@@ -4723,38 +4783,6 @@ export function installBattleUi(
       brakesBox.append(aiBrake, playerBrake, helpBtn);
       widget.append(aiEnd, trackWrap, playerEnd, brakesBox);
       children.push(widget);
-    } else if (mg === 'fog-of-shadows') {
-      const lightning = bag.lightningActive === true;
-      const lbl = doc.createElement('span');
-      lbl.className = 'mg-label';
-      lbl.textContent = lightning ? '⚡ 暗影迷雾 · 闪电照亮全场！' : '🌫 暗影迷雾战线';
-      const sub = doc.createElement('span');
-      sub.className = 'mg-sub';
-      sub.textContent = lightning
-        ? '本回合全部潜伏敌军现形！'
-        : '未显形敌军隐藏在紫雾中（每 3 回合闪电照亮，或通过战斗/伤害显形相邻单位）';
-      children.push(lbl, sub);
-    } else if (mg === 'time-loop') {
-      const loopCount = Number(bag.loopCount ?? 0);
-      const loopTurn = Number(bag.loopTurn ?? 1);
-      const maxTurns = Number(bag.loopMaxTurns ?? 4);
-      const lbl = doc.createElement('span');
-      lbl.className = 'mg-label';
-      lbl.textContent = `🌀 轮回 #${loopCount + 1} · 第 ${loopTurn}/${maxTurns} 回合 (归档区跨轮保留)`;
-      const sub = doc.createElement('span');
-      sub.className = 'mg-sub';
-      sub.textContent = `当前已安全归档 ${state.players.player.archive.length} 张王牌`;
-      children.push(lbl, sub);
-    } else if (mg === 'saucer-whack') {
-      const beams = Array.isArray(bag.tractorBeamIndices) ? (bag.tractorBeamIndices as number[]) : [];
-      const destroyed = Number(bag.saucersDestroyed ?? 0);
-      const lbl = doc.createElement('span');
-      lbl.className = 'mg-label';
-      lbl.textContent = `🛸 飞碟打地鼠 · 已击落 ${destroyed} 架`;
-      const sub = doc.createElement('span');
-      sub.className = 'mg-sub';
-      sub.textContent = `绿光牵引槽位 [${beams.map((i) => i + 1).join(', ')}]（敌回合初将绑架该位生物，放置诱饵可反爆 +2珀！）`;
-      children.push(lbl, sub);
     } else if (mg === 'i-imp') {
       const essence = Number(bag.essenceBudget ?? 0);
       const offers = Array.isArray(bag.impOffers) ? (bag.impOffers as ImpOffer[]) : [];
@@ -4816,25 +4844,20 @@ export function installBattleUi(
       const wave = Number(bag.wave ?? 1);
       const maxWaves = Number(bag.maxWaves ?? 3);
       const prepDone = bag.prepDone === true;
-      const lbl = doc.createElement('span');
-      lbl.className = 'mg-label';
-      lbl.textContent = `🛡 孤城死守 · 波次 ${wave}/${maxWaves}`;
-      const ctrls = doc.createElement('div');
-      ctrls.className = 'mg-controls';
       if (!prepDone && state.phase !== 'game-over') {
+        const lbl = doc.createElement('span');
+        lbl.className = 'mg-label';
+        lbl.textContent = `🛡 孤城死守 · 波次 ${wave}/${maxWaves}`;
+        const ctrls = doc.createElement('div');
+        ctrls.className = 'mg-controls';
         const readyBtn = doc.createElement('button');
         readyBtn.type = 'button';
         readyBtn.className = 'mg-btn primary';
         readyBtn.setAttribute('data-ui-action', 'mg-last-stand-ready');
         readyBtn.textContent = '完成布阵 · 迎战波次';
         ctrls.append(readyBtn);
-      } else {
-        const sub = doc.createElement('span');
-        sub.className = 'mg-sub';
-        sub.textContent = '铁壁阵地已就绪：守住全部 3 波圣骑攻势并熔铸 1 枚碎片即可大捷！';
-        ctrls.append(sub);
+        children.push(lbl, ctrls);
       }
-      children.push(lbl, ctrls);
     } else if (mg === 'puzzle-lethal') {
       const limit = Number(state.matchConfig?.initialSetup?.turnLimit ?? 1);
       const hint = getPuzzleHint(state);
@@ -4868,28 +4891,10 @@ export function installBattleUi(
         hintBox.textContent = `💡 破局思路：${hint}`;
         children.push(hintBox);
       }
-    } else if (mg === 'conveyor-blitz') {
-      const ignoreHouse = Boolean(state?.matchConfig?.ignoreHouseRestriction);
-      const lbl = doc.createElement('span');
-      lbl.className = 'mg-label';
-      lbl.textContent = ignoreHouse ? '🎞 全能传送带 · 跨势力畅打' : '🎞 传送带补给 · 首领战支援';
-      const sub = doc.createElement('span');
-      sub.className = 'mg-sub';
-      sub.textContent = ignoreHouse
-        ? '无视势力限制自由出牌，每回合传送带自动输送强力援军！'
-        : '每回合开始传送带自动额外输送 +2 张手牌，助你正面迎战首领！';
-      children.push(lbl, sub);
-    } else if (mg === 'twin-gravity') {
-      const lbl = doc.createElement('span');
-      lbl.className = 'mg-label';
-      lbl.textContent = '⚡ 双势超载 · 引力异常';
-      const sub = doc.createElement('span');
-      sub.className = 'mg-sub';
-      sub.textContent = '每回合可宣言 2 个势力 · 生物重整入场 · 5 槽侧翼挤出弹射！';
-      children.push(lbl, sub);
     }
 
-    // Regional environments (e.g. 量子涌动 / 熔岩落石 / 黑市暗税) now live cleanly in the top buff bar (`boss-traits-row`)!
+    // Passive environments & special stage rules (量子涌动 / 双势超载 / 全能传送带 / 暗影迷雾 / 时间悖论 / 飞碟打地鼠 等)
+    // live uniformly in the top buff bar (`boss-traits-row`); `minigame-strip` only renders interactive controls!
     minigameStripEl.replaceChildren(...children);
     minigameStripEl.hidden = children.length === 0;
     syncMinecartTourOverlay();
