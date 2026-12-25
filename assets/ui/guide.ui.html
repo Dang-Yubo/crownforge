@@ -1043,18 +1043,29 @@
       </button>
     </div>
 
-    <div class="ow-top-actions">
-      <button type="button" class="ow-btn ow-btn-accent" data-ui-action="ow-open-bag" data-ui-part="ow-bag-btn">行囊</button>
-      <button type="button" class="ow-btn ow-btn-accent" data-ui-action="ow-open-pods">势力舱库</button>
-      <button type="button" class="ow-btn ow-btn-gold" data-ui-action="ow-open-workshop" data-ui-part="ow-workshop-btn">
-        <span>蝰蜳工坊</span>
-        <span class="ow-lock-chip" data-ui-part="ow-workshop-lock">🔒 2-3</span>
+    <div class="ow-top-actions" role="group" aria-label="冒险功能">
+      <button type="button" class="ow-hub" data-ui-action="ow-open-bag" data-ui-part="ow-bag-btn">
+        <img class="ow-hub-icon" src="images/map-bag.webp" alt="" draggable="false" />
+        <span class="ow-hub-label">行囊</span>
       </button>
-      <button type="button" class="ow-btn ow-btn-gold" data-ui-action="ow-open-arcade" data-ui-part="ow-arcade-btn">
-        <span>星冕试炼馆</span>
-        <span class="ow-lock-chip" data-ui-part="ow-arcade-lock">🔒 3-3</span>
+      <button type="button" class="ow-hub" data-ui-action="ow-open-pods">
+        <img class="ow-hub-icon" src="images/map-pods.webp" alt="" draggable="false" />
+        <span class="ow-hub-label">势力舱库</span>
       </button>
-      <button type="button" class="ow-btn" data-ui-action="ow-open-lore">熔炉秘典</button>
+      <button type="button" class="ow-hub" data-ui-action="ow-open-workshop" data-ui-part="ow-workshop-btn">
+        <img class="ow-hub-icon" src="images/map-workshop.webp" alt="" draggable="false" />
+        <span class="ow-hub-label">蝰蜳工坊</span>
+        <span class="ow-lock-chip" data-ui-part="ow-workshop-lock"><img src="images/map-lock.webp" alt="通关解锁" />2-3</span>
+      </button>
+      <button type="button" class="ow-hub" data-ui-action="ow-open-arcade" data-ui-part="ow-arcade-btn">
+        <img class="ow-hub-icon" src="images/map-trials.webp" alt="" draggable="false" />
+        <span class="ow-hub-label">星冕试炼馆</span>
+        <span class="ow-lock-chip" data-ui-part="ow-arcade-lock"><img src="images/map-lock.webp" alt="通关解锁" />3-3</span>
+      </button>
+      <button type="button" class="ow-hub" data-ui-action="ow-open-lore">
+        <img class="ow-hub-icon" src="images/map-codex.webp" alt="" draggable="false" />
+        <span class="ow-hub-label">熔炉秘典</span>
+      </button>
     </div>
   </header>
 

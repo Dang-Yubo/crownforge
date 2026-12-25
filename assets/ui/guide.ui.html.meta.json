@@ -6,6 +6,13 @@
   "importSettings": {
     "browserExtensions": ["css"],
     "resources": [
+      "images/map-bag.webp",
+      "images/map-pods.webp",
+      "images/map-workshop.webp",
+      "images/map-trials.webp",
+      "images/map-codex.webp",
+      "images/map-lock.webp",
+      "images/map-nameplate.svg",
       "images/fx-sunburst.svg",
       "images/codex-lock.svg",
       "images/vault-sky.svg",

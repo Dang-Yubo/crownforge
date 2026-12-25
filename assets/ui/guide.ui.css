@@ -5549,6 +5549,11 @@
 
 /* ---------- 1. Relief world map and navigation ---------- */
 .stage-overworld {
+  --fx-hub-height: 72px;
+  --fx-hub-width: 84px;
+  --fx-hub-label: 24px;
+  --fx-hub-font: 12px;
+  --fx-hub-top: 8px;
   background: #1c3239;
   padding: 0;
   overflow: hidden;
@@ -5905,22 +5910,21 @@
 
 .ow-topbar {
   position: absolute;
-  top: 14px;
+  top: var(--fx-hub-top);
   left: 16px;
   right: 16px;
   z-index: 20;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  flex-wrap: wrap;
   pointer-events: none;
 }
 
-.ow-top-left,
-.ow-top-actions {
+.ow-top-left {
   display: flex;
   align-items: center;
+  margin-top: 6px;
   gap: 8px;
   flex-wrap: wrap;
   pointer-events: auto;
@@ -5999,31 +6003,115 @@
   background: linear-gradient(180deg, #6e1a20 0%, #3d0b10 100%);
 }
 
-.ow-btn-accent {
-  border-color: #e4b456;
-  background: linear-gradient(180deg, #742818 0%, #44130a 100%);
-}
-
 .ow-btn-gold {
   border-color: #ffe285;
   background: linear-gradient(180deg, #9a252a 0%, #5b1016 100%);
   color: #fff7dc;
 }
 
-.ow-btn.is-locked {
-  border-color: rgb(168 136 96 / 52%);
-  background: linear-gradient(180deg, rgb(42 26 20 / 90%) 0%, rgb(24 14 10 / 92%) 100%);
-  color: #bfa57a;
+/* Painted map shortcuts. The icon and nameplate share a stationary hit target. */
+.ow-top-actions {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.ow-hub {
+  position: relative;
+  width: var(--fx-hub-width);
+  height: var(--fx-hub-height);
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #fff3cf;
+  font: 800 var(--fx-hub-font)/1 "PingFang SC", system-ui, sans-serif;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.ow-hub-icon {
+  position: absolute;
+  top: 0;
+  left: 10%;
+  width: 80%;
+  height: calc(100% - var(--fx-hub-label) + 5px);
+  object-fit: contain;
+  object-position: bottom;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px #231205) drop-shadow(0 3px 4px #09151b9e);
+  transform-origin: 50% 90%;
+  transition: transform .18s ease-out, filter .18s ease-out;
+}
+
+.ow-hub-label {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  place-items: center;
+  height: var(--fx-hub-label);
+  background: url("images/map-nameplate.svg") center / 100% 100% no-repeat;
+  filter: drop-shadow(0 2px 2px #0b11189c);
+  text-shadow: 0 1px 2px #000;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.ow-hub.is-locked .ow-hub-icon {
+  filter: saturate(.23) brightness(.72) drop-shadow(0 2px 3px #10131bbf);
+}
+
+.ow-hub.is-locked .ow-hub-label {
+  color: #d3c7aa;
+}
+
+.ow-hub:is(:hover, :focus-visible, .is-unlock-spotlight) .ow-hub-label {
+  color: #fff9dd;
+  filter: brightness(1.25) drop-shadow(0 1px 4px #ffc8539e);
+}
+
+.ow-hub:not(.is-locked):is(:hover, :focus-visible, .is-unlock-spotlight) .ow-hub-icon {
+  transform: translateY(-2px) scale(1.08);
+  filter: brightness(1.12) drop-shadow(0 0 2px #fff1b6) drop-shadow(0 2px 6px #f09017);
+}
+
+.ow-hub:focus-visible {
+  outline: 2px solid #ffeb9a;
+  outline-offset: 1px;
+}
+
+.ow-hub:not(.is-locked):active .ow-hub-icon {
+  transform: translateY(2px) scale(.94);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ow-hub-icon { transition: none; }
 }
 
 .ow-lock-chip {
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: rgb(18 8 5 / 85%);
-  border: 1px solid rgb(220 172 82 / 48%);
-  color: #f3c874;
+  position: absolute;
+  bottom: calc(var(--fx-hub-label) - 1px);
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 4px 1px 2px;
+  border-radius: 6px;
+  background: #2a1710;
+  border: 1px solid #dfac57;
+  box-shadow: 0 2px 3px #0d0909a8;
+  color: #ffe395;
   font-size: 11px;
   font-weight: 800;
+  pointer-events: none;
+}
+
+.ow-lock-chip img {
+  width: 12px;
+  height: 15px;
+  object-fit: contain;
 }
 
 .ow-lock-chip[hidden] {
@@ -6100,7 +6188,7 @@
 
 .ow-stage-drawer {
   position: absolute;
-  top: 66px;
+  top: calc(var(--fx-hub-top) + var(--fx-hub-height) + 8px);
   right: 16px;
   bottom: 122px;
   width: min(392px, calc(100% - 32px));
@@ -7268,7 +7356,23 @@
   border-color: #ead9a6;
 }
 
-@media (max-height: 520px) and (min-width: 761px) {
+@media (max-height: 650px), (max-width: 1020px) {
+  .stage-overworld {
+    --fx-hub-height: 56px;
+    --fx-hub-width: 74px;
+    --fx-hub-label: 21px;
+    --fx-hub-font: 11px;
+  }
+  .ow-top-actions { gap: 3px; }
+  .ow-lock-chip { font-size: 10px; gap: 1px; padding: 1px 3px; }
+  .ow-lock-chip img { width: 10px; height: 12px; }
+}
+
+@media (max-width: 1060px) {
+  .ow-top-left .ow-pill-label { display: none; }
+}
+
+@media (max-height: 520px), (max-width: 960px) {
   .ow-topbar {
     top: 6px;
     left: 8px;
@@ -7276,8 +7380,7 @@
     gap: 5px;
   }
 
-  .ow-top-left,
-  .ow-top-actions {
+  .ow-top-left {
     gap: 4px;
   }
 
@@ -7287,6 +7390,33 @@
     gap: 4px;
     font-size: 11px;
   }
+}
+
+@media (max-width: 850px) {
+  .stage-overworld {
+    --fx-hub-width: min(18.75vw, 72px);
+    --fx-hub-height: 54px;
+  }
+}
+
+@media (min-width: 701px) and (max-width: 850px), (max-width: 470px) {
+  .ow-top-left .ow-progress-pill .ow-pill-val { display: none; }
+  .ow-top-left .ow-pill-sub { padding: 0; border: 0; }
+}
+
+@media (max-width: 700px) {
+  .ow-topbar { flex-direction: column; align-items: center; }
+  .ow-top-left { margin-top: 0; }
+  .ow-top-actions { margin-left: 0; gap: 2px; }
+  .ow-stage-drawer { top: 104px; }
+}
+
+@media (max-width: 375px) {
+  .stage-overworld { --fx-hub-font: 10px; --fx-hub-width: 18vw; }
+  .ow-hub[data-ui-action="ow-open-arcade"] { width: 68px; }
+  .ow-hub[data-ui-action="ow-open-bag"] { width: 15vw; }
+  .ow-top-left .ow-stat-pill { padding-inline: 4px; }
+  .ow-top-left .ow-pill-val, .ow-top-left .ow-pill-sub { font-size: 12px; }
 }
 
 .ow-toast {
@@ -12575,7 +12705,7 @@
   z-index: 56;
 }
 
-.ow-topbar.has-unlock-spotlight .ow-btn:not(.is-unlock-spotlight),
+.ow-topbar.has-unlock-spotlight .ow-hub:not(.is-unlock-spotlight),
 .ow-topbar.has-unlock-spotlight .ow-top-left {
   opacity: 0.34;
 }
