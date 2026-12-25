@@ -677,6 +677,8 @@ export interface StageClearRecord {
 export interface PendingVaultCrate {
   readonly cards: readonly string[];
   readonly revealed: string[];
+  /** Epic pity counter entering this crate (used to avoid spoiling unflipped cards). */
+  readonly pityBefore?: number;
 }
 
 export interface CampaignSaveState {
@@ -691,6 +693,8 @@ export interface CampaignSaveState {
   /** A discovered face is not a grant: all three revealed vault cards can be known. */
   seenCardNumbers?: string[];
   pendingVaultCrate?: PendingVaultCrate;
+  /** Consecutive Vault Crate openings without an Epic card (0..9; guaranteed Epic on the 10th draw). */
+  vaultEpicPity?: number;
   ownedRelicIds: string[];
   equippedRelicIds: string[];
   awakenedRelicId: string | null;

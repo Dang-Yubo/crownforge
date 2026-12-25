@@ -994,7 +994,16 @@ function discardRandomHandCard(state: BattleState, side: PlayerSide): CardInstan
   const [removed] = p.hand.splice(idx, 1);
   if (!removed) return null;
   p.discard.push(removed);
-  state.fxQueue.push({ kind: 'zone-fly', fromSide: side, toSide: side, cardNumber: removed.card.number, dest: 'discard' });
+  state.fxQueue.push({
+    kind: 'zone-fly',
+    fromSide: side,
+    toSide: side,
+    fromZone: 'hand',
+    cardNumber: removed.card.number,
+    cardName: removed.card.name,
+    dest: 'discard',
+    detail: '随机弃牌',
+  });
   addLog(state, side, `${sideLabel(side)}随机弃掉了手牌「${removed.card.name}」。`, 'info');
   return removed;
 }
@@ -1150,8 +1159,11 @@ function removeCreatureFromPlay(
       fromSide: targetSide,
       toSide: destSide,
       fromUid: cr.uid,
+      fromZone: 'board',
       cardNumber: cr.card.number,
+      cardName: cr.card.name,
       dest: finalDest === 'deck-top' || finalDest === 'deck-shuffle' ? 'deck' : finalDest,
+      detail: finalDest === 'deck-shuffle' ? '洗入牌库' : finalDest === 'deck-top' ? '放回牌库顶' : undefined,
     });
   }
 
@@ -1233,19 +1245,27 @@ function removeArtifactFromPlay(
 
   const inst: CardInstance = { uid: art.uid, card: art.card, owner: art.owner };
   const ownerP = state.players[art.owner];
-  if (destination === 'discard') ownerP.discard.push(inst);
-  else if (destination === 'hand') {
+  if (destination === 'discard') {
+    ownerP.discard.push(inst);
+    state.fxQueue.push({
+      kind: 'destroy',
+      targetSide,
+      targetUid: art.uid,
+      cardNumber: art.card.number,
+      rarity: art.card.rarity,
+    });
+  } else if (destination === 'hand') {
     ownerP.hand.push(inst);
-    state.fxQueue.push({ kind: 'zone-fly', fromSide: targetSide, toSide: art.owner, fromUid: art.uid, cardNumber: art.card.number, dest: 'hand' });
+    state.fxQueue.push({ kind: 'zone-fly', fromSide: targetSide, toSide: art.owner, fromUid: art.uid, fromZone: 'board', cardNumber: art.card.number, cardName: art.card.name, dest: 'hand' });
   } else if (destination === 'deck-top') {
     ownerP.deck.push(inst);
-    state.fxQueue.push({ kind: 'zone-fly', fromSide: targetSide, toSide: art.owner, fromUid: art.uid, cardNumber: art.card.number, dest: 'deck' });
+    state.fxQueue.push({ kind: 'zone-fly', fromSide: targetSide, toSide: art.owner, fromUid: art.uid, fromZone: 'board', cardNumber: art.card.number, cardName: art.card.name, dest: 'deck', detail: '放回牌库顶' });
   } else if (destination === 'purge') {
     ownerP.purged.push(inst);
     state.fxQueue.push({ kind: 'purge-vortex', side: targetSide, targetUid: art.uid, cardNumber: art.card.number, rarity: art.card.rarity });
   } else if (destination === 'archive') {
     ownerP.archive.push(inst);
-    state.fxQueue.push({ kind: 'zone-fly', fromSide: targetSide, toSide: art.owner, fromUid: art.uid, cardNumber: art.card.number, dest: 'archive' });
+    state.fxQueue.push({ kind: 'zone-fly', fromSide: targetSide, toSide: art.owner, fromUid: art.uid, fromZone: 'board', cardNumber: art.card.number, cardName: art.card.name, dest: 'archive' });
   }
 }
 
@@ -2210,8 +2230,11 @@ export function discardHandCard(state: BattleState, side: PlayerSide, uid: strin
     fromSide: side,
     toSide: side,
     fromUid: inst.uid,
+    fromZone: 'hand',
     cardNumber: inst.card.number,
+    cardName: inst.card.name,
     dest: 'discard',
+    manual: side === 'player',
   });
   addLog(state, side, `${sideLabel(side)}弃置了手牌「${inst.card.name}」。`, 'info');
 
@@ -3324,7 +3347,16 @@ const engineApi: CardEngineApi = {
     const [inst] = p.hand.splice(idx, 1);
     if (!inst) return null;
     p.archive.push(inst);
-    state.fxQueue.push({ kind: 'zone-fly', fromSide: side, toSide: side, cardNumber: inst.card.number, dest: 'archive' });
+    state.fxQueue.push({
+      kind: 'zone-fly',
+      fromSide: side,
+      toSide: side,
+      fromZone: 'hand',
+      cardNumber: inst.card.number,
+      cardName: inst.card.name,
+      dest: 'archive',
+      hiddenFace: side === 'ai',
+    });
     addLog(state, side, `${sideLabel(side)}归档了 1 张手牌（当前归档区 ${p.archive.length} 张）。`, 'info');
     return inst;
   },
@@ -3587,8 +3619,19 @@ const engineApi: CardEngineApi = {
       }
     }
   },
-  emitDeckTopFx(state, side, card, mode) {
-    state.fxQueue.push({ kind: 'deck-top-fx', side, cardNumber: card.number, cardName: card.name, mode });
+  emitDeckTopFx(state, side, card, mode, detail, options) {
+    state.fxQueue.push({
+      kind: 'deck-top-fx',
+      side,
+      cardNumber: card.number,
+      cardName: card.name,
+      mode,
+      detail,
+      hiddenFace: options?.hiddenFace,
+    });
+  },
+  emitZoneFly(state, evt) {
+    state.fxQueue.push({ kind: 'zone-fly', ...evt });
   },
   emitShuffleFx(state, side, reason) {
     state.fxQueue.push({ kind: 'deck-shuffle-fx', side, reason });
@@ -3669,6 +3712,78 @@ const engineApi: CardEngineApi = {
       sourceUid,
       sourceName,
       validArtifactUids: candidates.map((a) => a.uid),
+      effectKey,
+      handlerCardNumber,
+      optional,
+      skipLabel,
+      extra,
+    };
+  },
+  promptPermanent(state, side, sourceUid, sourceName, creatures, artifacts, handlerCardNumber, effectKey, prompt, extraOrOpts) {
+    if (creatures.length === 0 && artifacts.length === 0) return;
+    const { optional, skipLabel, extra } = unpackPromptOpts(extraOrOpts);
+    if (isAutomatedSide(state, side)) {
+      const ctx: AiPromptContext = { sourceUid, sourceName, handlerCardNumber, effectKey, prompt, optional, extra };
+      const oppSide = otherSide(side);
+      const isFriendlySelfSac = /friendly/i.test(effectKey);
+      let pickedUid: string | null = null;
+      if (!isFriendlySelfSac) {
+        if (creatures.length > 0 && aiPromptResolver?.pickCreature) {
+          pickedUid = aiPromptResolver.pickCreature(state, side, creatures, ctx);
+        }
+        if (!pickedUid && creatures.length > 0) {
+          const sorted = [...creatures].sort((a, b) => getCreaturePower(state, oppSide, b) - getCreaturePower(state, oppSide, a));
+          pickedUid = sorted[0]?.uid ?? null;
+        }
+        if (!pickedUid && artifacts.length > 0) {
+          pickedUid = aiPromptResolver?.pickArtifact?.(state, side, artifacts, ctx) ?? artifacts[0]!.uid;
+        }
+      } else {
+        // When choosing a friendly permanent to destroy (e.g. Neutron Shark):
+        // if opponent has no targets left, destroy Neutron Shark itself to stop wiping own board;
+        // otherwise sacrifice weakest non-source friendly permanent first.
+        const opp = state.players[oppSide];
+        const selfCr = creatures.find((c) => c.uid === sourceUid);
+        if (opp.battleline.length + opp.artifacts.length === 0 && selfCr) {
+          pickedUid = selfCr.uid;
+        } else {
+          const otherCreatures = creatures.filter((c) => c.uid !== sourceUid);
+          if (otherCreatures.length > 0) {
+            const sorted = [...otherCreatures].sort((a, b) => getCreaturePower(state, side, a) - getCreaturePower(state, side, b));
+            pickedUid = sorted[0]!.uid;
+          } else if (artifacts.length > 0) {
+            pickedUid = artifacts[0]!.uid;
+          } else if (selfCr) {
+            pickedUid = selfCr.uid;
+          }
+        }
+      }
+      if (!pickedUid) return;
+      const h = getCardHandler(handlerCardNumber);
+      if (h?.onResolvePending) {
+        h.onResolvePending(engineApi, state, side, {
+          kind: 'permanent-target',
+          prompt,
+          sourceUid,
+          sourceName,
+          validCreatureUids: creatures.map((c) => c.uid),
+          validArtifactUids: artifacts.map((a) => a.uid),
+          effectKey,
+          handlerCardNumber,
+          optional,
+          skipLabel,
+          extra,
+        }, pickedUid);
+      }
+      return;
+    }
+    state.pending = {
+      kind: 'permanent-target',
+      prompt,
+      sourceUid,
+      sourceName,
+      validCreatureUids: creatures.map((c) => c.uid),
+      validArtifactUids: artifacts.map((a) => a.uid),
       effectKey,
       handlerCardNumber,
       optional,

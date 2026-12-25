@@ -1071,7 +1071,7 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         bustId: 'bust-bookton',
         emotion: 'shock',
         house: 'logos',
-        text: '第 153 层整条走廊被人用时空锁封死在每 2 回合倒流一次的「时间悖论」里！这绝对是那位破表先生为了阻挡母机清洗卫队设下的防线！',
+        text: '第 153 层整条走廊被人用时空锁封死在每 4 回合倒流一次的「时间悖论」里！这绝对是那位破表先生为了阻挡母机清洗卫队设下的防线！',
       },
       {
         speaker: '“冒险家”吉诃',
@@ -1164,20 +1164,22 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
   '4-6': {
     preBattle: [
       {
-        speaker: '通行证投影',
+        speaker: '泰坦型机工考官',
         role: '建筑师秘锁投影',
         side: 'right',
-        portraitCard: '115',
+        portraitCard: '154',
         house: 'logos',
-        text: '第四道秘锁考验逻机至高奥义：「图书馆通行证」与「相位变换」的连环过牌爆发！',
+        text: '第四道秘锁考验逻机空间拓扑奥义：「泰坦型机工」被卡在战线中央无法降费，「露珠妖精」又非当前势力——仅凭一回合，你解得开吗？',
       },
       {
         speaker: '书顿博士',
         role: '逻机首席学者',
         side: 'left',
         portraitCard: '139',
+        bustId: 'bust-bookton',
+        emotion: 'idea',
         house: 'logos',
-        text: '记住口诀：先拍「图书馆通行证」，此后每打出一张牌都抽 1 张牌，连轴引爆就能一回合夺冠！',
+        text: '看准手里的「易位便鞋」与「相位变换」！把机工换到侧翼既能把锻冠费压到 5 琥珀，又能解锁被换位的狂兽妖精收获——算好顺序，一击破门！',
       },
     ],
     postVictory: [
@@ -1186,8 +1188,10 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         role: '逻机首席学者',
         side: 'left',
         portraitCard: '139',
+        bustId: 'bust-bookton',
+        emotion: 'exclaim',
         house: 'logos',
-        text: '完美的演算链条！大门敞开——准备直面暴走的「母机」！',
+        text: '精妙的侧翼易位与跨势联动！主脑防火墙彻底敞开——准备直面暴走的「母机」！',
       },
     ],
   },

@@ -1,6 +1,100 @@
 import type { HouseId } from '../../shared/keyforge-cards.ts';
-import type { CreatureInPlay } from '../battle-types.ts';
-import type { CardHandler } from './card-api.ts';
+import type { BattleState, CreatureInPlay, PlayerSide } from '../battle-types.ts';
+import type { CardEngineApi, CardHandler } from './card-api.ts';
+
+function startNeutronSharkRound(
+  api: CardEngineApi,
+  state: BattleState,
+  side: PlayerSide,
+  sourceUid: string,
+  round: number,
+): void {
+  if (round > 20) return;
+  const oppSide = api.otherSide(side);
+  const opp = state.players[oppSide];
+  if (opp.battleline.length > 0 || opp.artifacts.length > 0) {
+    api.promptPermanent(
+      state,
+      side,
+      sourceUid,
+      '中子鲨鱼',
+      opp.battleline,
+      opp.artifacts,
+      '146',
+      'ns-enemy',
+      `「中子鲨鱼」第 ${round} 轮 (1/2)：选择要摧毁的 1 个敌方生物或神器`,
+      { round },
+    );
+    return;
+  }
+  promptNeutronSharkFriendly(api, state, side, sourceUid, round);
+}
+
+function promptNeutronSharkFriendly(
+  api: CardEngineApi,
+  state: BattleState,
+  side: PlayerSide,
+  sourceUid: string,
+  round: number,
+): void {
+  const p = state.players[side];
+  if (p.battleline.length > 0 || p.artifacts.length > 0) {
+    api.promptPermanent(
+      state,
+      side,
+      sourceUid,
+      '中子鲨鱼',
+      p.battleline,
+      p.artifacts,
+      '146',
+      'ns-friendly',
+      `「中子鲨鱼」第 ${round} 轮 (2/2)：选择要摧毁的 1 个友方生物或神器（选自身可中止连锁）`,
+      { round },
+    );
+    return;
+  }
+  finishNeutronSharkRound(api, state, side, sourceUid, round);
+}
+
+function finishNeutronSharkRound(
+  api: CardEngineApi,
+  state: BattleState,
+  side: PlayerSide,
+  sourceUid: string,
+  round: number,
+): void {
+  const p = state.players[side];
+  if (p.deck.length === 0 && p.discard.length > 0) {
+    p.deck.push(...p.discard.splice(0));
+    api.shuffle(p.deck);
+    api.emitShuffleFx(state, side, '牌库洗回');
+  }
+  const top = p.deck.pop();
+  if (!top) {
+    api.addLog(state, side, `「中子鲨鱼」第 ${round} 轮牌库为空，连锁结束。`, 'combat');
+    return;
+  }
+  p.discard.push(top);
+  // Per Official FAQ (p35): if Neutron Shark itself left play, stop immediately!
+  const sharkAlive = p.battleline.some((c) => c.uid === sourceUid);
+  const isLogos = top.card.houseId === 'logos';
+  const willRepeat = sharkAlive && !isLogos && round < 20;
+  const outcome = !sharkAlive
+    ? '中子鲨鱼已离场 · 连锁终止'
+    : isLogos
+    ? '逻机卡牌 · 连锁结束'
+    : '非逻机卡牌 · 再次触发!';
+  api.emitDeckTopFx(state, side, top.card, 'discard', outcome);
+  api.addLog(
+    state,
+    side,
+    `「中子鲨鱼」第 ${round} 轮弃掉牌库顶「${top.card.name}」（${top.card.house}）——${outcome}。`,
+    'combat',
+  );
+  if (willRepeat) {
+    startNeutronSharkRound(api, state, side, sourceUid, round + 1);
+  }
+}
 
 /** Complete implementations for ALL 53 Logos cards (107–159). */
 export const LOGOS_HANDLERS: Record<string, CardHandler> = {
@@ -206,7 +300,7 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
       const top = p.deck.pop();
       if (top) {
         p.archive.push(top);
-        api.emitDeckTopFx(state, side, top.card, 'archive');
+        api.emitDeckTopFx(state, side, top.card, 'archive', '随机存取档案', { hiddenFace: side === 'ai' });
         api.addLog(state, side, '「随机存取档案」将牌库顶 1 张卡牌放入归档区。', 'info');
       }
     },
@@ -384,6 +478,7 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
         const top = pl.deck.pop();
         if (!top) continue;
         pl.discard.push(top);
+        api.emitDeckTopFx(state, s, top.card, 'discard', `杀戮机器 · 判定${top.card.house}`);
         const h = top.card.houseId;
         const oppSide = api.otherSide(side);
         // Prefer destroying opponent's creature/artifact of that house, then friendly
@@ -634,40 +729,43 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
   // 145 母机: 在你的“抽取卡牌”阶段，你额外补充1张手牌。(Handled in endTurn)
   '145': { passive: true },
 
-  // 146 中子鲨鱼（对齐 P35 官方 FAQ：若中子鲨鱼自身已被摧毁离场，则其能力不再有效，不可再次触发！）
+  // 146 中子鲨鱼（对齐官方规则与 P35 FAQ：由操控者逐一选择摧毁的敌方/友方生物或神器，弃掉牌库顶并展示判定；若中子鲨鱼自身已离场则不再触发后续连锁！）
   '146': {
     onPlay(api, state, side, ctx) {
-      const oppSide = api.otherSide(side);
-      const p = state.players[side];
-      const opp = state.players[oppSide];
-      let loops = 0;
-      while (loops < 8) {
-        loops += 1;
-        const oppT = opp.battleline[0];
-        const oppA = opp.artifacts[0];
-        if (oppT) api.removeCreature(state, oppSide, oppT, 'discard', { killerSide: side });
-        else if (oppA) api.removeArtifact(state, oppSide, oppA, 'discard');
-
-        const myT = p.battleline.find((c) => c.uid !== ctx.sourceUid) ?? p.battleline[0];
-        const myA = p.artifacts[0];
-        if (myT) api.removeCreature(state, side, myT, 'discard', { killerSide: side });
-        else if (myA) api.removeArtifact(state, side, myA, 'discard');
-
-        if (p.deck.length === 0) break;
-        const top = p.deck.pop()!;
-        p.discard.push(top);
-        api.addLog(state, side, `「中子鲨鱼」第 ${loops} 轮湮灭并弃掉牌库顶「${top.card.name}」（${top.card.house}）。`, 'combat');
-        // Per Official FAQ (p35): if Neutron Shark itself left play, stop immediately!
-        if (!p.battleline.some((c) => c.uid === ctx.sourceUid)) break;
-        if (top.card.houseId === 'logos') break;
-        if (p.battleline.length + p.artifacts.length === 0 && opp.battleline.length + opp.artifacts.length === 0) break;
-      }
+      startNeutronSharkRound(api, state, side, ctx.sourceUid, 1);
     },
     onFight(api, state, side, cr) {
-      LOGOS_HANDLERS['146']!.onPlay!(api, state, side, { card: cr.card, sourceUid: cr.uid, creature: cr });
+      startNeutronSharkRound(api, state, side, cr.uid, 1);
     },
     onReap(api, state, side, cr) {
-      LOGOS_HANDLERS['146']!.onPlay!(api, state, side, { card: cr.card, sourceUid: cr.uid, creature: cr });
+      startNeutronSharkRound(api, state, side, cr.uid, 1);
+    },
+    onResolvePending(api, state, side, pending, choice) {
+      const round = Number(pending.extra?.round ?? 1);
+      if (pending.effectKey === 'ns-enemy') {
+        const oppSide = api.otherSide(side);
+        const fc = api.findCreature(state, choice);
+        const fa = fc ? null : api.findArtifact(state, choice);
+        if (fc && fc.side === oppSide) {
+          api.removeCreature(state, oppSide, fc.creature, 'discard', { killerSide: side });
+          api.addLog(state, side, `「中子鲨鱼」第 ${round} 轮摧毁了敌方生物「${fc.creature.card.name}」！`, 'combat');
+        } else if (fa && fa.side === oppSide) {
+          api.removeArtifact(state, oppSide, fa.artifact, 'discard');
+          api.addLog(state, side, `「中子鲨鱼」第 ${round} 轮摧毁了敌方神器「${fa.artifact.card.name}」！`, 'combat');
+        }
+        promptNeutronSharkFriendly(api, state, side, pending.sourceUid, round);
+      } else if (pending.effectKey === 'ns-friendly') {
+        const fc = api.findCreature(state, choice);
+        const fa = fc ? null : api.findArtifact(state, choice);
+        if (fc && fc.side === side) {
+          api.removeCreature(state, side, fc.creature, 'discard', { killerSide: side });
+          api.addLog(state, side, `「中子鲨鱼」第 ${round} 轮摧毁了友方生物「${fc.creature.card.name}」！`, 'combat');
+        } else if (fa && fa.side === side) {
+          api.removeArtifact(state, side, fa.artifact, 'discard');
+          api.addLog(state, side, `「中子鲨鱼」第 ${round} 轮摧毁了友方神器「${fa.artifact.card.name}」！`, 'combat');
+        }
+        finishNeutronSharkRound(api, state, side, pending.sourceUid, round);
+      }
     },
   },
 
@@ -687,6 +785,15 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
         const [inst] = p.discard.splice(idx, 1);
         if (inst) {
           p.archive.push(inst);
+          api.emitZoneFly(state, {
+            fromSide: side,
+            toSide: side,
+            fromZone: 'discard',
+            cardNumber: inst.card.number,
+            cardName: inst.card.name,
+            dest: 'archive',
+            detail: '弃牌堆归档',
+          });
           api.addLog(state, side, `「新生代考古学家」从弃牌堆归档了「${inst.card.name}」！`, 'info');
         }
       }
@@ -759,7 +866,7 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
       const top = p.deck.pop();
       if (top) {
         p.archive.push(top);
-        api.emitDeckTopFx(state, ownerSide, top.card, 'archive');
+        api.emitDeckTopFx(state, ownerSide, top.card, 'archive', '研究型替工者遗愿', { hiddenFace: ownerSide === 'ai' });
         api.addLog(state, ownerSide, '「研究型替工者」摧毁遗愿：将牌库顶 1 张牌放入归档区！', 'info');
       }
     },
@@ -805,11 +912,11 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
       if (!top) return;
       if (top.card.houseId === choice) {
         p.archive.push(top);
-        api.emitDeckTopFx(state, side, top.card, 'archive');
+        api.emitDeckTopFx(state, side, top.card, 'archive', '猜中势力 · 归档并 +1 琥珀');
         api.gainAmber(state, side, 1, `「窥窃理论家」猜中「${top.card.name}」`);
       } else {
         p.discard.push(top);
-        api.emitDeckTopFx(state, side, top.card, 'discard');
+        api.emitDeckTopFx(state, side, top.card, 'discard', '未猜中势力 · 弃置');
         api.addLog(state, side, `「窥窃理论家」翻出「${top.card.name}」（${top.card.house}），未猜中已弃置。`, 'info');
       }
     },

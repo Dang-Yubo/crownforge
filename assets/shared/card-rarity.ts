@@ -12,9 +12,9 @@ const PRINTED_TIER = {
 export type CardTier = typeof PRINTED_TIER[RarityZh];
 export const TIER_SYMBOL = { 普通: '●', 稀有: '◆', 史诗: '★', 传说: '✧' } as const satisfies Record<CardTier, string>;
 
-// Only Time Traveller and Pestilence override their printed star. Bundle membership
-// controls deck construction and draws, not the rarity of individual cards.
-const LEGENDARY_OVERRIDES = new Set(['153', '248']);
+// Only Pestilence overrides its printed star. Bundle membership controls
+// deck construction and draws, not the rarity of individual cards (089 & 153 remain Epic).
+const LEGENDARY_OVERRIDES = new Set(['248']);
 
 export function cardTier(card: Pick<KeyforgeCard, 'number' | 'rarity'>): CardTier {
   return LEGENDARY_OVERRIDES.has(card.number) ? '传说' : PRINTED_TIER[card.rarity];

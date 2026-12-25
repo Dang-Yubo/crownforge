@@ -275,6 +275,7 @@ function archiveTopCards(state: BattleState, side: PlayerSide, count: number): n
       cardNumber: top.card.number,
       cardName: top.card.name,
       mode: 'archive',
+      hiddenFace: side === 'ai',
     });
     archived += 1;
   }

@@ -147,6 +147,7 @@ export type PendingChoiceKind =
   | 'fight-target'           // Choose an eligible enemy creature to fight
   | 'creature-target'        // Choose a creature for an effect (enemy, friendly, or any)
   | 'artifact-target'        // Choose an artifact in play for an effect
+  | 'permanent-target'       // Choose either a creature or an artifact in play (e.g. 146 中子鲨鱼)
   | 'hand-archive'           // Choose a card from hand (to archive, discard, purge, etc.)
   | 'discard-creature-return'// Choose a card from discard pile (creature or any card)
   | 'house-choice'           // Choose a House (e.g. 控制弱者, 亡者复苏, 目盲光线, 混乱传送门)
@@ -308,8 +309,13 @@ export type BattleFxEvent =
       readonly fromSide: PlayerSide;
       readonly toSide: PlayerSide;
       readonly fromUid?: string;
+      readonly fromZone?: 'board' | 'hand' | 'discard' | 'deck' | 'archive';
       readonly cardNumber?: string;
+      readonly cardName?: string;
       readonly dest: 'hand' | 'archive' | 'deck' | 'discard';
+      readonly detail?: string;
+      readonly hiddenFace?: boolean;
+      readonly manual?: boolean;
     }
   | {
       readonly kind: 'control-steal';
@@ -342,6 +348,8 @@ export type BattleFxEvent =
       readonly cardNumber: string;
       readonly cardName: string;
       readonly mode: 'play' | 'archive' | 'discard' | 'hand' | 'reveal';
+      readonly detail?: string;
+      readonly hiddenFace?: boolean;
     }
   | {
       readonly kind: 'deck-shuffle-fx';

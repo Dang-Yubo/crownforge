@@ -2535,13 +2535,13 @@ export function installOverworldHud(
     readonly lockedHint: string;
     readonly ownedNote: string;
   }> = [
-    { houseId: 'untamed', name: '狂兽碎片', unlockStageId: '1-7', lockedHint: '尚未收集 · 隐匿于翡翠林海深处', ownedNote: '已收入行囊 · 翡翠林海净化后托付' },
-    { houseId: 'brobnar', name: '蛮族碎片', unlockStageId: '2-7', lockedHint: '尚未收集 · 传闻沉睡于碎岩熔谷', ownedNote: '已收入行囊 · 苍穹火山口龙焰重锻' },
-    { houseId: 'logos', name: '逻机碎片', unlockStageId: '4-5', lockedHint: '尚未收集 · 传闻封存于量子学院', ownedNote: '已收入行囊 · 时空奇点由故友交还' },
-    { houseId: 'mars', name: '火星碎片', unlockStageId: '5-7', lockedHint: '尚未收集 · 传闻坠落于赤星停泊港', ownedNote: '已收入行囊 · 自佐格旗舰主炮取回' },
-    { houseId: 'dis', name: '冥府碎片', unlockStageId: '6-7', lockedHint: '尚未收集 · 传闻沉没于冥火断崖', ownedNote: '已收入行囊 · 自深渊王座夺回' },
-    { houseId: 'shadows', name: '暗影碎片', unlockStageId: '7-7', lockedHint: '尚未收集 · 线索指向雾港黑市', ownedNote: '已收入行囊 · 历经波折终自云端夺回' },
-    { houseId: 'sanctum', name: '圣堂碎片', unlockStageId: '8-3', lockedHint: '尚未收集 · 传闻供奉于云端圣殿极巅', ownedNote: '已收入行囊 · 熔炉尖塔绝顶归位' },
+    { houseId: 'untamed', name: '狂兽碎片', unlockStageId: '1-7', lockedHint: '隐匿于翡翠林海深处', ownedNote: '翡翠林海净化后托付' },
+    { houseId: 'brobnar', name: '蛮族碎片', unlockStageId: '2-7', lockedHint: '传闻沉睡于碎岩熔谷', ownedNote: '苍穹火山口龙焰重锻' },
+    { houseId: 'logos', name: '逻机碎片', unlockStageId: '4-5', lockedHint: '传闻封存于量子学院', ownedNote: '时空奇点由故友交还' },
+    { houseId: 'mars', name: '火星碎片', unlockStageId: '5-7', lockedHint: '传闻坠落于赤星停泊港', ownedNote: '自佐格旗舰主炮取回' },
+    { houseId: 'dis', name: '冥府碎片', unlockStageId: '6-7', lockedHint: '传闻沉没于冥火断崖', ownedNote: '自深渊王座夺回' },
+    { houseId: 'shadows', name: '暗影碎片', unlockStageId: '7-7', lockedHint: '线索指向雾港黑市', ownedNote: '历经波折终自云端夺回' },
+    { houseId: 'sanctum', name: '圣堂碎片', unlockStageId: '8-3', lockedHint: '传闻供奉于云端圣殿极巅', ownedNote: '熔炉尖塔绝顶归位' },
   ];
 
   const STORY_KEY_ITEMS: ReadonlyArray<{
@@ -2571,18 +2571,21 @@ export function installOverworldHud(
       const owned = Boolean(save.clearedStages[sp.unlockStageId]);
       const card = doc.createElement('div');
       card.className = 'ow-bag-shard-card' + (owned ? ' is-owned' : '');
+      const ring = doc.createElement('div');
+      ring.className = 'ow-bag-shard-ring';
       const ico = doc.createElement('img');
       ico.className = 'ow-bag-shard-ico';
       ico.src = houseIconUrl(sp.houseId);
       ico.alt = sp.name;
+      ring.append(ico);
       const meta = doc.createElement('div');
       meta.className = 'ow-bag-shard-meta';
       const title = doc.createElement('strong');
-      title.textContent = owned ? `✓ ${sp.name}` : `🔒 ${sp.name}`;
+      title.textContent = sp.name;
       const sub = doc.createElement('span');
       sub.textContent = owned ? sp.ownedNote : sp.lockedHint;
       meta.append(title, sub);
-      card.append(ico, meta);
+      card.append(ring, meta);
       return card;
     });
     bagShardsEl.replaceChildren(...shardNodes);
@@ -2600,7 +2603,7 @@ export function installOverworldHud(
     } else {
       const counts = new Map<string, number>();
       for (const n of save.ownedBonusCards) counts.set(n, (counts.get(n) ?? 0) + 1);
-      const cardNodes = [...counts.entries()].map(([num, qty]) => {
+      const cardNodes = [...counts.keys()].map((num) => {
         const c = getCardByNumber(num);
         const box = doc.createElement('div');
         box.className = 'ow-bag-card-item';
@@ -2608,7 +2611,7 @@ export function installOverworldHud(
         img.src = cardArtUrl(num);
         img.alt = c.name;
         const nm = doc.createElement('strong');
-        nm.textContent = qty > 1 ? `${c.name} ×${qty}` : c.name;
+        nm.textContent = c.name;
         const sub = doc.createElement('span');
         sub.textContent = `${c.house} · ${c.type}`;
         box.append(img, nm, sub);
@@ -2658,7 +2661,7 @@ export function installOverworldHud(
     'boulder-bowling': { title: '🎳 巨石保龄球', desc: '战场中央每回合免费补满 3 件投掷神技（苍穹滚石/烈焰酒桶/震荡号角），单次连倒 2/3 敌奖 +2/+3 琥珀。' },
     'fog-of-shadows': { title: '🌫 暗影迷雾战线', desc: '敌方未现形生物潜伏在浓雾中（卡面、属性与日志全屏蔽）；伤害/交战可照亮目标及相邻单位，偶数回合闪电照亮全场。' },
     'minecart-tug': { title: '⛏ 琥珀矿车拔河', desc: '轨道范围 -6（敌终点）至 +6（我终点）：每得 1 琥珀推车 1 格，窃取琥珀双倍推 2 格；抢占琥珀可叠加手刹抵消对手推进；率先推至 ±6 立即 0 费免费熔铸 1 冠并归零！' },
-    'time-loop': { title: '⏳ 时间悖论循环', desc: '每隔数回合触发时空倒流，仅保留双方王冠、琥珀与归档区卡牌。' },
+    'time-loop': { title: '⏳ 时间悖论循环', desc: '每 4 回合触发时空倒流，重置场面、手牌、琥珀与王冠，仅保留我方归档区卡牌。' },
     'twin-gravity': { title: '⚡ 双势超载', desc: '每回合可同时激活 2 个势力出牌与行动。' },
     'saucer-whack': { title: '🛸 飞碟拦截', desc: '敌方飞碟企图用牵引光束绑架我方生物，及时击落可获额外琥珀奖赏。' },
     'i-imp': { title: '👹 我是冥府小鬼', desc: '消耗精魄调遣冥府奇兵拆解敌方圣堂守阵夺回琥珀。' },

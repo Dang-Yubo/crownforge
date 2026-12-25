@@ -106,7 +106,28 @@ export interface CardEngineApi {
   unforgeOpponentKey(state: BattleState, oppSide: PlayerSide, reason: string): boolean;
   triggerReapEffect(state: BattleState, side: PlayerSide, cr: CreatureInPlay): void;
   triggerPlayEffect(state: BattleState, side: PlayerSide, card: KeyforgeCard, sourceUid: string): void;
-  emitDeckTopFx(state: BattleState, side: PlayerSide, card: KeyforgeCard, mode: 'play' | 'archive' | 'discard' | 'hand' | 'reveal'): void;
+  emitDeckTopFx(
+    state: BattleState,
+    side: PlayerSide,
+    card: KeyforgeCard,
+    mode: 'play' | 'archive' | 'discard' | 'hand' | 'reveal',
+    detail?: string,
+    options?: { hiddenFace?: boolean },
+  ): void;
+  emitZoneFly(
+    state: BattleState,
+    evt: {
+      fromSide: PlayerSide;
+      toSide: PlayerSide;
+      fromUid?: string;
+      fromZone?: 'board' | 'hand' | 'discard' | 'deck' | 'archive';
+      cardNumber?: string;
+      cardName?: string;
+      dest: 'hand' | 'archive' | 'deck' | 'discard';
+      detail?: string;
+      hiddenFace?: boolean;
+    },
+  ): void;
   emitShuffleFx(state: BattleState, side: PlayerSide, reason?: string): void;
   emitArtifactAmberStore(state: BattleState, side: PlayerSide, artUid: string, amount: number): void;
 
@@ -128,6 +149,18 @@ export interface CardEngineApi {
     sourceUid: string,
     sourceName: string,
     candidates: readonly ArtifactInPlay[],
+    handlerCardNumber: string,
+    effectKey: string,
+    prompt: string,
+    extraOrOpts?: Readonly<Record<string, string | number | boolean>> | PromptOptions,
+  ): void;
+  promptPermanent(
+    state: BattleState,
+    side: PlayerSide,
+    sourceUid: string,
+    sourceName: string,
+    creatures: readonly CreatureInPlay[],
+    artifacts: readonly ArtifactInPlay[],
     handlerCardNumber: string,
     effectKey: string,
     prompt: string,

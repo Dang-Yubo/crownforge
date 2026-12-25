@@ -1079,15 +1079,26 @@ export function installBattleUi(
     setTimeout(() => vortex.remove(), 820);
   };
 
+  const getZoneWidget = (side: PlayerSide, zone: 'archive' | 'deck' | 'discard'): HTMLElement => (
+    zone === 'archive'
+      ? (side === 'player' ? playerArchiveWidget : aiArchiveWidget)
+      : zone === 'deck'
+      ? (side === 'player' ? playerDeckWidget : aiDeckWidget)
+      : (side === 'player' ? playerDiscardWidget : aiDiscardWidget)
+  );
+
+  const pulseZoneWidget = (side: PlayerSide, zone: 'archive' | 'deck' | 'discard') => {
+    const w = getZoneWidget(side, zone);
+    w.classList.remove('fx-pile-pulse');
+    void w.offsetWidth;
+    w.classList.add('fx-pile-pulse');
+  };
+
   const getZoneTargetCenter = (side: PlayerSide, dest: 'hand' | 'archive' | 'deck' | 'discard'): { x: number; y: number } => {
     const hostRect = battleViewport.getBoundingClientRect();
-    const el = dest === 'archive'
-      ? (side === 'player' ? playerArchiveWidget : aiArchiveWidget)
-      : dest === 'deck'
-      ? (side === 'player' ? playerDeckWidget : aiDeckWidget)
-      : dest === 'discard'
-      ? (side === 'player' ? playerDiscardWidget : aiDiscardWidget)
-      : (side === 'player' ? playerHandEl : aiPilesEl);
+    const el = dest === 'hand'
+      ? (side === 'player' ? playerHandEl : aiPilesEl)
+      : getZoneWidget(side, dest);
     const r = el.getBoundingClientRect();
     return {
       x: r.left + r.width / 2 - hostRect.left,
@@ -1095,41 +1106,330 @@ export function installBattleUi(
     };
   };
 
+  interface CardSpotlightJob {
+    readonly fromSide: PlayerSide;
+    readonly toSide: PlayerSide;
+    readonly fromPos: { x: number; y: number };
+    readonly toPos: { x: number; y: number };
+    readonly fromZone?: 'board' | 'hand' | 'discard' | 'deck' | 'archive';
+    readonly destZone: 'hand' | 'archive' | 'deck' | 'discard' | 'board';
+    readonly mode: 'play' | 'archive' | 'discard' | 'hand' | 'reveal' | 'deck';
+    readonly cardNumber?: string;
+    readonly cardName: string;
+    readonly houseName?: string;
+    readonly actionLabel: string;
+    readonly detail?: string;
+    readonly hiddenFace?: boolean;
+  }
+
+  const cardSpotlightQueue: CardSpotlightJob[] = [];
+  let cardSpotlightTimer: ReturnType<typeof setTimeout> | null = null;
+  let cardSpotlightBusy = false;
+
+  const clearCardSpotlights = () => {
+    cardSpotlightQueue.length = 0;
+    cardSpotlightBusy = false;
+    if (cardSpotlightTimer !== null) {
+      clearTimeout(cardSpotlightTimer);
+      cardSpotlightTimer = null;
+    }
+    for (const el of fxLayerEl.querySelectorAll('.fx-decktop-stage, .fx-decktop-portal')) {
+      el.remove();
+    }
+  };
+
+  const runCardSpotlight = (job: CardSpotlightJob) => {
+    const hostRect = battleViewport.getBoundingClientRect();
+    if (hostRect.width === 0) return;
+    // Yield center stage cleanly if a card-play banner is still lingering
+    if (!cardFlyStage.hidden) {
+      cardFlyStage.hidden = true;
+      if (cardFlyTimer !== null) {
+        clearTimeout(cardFlyTimer);
+        cardFlyTimer = null;
+      }
+    }
+    const bf = battlefieldEl.getBoundingClientRect();
+    const midX = bf.left + bf.width * 0.5 - hostRect.left;
+    const midY = bf.top + bf.height * 0.48 - hostRect.top;
+
+    const totalMs = currentBattleSpeed === 2 ? 1420 : 2240;
+    const flipRevealMs = Math.round(totalMs * 0.14);
+    const flipBackMs = Math.round(totalMs * 0.81);
+
+    sfx.playDeckFlip();
+    spawnImpactRing(job.fromPos.x, job.fromPos.y, job.mode === 'archive' ? 'activate' : 'reap');
+    if (job.fromZone === 'deck' || job.fromZone === 'discard' || job.fromZone === 'archive') {
+      pulseZoneWidget(job.fromSide, job.fromZone);
+    }
+
+    const portal = doc.createElement('div');
+    portal.className = `fx-decktop-portal mode-${job.mode}`;
+    portal.style.left = `${Math.round(job.fromPos.x)}px`;
+    portal.style.top = `${Math.round(job.fromPos.y)}px`;
+    fxLayerEl.append(portal);
+    setTimeout(() => portal.remove(), 950);
+
+    const stage = doc.createElement('div');
+    stage.className = `fx-decktop-stage mode-${job.mode}`;
+    const cardW = 176;
+    const cardH = 246;
+    stage.style.left = `${Math.round(job.fromPos.x - cardW / 2)}px`;
+    stage.style.top = `${Math.round(job.fromPos.y - cardH / 2)}px`;
+
+    const halo = doc.createElement('div');
+    halo.className = `fx-spot-halo mode-${job.mode}`;
+
+    const head = doc.createElement('div');
+    head.className = `fx-spot-head mode-${job.mode}`;
+    head.textContent = job.actionLabel;
+
+    const cardEl = doc.createElement('div');
+    cardEl.className = `fx-decktop-card mode-${job.mode}`;
+
+    const back = doc.createElement('div');
+    back.className = 'fx-decktop-back';
+    const backCrest = doc.createElement('img');
+    backCrest.src = resolveAsset('images/crown-3.svg');
+    backCrest.alt = '';
+    back.append(backCrest);
+
+    const face = doc.createElement('div');
+    face.className = 'fx-decktop-face';
+    face.hidden = true;
+    const img = doc.createElement('img');
+    if (!job.hiddenFace && job.cardNumber) {
+      img.src = resolveAsset(`images/cards/${job.cardNumber}.webp`);
+      img.alt = job.cardName;
+      face.append(img);
+    }
+
+    const foot = doc.createElement('div');
+    foot.className = `fx-spot-foot mode-${job.mode}`;
+    const footTitle = doc.createElement('strong');
+    footTitle.className = 'fx-spot-title';
+    footTitle.textContent = job.hiddenFace
+      ? '隐秘卡牌'
+      : job.houseName
+      ? `「${job.cardName}」· ${job.houseName}`
+      : `「${job.cardName}」`;
+    foot.append(footTitle);
+    if (job.detail) {
+      const footSub = doc.createElement('span');
+      footSub.className = 'fx-spot-sub';
+      footSub.textContent = job.detail;
+      foot.append(footSub);
+    }
+
+    cardEl.append(back, face);
+    stage.append(halo, head, cardEl, foot);
+    fxLayerEl.append(stage);
+
+    const toMidX = midX - job.fromPos.x;
+    const toMidY = midY - job.fromPos.y;
+    const toEndX = job.toPos.x - job.fromPos.x;
+    const toEndY = job.toPos.y - job.fromPos.y;
+
+    const finishLanding = () => {
+      stage.remove();
+      spawnImpactRing(job.toPos.x, job.toPos.y, job.mode === 'archive' ? 'activate' : 'reap');
+      if (job.destZone === 'archive' || job.destZone === 'discard' || job.destZone === 'deck') {
+        pulseZoneWidget(job.toSide, job.destZone);
+      }
+    };
+
+    if (typeof stage.animate === 'function' && typeof cardEl.animate === 'function') {
+      const moveAnim = stage.animate(
+        [
+          { transform: 'translate(0px, 0px) scale(0.32)', opacity: 0.35 },
+          { transform: `translate(${Math.round(toMidX)}px, ${Math.round(toMidY)}px) scale(1.03)`, opacity: 1, offset: 0.16 },
+          { transform: `translate(${Math.round(toMidX)}px, ${Math.round(toMidY - 6)}px) scale(1.05)`, opacity: 1, offset: 0.8 },
+          { transform: `translate(${Math.round(toEndX)}px, ${Math.round(toEndY)}px) scale(${job.mode === 'play' ? 1.15 : 0.28})`, opacity: 0 },
+        ],
+        { duration: totalMs, easing: 'cubic-bezier(0.22, 0.85, 0.25, 1)', fill: 'forwards' },
+      );
+
+      if (!job.hiddenFace && job.cardNumber) {
+        const startFaceUp = job.fromZone === 'board' || job.fromZone === 'discard' || job.fromZone === 'hand';
+        if (startFaceUp) {
+          back.hidden = true;
+          face.hidden = false;
+          showCardFace(img, job.cardNumber);
+          cardEl.animate(
+            [
+              { transform: 'scaleX(1) rotate(-4deg)' },
+              { transform: 'scaleX(1.02) rotate(0deg)', offset: 0.16 },
+              { transform: 'scaleX(1) rotate(0deg)', offset: 0.78 },
+              { transform: job.destZone === 'archive' ? 'scaleX(0.06) rotate(8deg)' : 'scaleX(1) rotate(5deg)' },
+            ],
+            { duration: totalMs, easing: 'cubic-bezier(0.22, 0.85, 0.25, 1)', fill: 'forwards' },
+          );
+        } else {
+          cardEl.animate(
+            [
+              { transform: 'scaleX(1) rotate(-7deg)' },
+              { transform: 'scaleX(0.04) rotate(-2deg)', offset: 0.12 },
+              { transform: 'scaleX(1.03) rotate(0deg)', offset: 0.2 },
+              { transform: 'scaleX(1) rotate(0deg)', offset: 0.8 },
+              { transform: job.destZone === 'archive' ? 'scaleX(0.06) rotate(10deg)' : 'scaleX(1) rotate(6deg)' },
+            ],
+            { duration: totalMs, easing: 'cubic-bezier(0.22, 0.85, 0.25, 1)', fill: 'forwards' },
+          );
+          setTimeout(() => {
+            if (!stage.isConnected) return;
+            back.hidden = true;
+            face.hidden = false;
+            showCardFace(img, job.cardNumber!);
+          }, flipRevealMs);
+        }
+        if (job.destZone === 'archive') {
+          setTimeout(() => {
+            if (!stage.isConnected) return;
+            face.hidden = true;
+            back.hidden = false;
+          }, flipBackMs);
+        }
+      }
+
+      halo.animate(
+        [
+          { opacity: 0, transform: 'translate(-50%, -50%) scale(0.6)' },
+          { opacity: 1, transform: 'translate(-50%, -50%) scale(1)', offset: 0.16 },
+          { opacity: 1, transform: 'translate(-50%, -50%) scale(1.04)', offset: 0.79 },
+          { opacity: 0, transform: 'translate(-50%, -50%) scale(0.5)' },
+        ],
+        { duration: totalMs, easing: 'ease-out', fill: 'forwards' },
+      );
+      head.animate(
+        [
+          { opacity: 0, transform: 'translate(-50%, 6px)' },
+          { opacity: 1, transform: 'translate(-50%, 0px)', offset: 0.16 },
+          { opacity: 1, transform: 'translate(-50%, 0px)', offset: 0.79 },
+          { opacity: 0, transform: 'translate(-50%, -6px)' },
+        ],
+        { duration: totalMs, easing: 'ease-out', fill: 'forwards' },
+      );
+      foot.animate(
+        [
+          { opacity: 0, transform: 'translate(-50%, -6px)' },
+          { opacity: 1, transform: 'translate(-50%, 0px)', offset: 0.16 },
+          { opacity: 1, transform: 'translate(-50%, 0px)', offset: 0.79 },
+          { opacity: 0, transform: 'translate(-50%, 6px)' },
+        ],
+        { duration: totalMs, easing: 'ease-out', fill: 'forwards' },
+      );
+
+      moveAnim.onfinish = finishLanding;
+    } else {
+      if (!job.hiddenFace && job.cardNumber) {
+        back.hidden = true;
+        face.hidden = false;
+        showCardFace(img, job.cardNumber);
+      }
+      setTimeout(finishLanding, totalMs);
+    }
+  };
+
+  const pumpCardSpotlights = () => {
+    if (cardSpotlightBusy) return;
+    const next = cardSpotlightQueue.shift();
+    if (!next) return;
+    cardSpotlightBusy = true;
+    // Brief breath if a played-card banner just appeared so the player sees play -> result cleanly
+    const leadDelay = !cardFlyStage.hidden ? (currentBattleSpeed === 2 ? 260 : 420) : 0;
+    const stepMs = currentBattleSpeed === 2 ? 1120 : 1780;
+    const launch = () => {
+      runCardSpotlight(next);
+      cardSpotlightTimer = setTimeout(() => {
+        cardSpotlightTimer = null;
+        cardSpotlightBusy = false;
+        pumpCardSpotlights();
+      }, stepMs);
+    };
+    if (leadDelay > 0) {
+      cardSpotlightTimer = setTimeout(() => {
+        cardSpotlightTimer = null;
+        launch();
+      }, leadDelay);
+    } else {
+      launch();
+    }
+  };
+
+  const enqueueCardSpotlight = (job: CardSpotlightJob) => {
+    cardSpotlightQueue.push(job);
+    pumpCardSpotlights();
+  };
+
   const playZoneFly = (evt: Extract<BattleFxEvent, { kind: 'zone-fly' }>) => {
     const hostRect = battleViewport.getBoundingClientRect();
     if (hostRect.width === 0) return;
-    const fromPos = getBoardCardCenter(evt.fromUid) ?? getZoneTargetCenter(evt.fromSide, 'hand');
+    const fromZone = evt.fromZone ?? (evt.fromUid ? 'board' : 'hand');
+    const fromPos = (evt.fromUid ? getBoardCardCenter(evt.fromUid) : null)
+      ?? getZoneTargetCenter(evt.fromSide, fromZone === 'board' ? 'hand' : fromZone);
     const toPos = getZoneTargetCenter(evt.toSide, evt.dest);
-    const card = doc.createElement('div');
-    card.className = `fx-zone-card dest-${evt.dest}`;
-    if (evt.cardNumber && evt.dest !== 'archive') {
-      const img = doc.createElement('img');
-      showCardFace(img, evt.cardNumber);
-      img.alt = '';
-      card.append(img);
-    }
-    card.style.left = `${Math.round(fromPos.x - 22)}px`;
-    card.style.top = `${Math.round(fromPos.y - 31)}px`;
-    fxLayerEl.append(card);
 
-    const dx = toPos.x - fromPos.x;
-    const dy = toPos.y - fromPos.y;
-    if (typeof card.animate === 'function') {
-      const anim = card.animate(
-        [
-          { transform: 'translate(0px, 0px) scale(1) rotate(0deg)', opacity: 0.96 },
-          { transform: `translate(${Math.round(dx * 0.5)}px, ${Math.round(dy * 0.5 - 42)}px) scale(0.86) rotate(12deg)`, opacity: 1, offset: 0.5 },
-          { transform: `translate(${Math.round(dx)}px, ${Math.round(dy)}px) scale(0.38) rotate(24deg)`, opacity: 0.25 },
-        ],
-        { duration: 620, easing: 'cubic-bezier(0.25, 0.8, 0.25, 1)', fill: 'forwards' },
-      );
-      anim.onfinish = () => {
-        card.remove();
-        spawnImpactRing(toPos.x, toPos.y, evt.dest === 'archive' ? 'activate' : 'reap');
-      };
-    } else {
-      setTimeout(() => card.remove(), 650);
+    // Quick tactile sweep only for player's own manual hand discard;
+    // all archives, random discards, board bounces, and deck returns get the full readable spotlight.
+    if (evt.manual && evt.dest === 'discard') {
+      const card = doc.createElement('div');
+      card.className = `fx-zone-card dest-${evt.dest}`;
+      if (evt.cardNumber) {
+        const img = doc.createElement('img');
+        showCardFace(img, evt.cardNumber);
+        img.alt = '';
+        card.append(img);
+      }
+      card.style.left = `${Math.round(fromPos.x - 28)}px`;
+      card.style.top = `${Math.round(fromPos.y - 39)}px`;
+      fxLayerEl.append(card);
+      const dx = toPos.x - fromPos.x;
+      const dy = toPos.y - fromPos.y;
+      if (typeof card.animate === 'function') {
+        const anim = card.animate(
+          [
+            { transform: 'translate(0px, 0px) scale(1) rotate(0deg)', opacity: 0.96 },
+            { transform: `translate(${Math.round(dx * 0.5)}px, ${Math.round(dy * 0.5 - 38)}px) scale(0.9) rotate(10deg)`, opacity: 1, offset: 0.5 },
+            { transform: `translate(${Math.round(dx)}px, ${Math.round(dy)}px) scale(0.36) rotate(22deg)`, opacity: 0.2 },
+          ],
+          { duration: 600, easing: 'cubic-bezier(0.25, 0.8, 0.25, 1)', fill: 'forwards' },
+        );
+        anim.onfinish = () => {
+          card.remove();
+          spawnImpactRing(toPos.x, toPos.y, 'reap');
+          pulseZoneWidget(evt.toSide, 'discard');
+        };
+      } else {
+        setTimeout(() => card.remove(), 620);
+      }
+      return;
     }
+
+    const cardMeta = evt.cardNumber ? CARD_BY_NUM.get(evt.cardNumber) : undefined;
+    const ownerTag = evt.toSide === 'player' ? '我方' : '敌方';
+    const actionLabel = evt.dest === 'archive'
+      ? (fromZone === 'discard' ? `${ownerTag} · 弃牌堆归档` : fromZone === 'board' ? `${ownerTag} · 战线归档` : `${ownerTag} · 归档入库`)
+      : evt.dest === 'discard'
+      ? `${ownerTag} · ${evt.detail ?? '弃置卡牌'}`
+      : evt.dest === 'deck'
+      ? `${ownerTag} · ${evt.detail ?? '洗入牌库'}`
+      : `${ownerTag} · 返回手牌`;
+
+    enqueueCardSpotlight({
+      fromSide: evt.fromSide,
+      toSide: evt.toSide,
+      fromPos,
+      toPos,
+      fromZone,
+      destZone: evt.dest,
+      mode: evt.dest === 'archive' ? 'archive' : evt.dest === 'discard' ? 'discard' : evt.dest === 'hand' ? 'hand' : 'deck',
+      cardNumber: evt.cardNumber,
+      cardName: evt.cardName ?? cardMeta?.name ?? '卡牌',
+      houseName: cardMeta?.house,
+      actionLabel,
+      detail: evt.dest === 'discard' && evt.detail === '随机弃牌' ? '从手牌随机弃置' : evt.detail,
+      hiddenFace: evt.hiddenFace,
+    });
   };
 
   const playControlSteal = (evt: Extract<BattleFxEvent, { kind: 'control-steal' }>) => {
@@ -1222,14 +1522,14 @@ export function installBattleUi(
     }
   };
 
-  // --- High-Craft 3D Deck-Top Flip & Sweep Animation (狂野虫洞 / 随机存取档案 / 混乱传送门 / 吹响号角 / 窥窃理论家 等) ---
+  // --- High-Craft 3D Deck-Top Flip & Sweep Animation (中子鲨鱼 / 狂野虫洞 / 随机存取档案 / 混乱传送门 / 吹响号角 / 窥窃理论家 等) ---
   const playDeckTopFx = (evt: Extract<BattleFxEvent, { kind: 'deck-top-fx' }>) => {
     const hostRect = battleViewport.getBoundingClientRect();
     if (hostRect.width === 0) return;
     const deckPos = getZoneTargetCenter(evt.side, 'deck');
     const bf = battlefieldEl.getBoundingClientRect();
-    const midX = bf.left + bf.width * 0.46 - hostRect.left;
-    const midY = bf.top + bf.height * (evt.side === 'player' ? 0.56 : 0.42) - hostRect.top;
+    const midX = bf.left + bf.width * 0.5 - hostRect.left;
+    const midY = bf.top + bf.height * 0.48 - hostRect.top;
 
     const endPos = evt.mode === 'archive'
       ? getZoneTargetCenter(evt.side, 'archive')
@@ -1241,107 +1541,33 @@ export function installBattleUi(
       ? deckPos
       : { x: midX, y: midY };
 
-    const modeLabel = evt.mode === 'play'
-      ? '牌库顶打出!'
+    const sideTag = evt.side === 'player' ? '我方' : '敌方';
+    const actionLabel = evt.mode === 'play'
+      ? `${sideTag} · 牌库顶打出`
       : evt.mode === 'archive'
-      ? '牌库顶归档!'
+      ? `${sideTag} · 牌库顶归档`
       : evt.mode === 'hand'
-      ? '牌库顶检索!'
+      ? `${sideTag} · 牌库顶检索`
       : evt.mode === 'discard'
-      ? '牌库顶弃置'
-      : '牌库顶展示';
+      ? `${sideTag} · 牌库顶弃置`
+      : `${sideTag} · 牌库顶展示`;
 
-    sfx.playDeckFlip();
-    spawnImpactRing(deckPos.x, deckPos.y, 'activate');
-
-    // Arcane portal halo at deck origin
-    const portal = doc.createElement('div');
-    portal.className = `fx-decktop-portal mode-${evt.mode}`;
-    portal.style.left = `${Math.round(deckPos.x)}px`;
-    portal.style.top = `${Math.round(deckPos.y)}px`;
-    fxLayerEl.append(portal);
-    setTimeout(() => portal.remove(), 950);
-
-    // 3D Flipping Card Actor
-    const stage = doc.createElement('div');
-    stage.className = 'fx-decktop-stage';
-    stage.style.left = `${Math.round(deckPos.x - 56)}px`;
-    stage.style.top = `${Math.round(deckPos.y - 79)}px`;
-
-    const cardEl = doc.createElement('div');
-    cardEl.className = `fx-decktop-card mode-${evt.mode}`;
-
-    const back = doc.createElement('div');
-    back.className = 'fx-decktop-back';
-    const backCrest = doc.createElement('img');
-    backCrest.src = resolveAsset('images/crown-3.svg');
-    backCrest.alt = '';
-    back.append(backCrest);
-
-    const face = doc.createElement('div');
-    face.className = 'fx-decktop-face';
-    face.hidden = true;
-    const img = doc.createElement('img');
-    img.src = resolveAsset(`images/cards/${evt.cardNumber}.webp`);
-    img.alt = evt.cardName;
-    const badge = doc.createElement('span');
-    badge.className = 'fx-decktop-badge';
-    badge.textContent = modeLabel;
-    face.append(img, badge);
-
-    cardEl.append(back, face);
-    stage.append(cardEl);
-    fxLayerEl.append(stage);
-
-    const toMidX = midX - deckPos.x;
-    const toMidY = midY - deckPos.y;
-    const toEndX = endPos.x - deckPos.x;
-    const toEndY = endPos.y - deckPos.y;
-
-    if (typeof stage.animate === 'function' && typeof cardEl.animate === 'function') {
-      // Trajectory: Deck -> Rise to Center Showcase -> Hold to read -> Sweep into Destination
-      const moveAnim = stage.animate(
-        [
-          { transform: 'translate(0px, 0px) scale(0.32)', opacity: 0.4 },
-          { transform: `translate(${Math.round(toMidX)}px, ${Math.round(toMidY)}px) scale(1.06)`, opacity: 1, offset: 0.32 },
-          { transform: `translate(${Math.round(toMidX)}px, ${Math.round(toMidY - 8)}px) scale(1.08)`, opacity: 1, offset: 0.7 },
-          { transform: `translate(${Math.round(toEndX)}px, ${Math.round(toEndY)}px) scale(${evt.mode === 'play' ? 1.24 : 0.34})`, opacity: 0 },
-        ],
-        { duration: 1260, easing: 'cubic-bezier(0.22, 0.85, 0.25, 1)', fill: 'forwards' },
-      );
-      // Portable crisp flip: card-back squeezes to edge -> swaps to face -> unfolds cleanly!
-      cardEl.animate(
-        [
-          { transform: 'scaleX(1) rotate(-7deg)' },
-          { transform: 'scaleX(0.04) rotate(-2deg)', offset: 0.16 },
-          { transform: 'scaleX(1.04) rotate(0deg)', offset: 0.32 },
-          { transform: 'scaleX(1) rotate(0deg)', offset: 0.72 },
-          { transform: evt.mode === 'archive' ? 'scaleX(0.08) rotate(10deg)' : 'scaleX(1) rotate(6deg)' },
-        ],
-        { duration: 1260, easing: 'cubic-bezier(0.22, 0.85, 0.25, 1)', fill: 'forwards' },
-      );
-      setTimeout(() => {
-        if (!stage.isConnected) return;
-        back.hidden = true;
-        face.hidden = false;
-        showCardFace(img, evt.cardNumber);
-      }, 205);
-      if (evt.mode === 'archive') {
-        setTimeout(() => {
-          face.hidden = true;
-          back.hidden = false;
-        }, 1050);
-      }
-      moveAnim.onfinish = () => {
-        stage.remove();
-        spawnImpactRing(endPos.x, endPos.y, evt.mode === 'archive' ? 'activate' : 'reap');
-      };
-    } else {
-      back.hidden = true;
-      face.hidden = false;
-      showCardFace(img, evt.cardNumber);
-      setTimeout(() => stage.remove(), 1280);
-    }
+    const cardMeta = CARD_BY_NUM.get(evt.cardNumber);
+    enqueueCardSpotlight({
+      fromSide: evt.side,
+      toSide: evt.side,
+      fromPos: deckPos,
+      toPos: endPos,
+      fromZone: 'deck',
+      destZone: evt.mode === 'archive' ? 'archive' : evt.mode === 'hand' ? 'hand' : evt.mode === 'discard' ? 'discard' : evt.mode === 'reveal' ? 'deck' : 'board',
+      mode: evt.mode,
+      cardNumber: evt.cardNumber,
+      cardName: evt.cardName || cardMeta?.name || '卡牌',
+      houseName: cardMeta?.house,
+      actionLabel,
+      detail: evt.detail,
+      hiddenFace: evt.hiddenFace,
+    });
   };
 
   // --- High-Craft Casino Riffle-Shuffle & Arcane Vortex Deck Animation ---
@@ -1877,7 +2103,9 @@ export function installBattleUi(
       btn.setAttribute('aria-label', art.card.name);
       btn.classList.toggle('exhausted', art.exhausted);
       const usable = side === 'player' && canUseArtifact(state, 'player', art);
-      const isTarget = state.pending?.kind === 'artifact-target' && Boolean(state.pending.validArtifactUids?.includes(art.uid));
+      const isTarget =
+        (state.pending?.kind === 'artifact-target' || state.pending?.kind === 'permanent-target') &&
+        Boolean(state.pending.validArtifactUids?.includes(art.uid));
       const spotlightArt =
         side === 'player' &&
         usable &&
@@ -2002,7 +2230,7 @@ export function installBattleUi(
       let crLocked = false;
       let spotlightTarget = false;
       if (tutStep?.strictLock) {
-        if (state.pending && (state.pending.kind === 'creature-target' || state.pending.kind === 'fight-target')) {
+        if (state.pending && (state.pending.kind === 'creature-target' || state.pending.kind === 'fight-target' || state.pending.kind === 'permanent-target')) {
           if (isTarget) {
             const targetOk = isTutorialActionAllowed(state, { kind: 'target-creature', cardNumber: cr.card.number }).allowed;
             crLocked = !targetOk;
@@ -2713,7 +2941,7 @@ export function installBattleUi(
       cardFlyTimer = setTimeout(() => {
         cardFlyStage.hidden = true;
         cardFlyTimer = null;
-      }, 1250);
+      }, state.pending ? 480 : 1250);
     }
   };
 
@@ -2956,7 +3184,7 @@ export function installBattleUi(
     // Priority 1 — Pending target / flank / choice prompt
     if (state.pending) {
       let pendingEl: HTMLElement | null = null;
-      if (state.pending.kind === 'creature-target' || state.pending.kind === 'fight-target') {
+      if (state.pending.kind === 'creature-target' || state.pending.kind === 'fight-target' || state.pending.kind === 'permanent-target') {
         if (step.targetCardNumber) {
           const valid = state.pending.validCreatureUids ?? [];
           const matchCr =
@@ -2968,7 +3196,8 @@ export function installBattleUi(
         }
         pendingEl ??=
           battleViewport.querySelector<HTMLElement>('.b-creature.targetable:not(.tutorial-locked)') ??
-          battleViewport.querySelector<HTMLElement>('.b-creature.targetable');
+          battleViewport.querySelector<HTMLElement>('.b-creature.targetable') ??
+          battleViewport.querySelector<HTMLElement>('.b-artifact.targetable');
       } else if (state.pending.kind === 'artifact-target') {
         pendingEl = battleViewport.querySelector<HTMLElement>('.b-artifact.targetable');
       } else if (state.pending.kind === 'hand-archive') {
@@ -3720,7 +3949,7 @@ export function installBattleUi(
   const isPendingTargetMode = (): boolean => {
     if (!state || state.activeSide !== 'player' || state.phase === 'game-over' || !state.pending) return false;
     const k = state.pending.kind;
-    return k === 'creature-target' || k === 'fight-target' || k === 'artifact-target' || k === 'hand-archive';
+    return k === 'creature-target' || k === 'fight-target' || k === 'artifact-target' || k === 'permanent-target' || k === 'hand-archive';
   };
 
   const updatePendingTargetArrow = (clientX?: number, clientY?: number) => {
@@ -5077,6 +5306,7 @@ export function installBattleUi(
     forgeFinaleInProgress = false;
     recentlySummonedUids.clear();
     cachedCenters.clear();
+    clearCardSpotlights();
     selectedItem = null;
     cutsceneEl.hidden = true;
     cardFlyStage.hidden = true;
@@ -5109,6 +5339,7 @@ export function installBattleUi(
     forgeFinaleInProgress = false;
     recentlySummonedUids.clear();
     cachedCenters.clear();
+    clearCardSpotlights();
     selectedItem = null;
     cutsceneEl.hidden = true;
     cardFlyStage.hidden = true;
@@ -5184,6 +5415,7 @@ export function installBattleUi(
     forgeFinaleInProgress = false;
     recentlySummonedUids.clear();
     cachedCenters.clear();
+    clearCardSpotlights();
     selectedItem = null;
     cutsceneEl.hidden = true;
     cardFlyStage.hidden = true;
@@ -6089,7 +6321,7 @@ export function installBattleUi(
           return;
         }
       }
-      if (state.pending && (state.pending.kind === 'fight-target' || state.pending.kind === 'creature-target')) {
+      if (state.pending && (state.pending.kind === 'fight-target' || state.pending.kind === 'creature-target' || state.pending.kind === 'permanent-target')) {
         if (state.pending.validCreatureUids?.includes(uid)) {
           const targetCr = state.players[side].battleline.find((c) => c.uid === uid);
           if (!checkTutorialLock({ kind: 'target-creature', cardNumber: targetCr?.card.number })) return;
@@ -6122,7 +6354,7 @@ export function installBattleUi(
     if (artBtn) {
       const uid = artBtn.getAttribute('data-art-uid')!;
       const side = (artBtn.getAttribute('data-side') as PlayerSide) ?? 'player';
-      if (state.pending?.kind === 'artifact-target' && state.pending.validArtifactUids?.includes(uid)) {
+      if ((state.pending?.kind === 'artifact-target' || state.pending?.kind === 'permanent-target') && state.pending.validArtifactUids?.includes(uid)) {
         hideHoverPreview();
         dispatchAction('pending', uid);
         return;

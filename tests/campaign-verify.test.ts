@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { HouseId } from '../assets/shared/keyforge-cards.ts';
+import { KEYFORGE_CARDS, type HouseId } from '../assets/shared/keyforge-cards.ts';
 import type { StageConfig } from '../assets/shared/campaign-contracts.ts';
 import {
   cancelPendingChoice,
@@ -45,8 +45,10 @@ import {
   CHAPTER_META,
   DIS_LEGENDARY_POD_ID,
   MASTER_TRIAL_STAGES,
+  MAX_OWNED_CARD_COPIES,
   STAGE_DIALOGUES,
   VAULT_CRATE_PRICE,
+  VAULT_EPIC_PITY_LIMIT,
   VAULT_ODDS,
   advanceTutorialOnAction,
   buildPlayerArchonDeckForStage,
@@ -70,6 +72,8 @@ import {
   getDiscoveredCards,
   getMaxAwakenedRelics,
   getMaxRelicSlots,
+  getOwnedCardCount,
+  getOwnedCardCounts,
   getPodById,
   getPuzzleHint,
   getStageById,
@@ -79,7 +83,9 @@ import {
   getTotalCampaignStars,
   getTunerAvailableCardCaps,
   getTutorialSteps,
+  getVaultEpicPity,
   getVaultHouses,
+  getVaultPoolStats,
   isStageUnlocked,
   isTutorialActionAllowed,
   loadCampaignSave,
@@ -476,16 +482,19 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     }
   });
 
-  it('keeps the first Sin Lord epic but excludes it from even an all-epic Dis draw', () => {
+  it('keeps the first Sin Lord and Timetraveller epic but excludes both from even all-epic draws', () => {
     expect(rarityLabel(getCardByNumber('089'))).toBe('★ 史诗');
-    for (const n of ['090', '091', '111', '153', '246', '247', '248', '249']) {
+    expect(rarityLabel(getCardByNumber('153'))).toBe('★ 史诗');
+    for (const n of ['090', '091', '111', '246', '247', '248', '249']) {
       expect(cardTier(getCardByNumber(n))).toBe('传说');
     }
     const save = createDefaultCampaignSave();
+    save.clearedStages['4-7'] = { stars: 1, bestTurns: 8, clears: 1 };
     save.clearedStages['6-7'] = { stars: 1, bestTurns: 8, clears: 1 };
-    const epic = drawRandomVaultCardsForSave(save, 54, () => 0.99);
+    const epic = drawRandomVaultCardsForSave(save, 120, () => 0.99);
     expect(epic.length).toBeGreaterThan(0);
     expect(epic).not.toContain('089');
+    expect(epic).not.toContain('153');
   });
 
   it('exhausts all three vault pools with all chapters cleared, excluding exactly nine bundled cards', () => {
@@ -628,7 +637,7 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     expect(revealVaultCard(b!).ok).toBe(true);
     expect(revealVaultCard(b!).ok).toBe(false);
     expect(buyVaultCrate().ok).toBe(false);
-    expect(loadCampaignSave().pendingVaultCrate).toEqual({ cards, revealed: [b] });
+    expect(loadCampaignSave().pendingVaultCrate).toEqual({ cards, revealed: [b], pityBefore: 0 });
     expect(loadCampaignSave().crystalAmber).toBe(VAULT_CRATE_PRICE);
     expect(revealVaultCard(c!).ok).toBe(true);
     expect(claimVaultCard(c!).ok).toBe(false);
@@ -643,6 +652,110 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     expect(claimVaultCard(loadCampaignSave().pendingVaultCrate!.cards[0]!).ok).toBe(true);
     expect(buyVaultCrate().ok).toBe(false);
     expect(loadCampaignSave().crystalAmber).toBe(0);
+  });
+
+  it('counts cards across unlocked pods + bonus cards, caps at 3, and excludes 3-copy cards from vault draws', () => {
+    const save = createDefaultCampaignSave();
+    save.clearedStages['1-7'] = { stars: 3, bestTurns: 6, clears: 1 };
+    save.unlockedSystems.push('pod-tuner');
+    // Starter pod-untamed-bear has 338×2, 345×2, 350×2, 351×2, 332×1, 340×1, 360×1, 370×1
+    save.unlockedPodIds.push('pod-untamed-bear');
+    expect(getOwnedCardCount(save, '345')).toBe(2);
+    expect(getOwnedCardCount(save, '360')).toBe(1);
+    expect(getOwnedCardCount(save, '347')).toBe(0);
+
+    // Adding a 3rd copy of 345 via ownedBonusCards reaches the cap of 3; adding 4th still caps at 3
+    save.ownedBonusCards.push('345', '345');
+    expect(getOwnedCardCount(save, '345')).toBe(MAX_OWNED_CARD_COPIES);
+    expect(getOwnedCardCounts(save)['345']).toBe(MAX_OWNED_CARD_COPIES);
+
+    // Unlocking pod-untamed-witch adds 338 (making 2+1=3) and 350 (2+1=3)
+    save.unlockedPodIds.push('pod-untamed-witch');
+    expect(getOwnedCardCount(save, '338')).toBe(3);
+    expect(getOwnedCardCount(save, '350')).toBe(3);
+
+    // Exhausting the entire Untamed vault pool must NEVER draw 345, 338, or 350
+    const drawnAll = drawRandomVaultCardsForSave(save, 100, () => 0.1);
+    expect(drawnAll).not.toContain('345');
+    expect(drawnAll).not.toContain('338');
+    expect(drawnAll).not.toContain('350');
+    expect(drawnAll).toContain('360');
+
+    // Maxing out every eligible Untamed card disables opening a crate without spending amber
+    for (const card of KEYFORGE_CARDS) {
+      if (card.houseId !== 'untamed') continue;
+      while (getOwnedCardCount(save, card.number) < MAX_OWNED_CARD_COPIES) {
+        save.ownedBonusCards.push(card.number);
+      }
+    }
+    expect(getVaultPoolStats(save).total).toBe(0);
+    save.crystalAmber = VAULT_CRATE_PRICE;
+    saveCampaignSave(save);
+    const fullRes = buyVaultCrate();
+    expect(fullRes.ok).toBe(false);
+    expect(fullRes.reason).toContain('3 张');
+    expect(loadCampaignSave().crystalAmber).toBe(VAULT_CRATE_PRICE);
+  });
+
+  it('guarantees an Epic card on the 10th vault draw and resets pity early when an Epic appears', () => {
+    const save = createDefaultCampaignSave();
+    save.clearedStages['1-7'] = { stars: 3, bestTurns: 6, clears: 1 };
+    save.unlockedSystems.push('pod-tuner');
+    save.crystalAmber = VAULT_CRATE_PRICE * 20;
+    saveCampaignSave(save);
+
+    const openAndClaim = (rng: () => number) => {
+      const bought = buyVaultCrate(rng);
+      expect(bought.ok).toBe(true);
+      for (const n of bought.cards) expect(revealVaultCard(n).ok).toBe(true);
+      expect(claimVaultCard(bought.cards[0]!).ok).toBe(true);
+      return bought.cards;
+    };
+
+    // 9 consecutive Common-only draws advance pity 0 -> 9
+    for (let i = 1; i <= VAULT_EPIC_PITY_LIMIT - 1; i++) {
+      const cards = openAndClaim(() => 0);
+      expect(cards.some((n) => cardTier(getCardByNumber(n)) === '史诗')).toBe(false);
+      expect(getVaultEpicPity(loadCampaignSave())).toBe(i);
+    }
+
+    // 10th draw forces at least 1 Epic even when RNG always rolls 0 (Common), then resets pity to 0
+    const tenthCards = openAndClaim(() => 0);
+    expect(tenthCards.some((n) => cardTier(getCardByNumber(n)) === '史诗')).toBe(true);
+    expect(getVaultEpicPity(loadCampaignSave())).toBe(0);
+
+    // 3 non-epic draws raise pity to 3, then an early Epic on draw 4 resets pity back to 0
+    for (let i = 1; i <= 3; i++) {
+      openAndClaim(() => 0);
+      expect(getVaultEpicPity(loadCampaignSave())).toBe(i);
+    }
+    const earlyEpicCards = openAndClaim(() => 0.99);
+    expect(earlyEpicCards.some((n) => cardTier(getCardByNumber(n)) === '史诗')).toBe(true);
+    expect(getVaultEpicPity(loadCampaignSave())).toBe(0);
+
+    // If every Epic in unlocked houses is already maxed at 3 copies, pity stays armed at 9
+    // and draws still succeed from remaining Common/Rare pools without throwing or losing pity
+    const maxedEpics = loadCampaignSave();
+    for (const card of KEYFORGE_CARDS) {
+      if (card.houseId === 'untamed' && cardTier(card) === '史诗') {
+        maxedEpics.ownedBonusCards.push(card.number, card.number, card.number);
+      }
+    }
+    maxedEpics.vaultEpicPity = VAULT_EPIC_PITY_LIMIT - 1;
+    maxedEpics.crystalAmber = VAULT_CRATE_PRICE * 2;
+    saveCampaignSave(maxedEpics);
+    const noEpicLeft = openAndClaim(() => 0.99);
+    expect(noEpicLeft).toHaveLength(3);
+    expect(noEpicLeft.every((n) => cardTier(getCardByNumber(n)) !== '史诗')).toBe(true);
+    expect(getVaultEpicPity(loadCampaignSave())).toBe(VAULT_EPIC_PITY_LIMIT - 1);
+
+    // Unlocking Chapter 2 immediately consumes the armed pity for a guaranteed Brobnar Epic
+    const withCh2 = loadCampaignSave();
+    withCh2.clearedStages['2-7'] = { stars: 3, bestTurns: 6, clears: 1 };
+    saveCampaignSave(withCh2);
+    const ch2Pity = openAndClaim(() => 0);
+    expect(ch2Pity.some((n) => cardTier(getCardByNumber(n)) === '史诗' && getCardByNumber(n).houseId === 'brobnar')).toBe(true);
+    expect(getVaultEpicPity(loadCampaignSave())).toBe(0);
   });
 
   it('supports cumulative star objective completion, retro-diff payouts, Star Milestones, Chapter Chests & Dual Awakening', () => {
@@ -1045,7 +1158,14 @@ describe('Gate B · Minigames, Relics, Environments & Boss Phases', () => {
     expect(state.customState?.cartPos).toBe(0);
   });
 
-  it('time-loop preserves player.archive while resetting board/hands/amber/crowns at end of Turn 4', () => {
+  it('time-loop preserves player.archive while resetting board/hands/amber/crowns at end of Turn 4 and excludes Time Bundle from 4-4', () => {
+    const stage44 = getStageById('4-4');
+    const deck44 = buildPlayerArchonDeckForStage(createDefaultCampaignSave(), stage44);
+    expect(deck44.cards).not.toContain('111');
+    expect(deck44.cards).not.toContain('153');
+    expect(stage44.enemyCards).not.toContain('111');
+    expect(stage44.enemyCards).not.toContain('153');
+
     const state = createStageBattle('4-4', {
       initialSetup: {
         startPhase: 'main',
@@ -1053,7 +1173,7 @@ describe('Gate B · Minigames, Relics, Environments & Boss Phases', () => {
         player: {
           crowns: 1,
           amber: 4,
-          archive: ['153', '115'],
+          archive: ['113', '115'],
           battleline: [{ cardNumber: '139', exhausted: false }],
         },
         ai: {
@@ -1077,7 +1197,7 @@ describe('Gate B · Minigames, Relics, Environments & Boss Phases', () => {
     expect(state.players.ai.amber).toBe(0);
     expect(state.players.ai.battleline).toHaveLength(0);
     // Archive cards survived the temporal rewind intact!
-    expect(state.players.player.archive.map((c) => c.card.number)).toEqual(['153', '115']);
+    expect(state.players.player.archive.map((c) => c.card.number)).toEqual(['113', '115']);
   });
 
   it('i-imp spends essence budget via deployImpOffer to deploy ready creatures & fire spells against Sanctum fortress', () => {
@@ -2054,5 +2174,120 @@ describe('Gate B · Live Deterministic Simulation of ALL 6 Puzzles', () => {
     // 4-3 Pod Tuner specifically guides both the Pod Tuner workspace AND the Vault Crate in Workshop
     expect(UNLOCK_TOUR_SCRIPTS['pod-tuner'].steps.length).toBe(4);
     expect(UNLOCK_TOUR_SCRIPTS['pod-tuner'].entryHub).toBe('pods');
+  });
+
+  it('Neutron Shark (#146) lets the player choose enemy & friendly creatures/artifacts, emits deck-top discard FX, chains on non-Logos, and stops on Logos or self-destruction', () => {
+    const pDeck = PRESET_DECKS[0]!;
+    const aDeck = PRESET_DECKS[1]!;
+    const state = createBattleState(pDeck, aDeck, 'player', 'pve', {
+      skipMulligan: true,
+      disableFirstTurnRule: true,
+      preserveDeckOrder: { player: true, ai: true },
+      initialSetup: {
+        startPhase: 'main',
+        activeHouse: 'logos',
+        player: {
+          hand: ['146'],
+          battleline: [
+            { cardNumber: '139', exhausted: false },
+            { cardNumber: '142', exhausted: false },
+          ],
+          artifacts: [{ cardNumber: '129', exhausted: false }],
+          // index 0 = next popped from deck (top of deck!) -> round 1 non-Logos ('345'), round 2 Logos ('114')
+          deckOrder: ['345', '114', '115'],
+        },
+        ai: {
+          battleline: [
+            { cardNumber: '350', exhausted: false },
+            { cardNumber: '345', exhausted: false },
+          ],
+          artifacts: [{ cardNumber: '340', exhausted: false }],
+        },
+      },
+    });
+
+    // Play Neutron Shark (#146) -> first asks flank if >=2 friendly creatures, pick left flank
+    const sharkUid = state.players.player.hand.find((c) => c.card.number === '146')!.uid;
+    expect(playHandCard(state, 'player', sharkUid)).toBe(true);
+    if (state.pending?.kind === 'flank') {
+      resolvePendingChoice(state, 'left');
+    }
+
+    // Round 1 (1/2): Must prompt player to choose ANY enemy creature OR artifact
+    expect(state.pending?.kind).toBe('permanent-target');
+    expect(state.pending?.effectKey).toBe('ns-enemy');
+    const enemyArt = state.players.ai.artifacts[0]!;
+    const enemyBear = state.players.ai.battleline.find((c) => c.card.number === '345')!;
+    expect(state.pending?.validArtifactUids).toContain(enemyArt.uid);
+    expect(state.pending?.validCreatureUids).toContain(enemyBear.uid);
+
+    // Choose enemy artifact specifically (verifies artifact targeting works!)
+    resolvePendingChoice(state, enemyArt.uid);
+    expect(state.players.ai.artifacts).toHaveLength(0);
+    expect(state.players.ai.battleline).toHaveLength(2);
+
+    // Round 1 (2/2): Must prompt player to choose ANY friendly creature (incl. Shark) OR artifact
+    expect(state.pending?.kind).toBe('permanent-target');
+    expect(state.pending?.effectKey).toBe('ns-friendly');
+    const myArt = state.players.player.artifacts[0]!;
+    expect(state.pending?.validArtifactUids).toContain(myArt.uid);
+    expect(state.pending?.validCreatureUids).toContain(sharkUid);
+
+    state.fxQueue.length = 0;
+    // Sacrifice our artifact -> top of deck is '345' (Untamed, non-Logos) -> emits deck-top-fx & chains to Round 2!
+    resolvePendingChoice(state, myArt.uid);
+    expect(state.players.player.artifacts).toHaveLength(0);
+    expect(state.players.player.discard.some((c) => c.card.number === '345')).toBe(true);
+    const fx1 = state.fxQueue.find((e) => e.kind === 'deck-top-fx');
+    expect(fx1).toMatchObject({ kind: 'deck-top-fx', side: 'player', cardNumber: '345', mode: 'discard' });
+
+    // Round 2 (1/2): Automatically chained! Now pick enemy Bear ('345')
+    expect(state.pending?.kind).toBe('permanent-target');
+    expect(state.pending?.effectKey).toBe('ns-enemy');
+    resolvePendingChoice(state, enemyBear.uid);
+    expect(state.players.ai.battleline.some((c) => c.uid === enemyBear.uid)).toBe(false);
+
+    // Round 2 (2/2): Sacrifice 139 -> top of deck is '114' (Logos) -> stops chain!
+    expect(state.pending?.kind).toBe('permanent-target');
+    expect(state.pending?.effectKey).toBe('ns-friendly');
+    const bookton = state.players.player.battleline.find((c) => c.card.number === '139')!;
+    state.fxQueue.length = 0;
+    resolvePendingChoice(state, bookton.uid);
+    expect(state.players.player.discard.some((c) => c.card.number === '114')).toBe(true);
+    expect(state.fxQueue.find((e) => e.kind === 'deck-top-fx')).toMatchObject({
+      kind: 'deck-top-fx',
+      side: 'player',
+      cardNumber: '114',
+      mode: 'discard',
+    });
+    expect(state.pending).toBeNull();
+
+    // FAQ p35: Self-destroying Neutron Shark stops the chain immediately even when top card is non-Logos!
+    const state2 = createBattleState(pDeck, aDeck, 'player', 'pve', {
+      skipMulligan: true,
+      disableFirstTurnRule: true,
+      preserveDeckOrder: { player: true, ai: true },
+      initialSetup: {
+        startPhase: 'main',
+        activeHouse: 'logos',
+        player: {
+          hand: [],
+          battleline: [{ cardNumber: '146', exhausted: false }],
+          deckOrder: ['345', '350'],
+        },
+        ai: {
+          battleline: [{ cardNumber: '350', exhausted: false }],
+        },
+      },
+    });
+    const shark2 = state2.players.player.battleline[0]!;
+    expect(reapWithCreature(state2, 'player', shark2.uid)).toBe(true);
+    expect(state2.pending?.effectKey).toBe('ns-enemy');
+    resolvePendingChoice(state2, state2.players.ai.battleline[0]!.uid);
+    expect(state2.pending?.effectKey).toBe('ns-friendly');
+    resolvePendingChoice(state2, shark2.uid); // self-destroy!
+    expect(state2.players.player.battleline).toHaveLength(0);
+    expect(state2.players.player.discard.some((c) => c.card.number === '345')).toBe(true);
+    expect(state2.pending).toBeNull(); // Must NOT repeat after Shark left play!
   });
 });
