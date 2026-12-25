@@ -864,7 +864,7 @@
         <div class="codex-heading-group">
           <img class="codex-crown-icon" src="images/crown-3.svg" alt="" aria-hidden="true" />
           <h2 class="codex-heading">熔炉秘典</h2>
-          <span class="codex-count" data-ui-part="codex-count">370 / 370 张</span>
+          <span class="codex-count" data-ui-part="codex-count"></span>
         </div>
         <div class="codex-mode-tabs" role="tablist" aria-label="秘典栏目">
           <button type="button" class="codex-mode-tab active" data-codex-tab="cards" role="tab" aria-selected="true">370 全牌图鉴</button>
@@ -875,7 +875,7 @@
             type="search"
             class="codex-search"
             data-ui-part="codex-search"
-            placeholder="搜索卡名、效果、特性、编号..."
+            placeholder="搜索牌名、稀有度或已发现的效果…"
             aria-label="搜索卡牌"
           />
         </div>
@@ -953,14 +953,22 @@
             <div class="kf-detail-head">
               <img class="kf-head-house" data-ui-part="detail-house-icon" src="images/house-brobnar.png" alt="" />
               <div class="kf-head-titles">
-                <h3 class="kf-card-name" data-ui-part="detail-name">怒火中烧</h3>
-                <span class="kf-head-sub" data-ui-part="detail-sub">蛮族 · #001 · 行动 · 普通</span>
+                <h3 class="kf-card-name" data-ui-part="detail-name"></h3>
+                <span class="kf-head-sub" data-ui-part="detail-sub"></span>
               </div>
-              <span class="kf-amber-readout" data-ui-part="detail-amber-text">宝石 1</span>
+              <span class="kf-amber-readout" data-ui-part="detail-amber-text" hidden></span>
             </div>
 
             <div class="kf-art-stage">
-              <img class="kf-card-art" data-ui-part="detail-art" src="images/cards/001.webp" alt="怒火中烧" />
+              <img class="kf-card-art" data-ui-part="detail-art" alt="" hidden />
+              <div class="kf-sealed" data-ui-part="detail-sealed" hidden>
+                <div class="kf-sealed-back" aria-hidden="true">
+                  <img src="images/vault-back.svg" alt="" />
+                  <span class="kf-seal-lock"></span>
+                </div>
+                <strong>尚未发现</strong>
+                <p>获得此牌、在对战中见到它，或在盲匣中翻开它，即可查看完整牌面。</p>
+              </div>
               <p class="kf-art-empty" data-ui-part="detail-empty" hidden>当前筛选条件下没有匹配的卡牌</p>
             </div>
 
@@ -1258,8 +1266,8 @@
         <header class="dl-header">
           <img class="modal-crown-icon" src="images/icon-deck.svg" alt="" aria-hidden="true" />
           <div class="dl-head-titles">
-            <h3 class="dl-title">势力舱库 · 势力编组与单卡微调台</h3>
-            <span class="dl-meta">自由拼装不同势力的 12 张势力舱（双势关取前 2 槽，2-2 起三势关取全 3 槽；教学/残局使用预设卡组）</span>
+            <h3 class="dl-title">势力舱库</h3>
+            <span class="dl-meta">拼装出战势力舱，或在微调台中自由替换单卡</span>
           </div>
           <div class="ow-modal-tabs">
             <button type="button" class="filter-pill active" data-pods-tab="assembly">三势编组</button>
@@ -1279,28 +1287,73 @@
         </div>
 
         <!-- Sub-view B: Pod Tuner (unlocked at 4-3) -->
-        <div class="ow-meta-body" data-ui-part="ow-pods-tuner-view" hidden>
+        <div class="ow-meta-body ow-tuner-body" data-ui-part="ow-pods-tuner-view" hidden>
           <div class="ow-tuner-locked" data-ui-part="ow-tuner-locked" hidden>
-            <p>🔒 通关 <strong>4-3「灵骸废品堆」</strong>后解锁单卡微调台！届时可自由替换任意已解锁势力舱内的单卡。</p>
+            <p>🔒 通关 <strong>4-3「微调工坊 · 势力舱调校台」</strong>后解锁单卡微调台，届时可自由替换任意已解锁势力舱内的单卡。</p>
           </div>
           <div class="ow-tuner-workspace" data-ui-part="ow-tuner-workspace">
             <div class="ow-tuner-top">
-              <div class="ow-tuner-pod-strip" data-ui-part="ow-tuner-pod-strip"></div>
+              <div class="ow-tuner-selector">
+                <div class="ow-house-filter-bar ow-tuner-house-bar" data-ui-part="ow-tuner-house-bar"></div>
+                <span class="ow-tuner-divider" aria-hidden="true"></span>
+                <div class="ow-tuner-pod-strip" data-ui-part="ow-tuner-pod-strip"></div>
+              </div>
               <div class="ow-tuner-ops">
-                <button type="button" class="mini-ctrl-btn" data-ui-action="ow-tuner-reset">恢复默认12张</button>
+                <button type="button" class="mini-ctrl-btn" data-ui-action="ow-tuner-reset">恢复默认</button>
                 <button type="button" class="turn-act-btn primary" data-ui-action="ow-tuner-save" data-ui-part="ow-tuner-save-btn">保存微调</button>
               </div>
             </div>
-            <p class="ow-tuner-status" data-ui-part="ow-tuner-status"></p>
+            <div class="ow-tuner-bar" data-ui-part="ow-tuner-status">
+              <div class="ow-tuner-bar-left" data-ui-part="ow-tuner-status-text"></div>
+              <div class="ow-tuner-help-wrap">
+                <button type="button" class="ow-tuner-help-btn" aria-label="查看组牌规则">?</button>
+                <div class="ow-tuner-rules-tip" role="tooltip">
+                  <strong>组牌规则</strong>
+                  <ul>
+                    <li>每个势力舱正好 <b>12 张</b>同势力卡牌</li>
+                    <li>生物牌保持在 <b>4～8 张</b>之间</li>
+                    <li>仅可使用已拥有的单卡，同名最多 <b>3 张</b></li>
+                    <li>特殊联动组合须<b>整组加入</b>，每种限 1 张</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
             <div class="ow-tuner-cols">
               <div class="ow-tuner-col">
-                <span class="ow-box-label">当前势力舱卡牌（点击移除）</span>
+                <div class="ow-tuner-col-head">
+                  <span class="ow-box-label">当前势力舱</span>
+                  <span class="ow-tuner-col-hint">点击移除</span>
+                </div>
                 <div class="ow-tuner-list" data-ui-part="ow-tuner-current"></div>
               </div>
               <div class="ow-tuner-col">
-                <span class="ow-box-label">同势力可用候选池（含秘库盲匣奖励卡 · 点击加入）</span>
+                <div class="ow-tuner-col-head">
+                  <span class="ow-box-label">已拥有候选卡</span>
+                  <span class="ow-tuner-col-hint" data-ui-part="ow-tuner-cand-count">点击加入</span>
+                </div>
+                <div class="ow-tuner-filters">
+                  <div class="ow-tuner-filter-row" data-ui-part="ow-tuner-rarity-filters">
+                    <button type="button" class="ow-tf-pill active" data-tuner-rarity="all">全部稀有度</button>
+                    <button type="button" class="ow-tf-pill" data-tuner-rarity="普通" data-rarity="普通">● 普通</button>
+                    <button type="button" class="ow-tf-pill" data-tuner-rarity="稀有" data-rarity="稀有">◆ 稀有</button>
+                    <button type="button" class="ow-tf-pill" data-tuner-rarity="史诗" data-rarity="史诗">★ 史诗</button>
+                    <button type="button" class="ow-tf-pill" data-tuner-rarity="传说" data-rarity="传说">✧ 传说</button>
+                  </div>
+                  <div class="ow-tuner-filter-row" data-ui-part="ow-tuner-type-filters">
+                    <button type="button" class="ow-tf-pill active" data-tuner-type="all">全部类型</button>
+                    <button type="button" class="ow-tf-pill" data-tuner-type="生物">生物</button>
+                    <button type="button" class="ow-tf-pill" data-tuner-type="行动">行动</button>
+                    <button type="button" class="ow-tf-pill" data-tuner-type="神器">神器</button>
+                    <button type="button" class="ow-tf-pill" data-tuner-type="升级">升级</button>
+                  </div>
+                </div>
                 <div class="ow-tuner-list" data-ui-part="ow-tuner-candidates"></div>
               </div>
+              <aside class="ow-tuner-preview">
+                <img class="ow-tuner-preview-img" data-ui-part="ow-tuner-preview-img" src="images/cards/110.webp" alt="" />
+                <strong class="ow-tuner-preview-name" data-ui-part="ow-tuner-preview-name"></strong>
+                <span class="ow-tuner-preview-sub" data-ui-part="ow-tuner-preview-sub">悬停卡牌查看完整牌面</span>
+              </aside>
             </div>
           </div>
         </div>
@@ -1341,18 +1394,47 @@
           <div class="ow-pods-grid" data-ui-part="ow-shop-pods-grid"></div>
         </div>
 
-        <div class="ow-meta-body" data-ui-part="ow-shop-crate-view" hidden>
+        <div class="ow-meta-body ow-crate-view" data-ui-part="ow-shop-crate-view" hidden>
           <div class="ow-crate-stage">
-            <div class="ow-crate-hero">
-              <img class="ow-crate-icon" src="images/crown-3.svg" alt="" aria-hidden="true" />
-              <div class="ow-crate-copy">
-                <h4>秘库盲匣（60 晶化琥珀 / 次）</h4>
-                <p data-ui-part="ow-crate-desc">开启即随机获得 3 张来自已解锁章节势力的单卡，自动入库供「单卡微调台」自由构筑！</p>
-              </div>
-              <button type="button" class="ow-btn ow-btn-gold ow-crate-buy-btn" data-ui-action="ow-buy-crate" data-ui-part="ow-buy-crate-btn">开启秘库盲匣 (60 晶珀)</button>
+            <img class="vault-sky" src="images/vault-sky.svg" alt="" aria-hidden="true" />
+            <div class="vault-motes" aria-hidden="true"></div>
+            <div class="vault-heading" aria-live="polite">
+              <h4><span data-ui-part="ow-crate-title">秘库盲匣</span></h4>
+              <p data-ui-part="ow-crate-desc"></p>
             </div>
-            <div class="ow-crate-reveal" data-ui-part="ow-crate-reveal"></div>
+            <div class="vault-table">
+              <img class="vault-rays" src="images/fx-sunburst.svg" alt="" aria-hidden="true" />
+              <div class="ow-crate-reveal" data-ui-part="ow-crate-reveal"></div>
+            </div>
+            <div class="vault-actions">
+              <button type="button" class="vault-cta" data-ui-action="ow-buy-crate" data-ui-part="ow-buy-crate-btn">
+                <span class="vault-buy-label">开启秘库盲匣</span>
+                <span class="vault-cost"><img src="images/icon-amber.svg" alt="晶化琥珀" /><span class="vault-price"></span></span>
+              </button>
+              <div class="vault-progress" data-ui-part="ow-crate-progress" role="status" hidden></div>
+              <button type="button" class="vault-cta" data-ui-action="ow-claim-crate" hidden disabled>确认加入牌库</button>
+            </div>
+            <div class="vault-legend">
+              <div class="vault-houses" data-ui-part="ow-crate-houses"></div>
+              <div class="vault-odds" data-ui-part="ow-crate-odds"></div>
+            </div>
           </div>
+          <template data-ui-template="vault-card">
+            <button type="button" class="vault-card">
+              <span class="vault-lift">
+                <span class="vault-flare" aria-hidden="true"></span>
+                <span class="vault-flip">
+                  <span class="vault-back">
+                    <img class="vault-engraving" src="images/vault-back.svg" alt="" />
+                    <img class="vault-emblem" src="images/crown-3.svg" alt="" />
+                  </span>
+                  <span class="vault-front"></span>
+                </span>
+                <span class="vault-mark" aria-hidden="true">✓</span>
+                <span class="vault-caption"></span>
+              </span>
+            </button>
+          </template>
         </div>
       </div>
     </div>
@@ -1515,21 +1597,21 @@
       </div>
     </div>
   </div>
-  <!-- First-Clear Feature Unlock Spotlight Overlay (Workshop 2-3 & Star Trials Hall 3-3) -->
-  <div class="ow-unlock-scrim" data-ui-part="ow-unlock-scrim" hidden></div>
-  <div class="ow-unlock-popover" data-ui-part="ow-unlock-popover" hidden>
-    <span class="ow-ut-arrow" aria-hidden="true"></span>
-    <div class="ow-ut-head">
-      <strong class="ow-ut-title" data-ui-part="ow-ut-title"></strong>
-      <span class="ow-ut-badge" data-ui-part="ow-ut-badge">新启封</span>
-    </div>
-    <p class="ow-ut-desc" data-ui-part="ow-ut-desc"></p>
-    <div class="ow-ut-actions">
-      <button type="button" class="ow-ut-skip" data-ui-action="ow-ut-skip">跳过</button>
-      <button type="button" class="ow-ut-next" data-ui-action="ow-ut-next" data-ui-part="ow-ut-next">进入看看 ▸</button>
-    </div>
-  </div>
 </section>
+<!-- First-Clear Feature Unlock Spotlight Overlay (all 8 chapter system unlocks: 1-3 through 8-3) -->
+<div class="ow-unlock-scrim" data-ui-part="ow-unlock-scrim" hidden></div>
+<div class="ow-unlock-popover" data-ui-part="ow-unlock-popover" hidden>
+  <span class="ow-ut-arrow" aria-hidden="true"></span>
+  <div class="ow-ut-head">
+    <strong class="ow-ut-title" data-ui-part="ow-ut-title"></strong>
+    <span class="ow-ut-badge" data-ui-part="ow-ut-badge">新启封</span>
+  </div>
+  <p class="ow-ut-desc" data-ui-part="ow-ut-desc"></p>
+  <div class="ow-ut-actions">
+    <button type="button" class="ow-ut-skip" data-ui-action="ow-ut-skip">跳过</button>
+    <button type="button" class="ow-ut-next" data-ui-action="ow-ut-next" data-ui-part="ow-ut-next">进入看看 ▸</button>
+  </div>
+</div>
 <div class="battle-overlay rulebook-overlay" data-ui-part="rulebook-modal" hidden inert aria-hidden="true">
   <div class="chest rulebook-box">
     <img class="corner tl" src="images/corner-ornament.svg" alt="" aria-hidden="true" />
@@ -1552,7 +1634,8 @@
           <p><strong>黄金法则：</strong>如果卡牌上的文字与规则中的文字直接冲突，则以卡牌文字优先。</p>
           <p><strong>游戏目标（三碎片王冠）：</strong>游戏中，玩家将使用卡牌来收集琥珀，并使用琥珀来熔铸王冠碎片（左翼碎片 → 右翼碎片 → 中央核心，三枚碎片功能无差异）。当一位玩家熔铸了其第 3 枚王冠碎片令王冠圆满时，游戏立即结束，该玩家赢得游戏。</p>
           <p><strong>重整和横置：</strong>所有场上的卡牌均处于两种状态之一。处于重整状态的卡牌竖直放置；处于横置状态的卡牌旋转倾斜放置。玩家不能使用横置状态的卡牌，直到其重整。</p>
-          <p><strong>牌库构成（全 370 张《统御者的召唤》）：</strong>七大势力为<strong>蛮族（52）、冥府（54）、逻机（53）、火星（52）、圣堂（55）、暗影（52）、狂兽（52）</strong>。每套牌库由 3 个不同势力 × 各 12 张 = 36 张卡牌组成（每势力同名牌 ≤ 3、生物 4–8 张）；逻机「穿越自助 + 时间旅行者」捆绑出现（各 1 张）；圣堂四位天启骑士（死亡/饥荒/瘟疫/战争）捆绑出现（各 1 张）；<strong>随机生成卡组若包含「巨熊长笛」，则至少捆绑 1 张「远古巨熊」</strong>（反之不需要捆绑）。</p>
+          <p><strong>牌库构成（全 370 张《统御者的召唤》）：</strong>七大势力为<strong>蛮族（52）、冥府（54）、逻机（53）、火星（52）、圣堂（55）、暗影（52）、狂兽（52）</strong>。每套牌库由 3 个不同势力 × 各 12 张 = 36 张卡牌组成（每势力同名牌 ≤ 3、生物 4–8 张）。随机生成的卡组若包含「巨熊长笛」，则至少有 1 张「远古巨熊」，反之不要求。</p>
+          <p><strong>特殊组合：</strong>逻机「穿越自助、时间旅行者」、冥府「一宗罪之主、二宗罪之主、三宗罪之主」、圣堂「死亡、饥荒、瘟疫、战争天启骑士」。每组可不带；带其中任意一张，就必须带齐该组，每张牌各限 1 张。无论稀有度如何，组合中的卡牌都不会从秘库盲匣中抽出。</p>
           <p><strong>战线 9 生物上限：</strong>每方战线最多同时站场 <strong>9 个生物</strong>，满 9 个时不可继续打出新生物（但仍可弃置手牌中的生物或打出非生物牌）。</p>
           <p><strong>游戏设置与重调：</strong>随机决定起始玩家；起始玩家抽取 <strong>7 张</strong>卡牌作为起始手牌，另一位玩家抽取 <strong>6 张</strong>。从起始玩家开始，每位玩家有一次重调起始手牌的机会，将其手牌洗回牌库并抽取比之前少 1 张的新起始手牌；重调后必须保留新手牌。</p>
         </section>
@@ -1688,8 +1771,9 @@
   <button type="button" class="card-tile">
     <div class="tile-top">
       <img class="tile-house-icon" src="images/house-brobnar.png" alt="" aria-hidden="true" />
-      <span class="tile-num">#001</span>
-      <span class="tile-amber">宝石 1</span>
+      <span class="tile-house"></span>
+      <span class="tile-amber"></span>
+      <span class="tile-lock" hidden>尚未发现</span>
     </div>
     <div class="tile-head">
       <strong class="tile-name"></strong>
@@ -1699,7 +1783,6 @@
       <span class="tile-rarity"></span>
       <span class="tile-stats" hidden></span>
     </div>
-    <p class="tile-effect"></p>
   </button>
 </template>
 

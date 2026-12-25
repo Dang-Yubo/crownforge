@@ -14,6 +14,7 @@ import {
   type KeyforgeCard,
   type RarityZh,
 } from '../shared/keyforge-cards.ts';
+import { cardTier } from '../shared/card-rarity.ts';
 import { performOneAiStep } from '../game/ai-player.ts';
 import {
   canCreatureEnterMiddle,
@@ -74,6 +75,7 @@ import {
   getTutorialSteps,
   isTutorialActionAllowed,
   loadCampaignSave,
+  recordSeenCards,
   resolveDevilBargain,
   setBattleSpeed,
   useBoulderThrow,
@@ -84,7 +86,7 @@ import {
   type TutorialActionQuery,
   type VaultCrateSlot,
 } from '../game/campaign/index.ts';
-import { getAllDecks, saveOrUpdateDeck } from '../game/deck-storage.ts';
+import { getPlayableDecks, saveOrUpdateDeck } from '../game/deck-storage.ts';
 import {
   generateRandomArchonDeck,
   PRESET_DECKS,
@@ -167,11 +169,13 @@ const HOUSE_ICON: Record<HouseId, string> = Object.fromEntries(
 const CARD_BY_NAME = new Map<string, KeyforgeCard>(KEYFORGE_CARDS.map((c) => [c.name, c]));
 const CARD_BY_NUM = new Map<string, KeyforgeCard>(KEYFORGE_CARDS.map((c) => [c.number, c]));
 
-function rarityFrameFile(r: RarityZh): string {
-  if (r === '普通') return 'images/frame-minion-common.svg';
-  if (r === '罕见') return 'images/frame-minion-uncommon.svg';
-  if (r === '稀有') return 'images/frame-minion-rare.svg';
-  return 'images/frame-minion-special.svg';
+function rarityFrameFile(rarity: RarityZh, number: string): string {
+  switch (cardTier({ rarity, number })) {
+    case '普通': return 'images/frame-minion-common.svg';
+    case '稀有': return 'images/frame-minion-uncommon.svg';
+    case '史诗': return 'images/frame-minion-rare.svg';
+    case '传说': return 'images/frame-minion-special.svg';
+  }
 }
 
 export interface BattleUiController {
@@ -414,7 +418,20 @@ export function installBattleUi(
   };
   const crownSrc = (crowns: number) => resolveAsset(`images/crown-${Math.max(0, Math.min(3, crowns))}.svg`);
   const houseSrc = (houseId: HouseId) => resolveAsset(HOUSE_ICON[houseId]);
-  const cardArtSrc = (num: string) => resolveAsset(`images/cards/${num}.webp`);
+  // Record face-up presentation, never scan deck lists, private zones or masked events.
+  // Coalesce a whole hand/board render into one save, including previews outside renderAll.
+  const shownFaces = new Set<string>();
+  const newFaces = new Set<string>();
+  const showCardFace = (img: HTMLImageElement, num: string) => {
+    img.src = resolveAsset(`images/cards/${num}.webp`);
+    if (battleScreen.hidden || shownFaces.has(num)) return;
+    shownFaces.add(num);
+    newFaces.add(num);
+    if (newFaces.size === 1) queueMicrotask(() => {
+      recordSeenCards(newFaces);
+      newFaces.clear();
+    });
+  };
   const amberIconSrc = () => resolveAsset('images/icon-amber.svg');
 
   let selectedPlayerDeckId = PRESET_DECKS[0]!.id;
@@ -618,7 +635,7 @@ export function installBattleUi(
       }
     }
 
-    hoverPreviewImg.src = cardArtSrc(card.number);
+    showCardFace(hoverPreviewImg, card.number);
     hoverPreviewImg.alt = card.name;
     hoverPreviewCaption.textContent = caption ?? `${card.name}（${card.house} · ${card.type}${card.amber > 0 ? ` · 宝石${card.amber}` : ''}）`;
 
@@ -629,7 +646,7 @@ export function installBattleUi(
         col.className = 'hover-preview-card-col is-upgrade-col';
         const img = doc.createElement('img');
         img.className = 'hover-preview-img';
-        img.src = cardArtSrc(ex.card.number);
+        showCardFace(img, ex.card.number);
         img.alt = ex.card.name;
         const cap = doc.createElement('span');
         cap.className = 'hover-preview-caption is-upgrade-cap';
@@ -691,7 +708,7 @@ export function installBattleUi(
         if (isPickable) btn.setAttribute('data-pick-discard-uid', inst.uid);
 
         const img = doc.createElement('img');
-        img.src = cardArtSrc(inst.card.number);
+        showCardFace(img, inst.card.number);
         img.alt = inst.card.name;
         img.draggable = false;
 
@@ -1053,7 +1070,7 @@ export function installBattleUi(
     vortex.style.left = `${Math.round(x)}px`;
     vortex.style.top = `${Math.round(y)}px`;
     const mini = doc.createElement('img');
-    mini.src = cardArtSrc(evt.cardNumber);
+    showCardFace(mini, evt.cardNumber);
     mini.className = 'fx-purge-card';
     mini.alt = '';
     vortex.append(mini);
@@ -1087,7 +1104,7 @@ export function installBattleUi(
     card.className = `fx-zone-card dest-${evt.dest}`;
     if (evt.cardNumber && evt.dest !== 'archive') {
       const img = doc.createElement('img');
-      img.src = cardArtSrc(evt.cardNumber);
+      showCardFace(img, evt.cardNumber);
       img.alt = '';
       card.append(img);
     }
@@ -1265,7 +1282,7 @@ export function installBattleUi(
     face.className = 'fx-decktop-face';
     face.hidden = true;
     const img = doc.createElement('img');
-    img.src = cardArtSrc(evt.cardNumber);
+    img.src = resolveAsset(`images/cards/${evt.cardNumber}.webp`);
     img.alt = evt.cardName;
     const badge = doc.createElement('span');
     badge.className = 'fx-decktop-badge';
@@ -1304,8 +1321,10 @@ export function installBattleUi(
         { duration: 1260, easing: 'cubic-bezier(0.22, 0.85, 0.25, 1)', fill: 'forwards' },
       );
       setTimeout(() => {
+        if (!stage.isConnected) return;
         back.hidden = true;
         face.hidden = false;
+        showCardFace(img, evt.cardNumber);
       }, 205);
       if (evt.mode === 'archive') {
         setTimeout(() => {
@@ -1320,6 +1339,7 @@ export function installBattleUi(
     } else {
       back.hidden = true;
       face.hidden = false;
+      showCardFace(img, evt.cardNumber);
       setTimeout(() => stage.remove(), 1280);
     }
   };
@@ -1400,12 +1420,12 @@ export function installBattleUi(
     oval.className = 'b-creature-oval';
     const art = doc.createElement('img');
     art.className = 'b-creature-art';
-    art.src = cardArtSrc(evt.cardNumber);
+    showCardFace(art, evt.cardNumber);
     oval.append(art);
 
     const frame = doc.createElement('img');
     frame.className = 'b-creature-frame';
-    frame.src = resolveAsset(rarityFrameFile(evt.rarity));
+    frame.src = resolveAsset(rarityFrameFile(evt.rarity, evt.cardNumber));
 
     const smoke = doc.createElement('span');
     smoke.className = 'fx-death-smoke';
@@ -1734,7 +1754,7 @@ export function installBattleUi(
   };
 
   const getSetupDeckPool = (role: 'player' | 'ai'): ArchonDeck[] => {
-    const list = getAllDecks();
+    const list = getPlayableDecks();
     const extra = role === 'player' ? tempRandomPlayerDeck : tempRandomAiDeck;
     if (extra && !list.some((d) => d.id === extra.id)) return [extra, ...list];
     return list;
@@ -1803,7 +1823,7 @@ export function installBattleUi(
     buildList(aiDeckListEl, 'ai', selectedAiDeckId);
 
     const isTempSelected = tempRandomPlayerDeck !== null && selectedPlayerDeckId === tempRandomPlayerDeck.id;
-    const alreadySaved = tempRandomPlayerDeck ? getAllDecks().some((d) => d.id === tempRandomPlayerDeck!.id) : false;
+    const alreadySaved = tempRandomPlayerDeck ? getPlayableDecks().some((d) => d.id === tempRandomPlayerDeck!.id) : false;
     saveRandomBtn.hidden = !isTempSelected || alreadySaved;
   };
 
@@ -1882,7 +1902,7 @@ export function installBattleUi(
       btn.classList.toggle('selected', selectedItem?.kind === 'artifact' && selectedItem.uid === art.uid);
 
       const artImg = btn.querySelector<HTMLImageElement>('.b-artifact-art')!;
-      artImg.src = cardArtSrc(art.card.number);
+      showCardFace(artImg, art.card.number);
       artImg.alt = art.card.name;
       artImg.draggable = false;
 
@@ -1960,7 +1980,7 @@ export function installBattleUi(
       btn.setAttribute('aria-label', fogHidden ? '迷雾中的敌方生物' : cr.card.name);
 
       const frameImg = btn.querySelector<HTMLImageElement>('.b-creature-frame')!;
-      frameImg.src = resolveAsset(fogHidden ? 'frame-minion-common.svg' : rarityFrameFile(cr.card.rarity));
+      frameImg.src = resolveAsset(fogHidden ? 'images/frame-minion-common.svg' : rarityFrameFile(cr.card.rarity, cr.card.number));
       frameImg.draggable = false;
 
       const kw = creatureKeywords(cr, state, side);
@@ -2031,7 +2051,8 @@ export function installBattleUi(
       btn.classList.toggle('selected', selectedItem?.kind === 'creature' && selectedItem.uid === cr.uid);
 
       const artImg = btn.querySelector<HTMLImageElement>('.b-creature-art')!;
-      artImg.src = fogHidden ? FOG_SHROUD_CARD_SVG : cardArtSrc(cr.card.number);
+      if (fogHidden) artImg.src = FOG_SHROUD_CARD_SVG;
+      else showCardFace(artImg, cr.card.number);
       artImg.alt = fogHidden ? '迷雾潜伏单位' : cr.card.name;
       artImg.draggable = false;
 
@@ -2139,7 +2160,7 @@ export function installBattleUi(
       btn.classList.toggle('selected', selectedItem?.kind === 'hand' && selectedItem.uid === inst.uid);
 
       const artImg = btn.querySelector<HTMLImageElement>('.b-hand-art')!;
-      artImg.src = cardArtSrc(inst.card.number);
+      showCardFace(artImg, inst.card.number);
       artImg.alt = inst.card.name;
       artImg.draggable = false;
 
@@ -2679,7 +2700,7 @@ export function installBattleUi(
         cardFlyTitle.textContent = '敌方潜伏入场';
         cardFlySub.textContent = '暗影迷雾 · 身份未知（进攻或偶数回合闪电照亮）';
       } else {
-        cardFlyImg.src = cardArtSrc(evt.cardNumber);
+        showCardFace(cardFlyImg, evt.cardNumber);
         cardFlyTitle.textContent = renderPerspectiveText(evt.title, 'player');
         cardFlySub.textContent = renderPerspectiveText(evt.subtitle, 'player');
       }
@@ -3909,7 +3930,7 @@ export function installBattleUi(
       const previewNum = !matchedPendingGuide ? (step.cardPreviewNumber ?? step.highlightCardNumber) : step.cardPreviewNumber;
       const previewCard = previewNum ? CARD_BY_NUM.get(previewNum) : undefined;
       if (previewCard) {
-        tutorialModalCardImgEl.src = cardArtSrc(previewCard.number);
+        showCardFace(tutorialModalCardImgEl, previewCard.number);
         tutorialModalCardImgEl.alt = previewCard.name;
         const pills: HTMLElement[] = [];
         const addPill = (txt: string) => {
@@ -4074,7 +4095,7 @@ export function installBattleUi(
         if (crate.cardNumber) {
           const thumb = doc.createElement('img');
           thumb.className = 'vault-loot-card-thumb';
-          thumb.src = cardArtSrc(crate.cardNumber);
+          showCardFace(thumb, crate.cardNumber);
           thumb.alt = CARD_BY_NUM.get(crate.cardNumber)?.name ?? '';
           lootRow.append(thumb);
         }
@@ -4994,7 +5015,7 @@ export function installBattleUi(
   };
 
   const renderPvpDecks = () => {
-    const list = getAllDecks();
+    const list = getPlayableDecks();
     const pool = tempRandomPvpDeck && !list.some((d) => d.id === tempRandomPvpDeck!.id)
       ? [tempRandomPvpDeck, ...list]
       : list;
@@ -5368,7 +5389,7 @@ export function installBattleUi(
         dragState.active = true;
         hideHoverPreview();
         hideTutorialCursor();
-        dragGhostImg.src = cardArtSrc(dragState.card.number);
+        showCardFace(dragGhostImg, dragState.card.number);
         dragGhostLabel.textContent = dragState.card.name;
         dragGhostEl.hidden = false;
         renderHand();
@@ -5535,7 +5556,7 @@ export function installBattleUi(
     const infoBtn = target.closest<HTMLButtonElement>('[data-pvp-info-id]');
     if (infoBtn) {
       const id = infoBtn.getAttribute('data-pvp-info-id')!;
-      const all = [...(tempRandomPvpDeck ? [tempRandomPvpDeck] : []), ...getAllDecks()];
+      const all = [...(tempRandomPvpDeck ? [tempRandomPvpDeck] : []), ...getPlayableDecks()];
       const d = all.find((x) => x.id === id);
       if (d) decklistModal.open(d, '出战牌库');
       return;
@@ -5572,7 +5593,7 @@ export function installBattleUi(
     }
 
     const getChosenPvpDeck = (): ArchonDeck => {
-      const all = [...(tempRandomPvpDeck ? [tempRandomPvpDeck] : []), ...getAllDecks()];
+      const all = [...(tempRandomPvpDeck ? [tempRandomPvpDeck] : []), ...getPlayableDecks()];
       return all.find((d) => d.id === selectedPvpDeckId) ?? PRESET_DECKS[0]!;
     };
 

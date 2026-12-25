@@ -15,14 +15,15 @@ import {
   type StageKind,
   type SystemUnlockId,
 } from '../shared/campaign-contracts.ts';
-import { KEYFORGE_HOUSES, type HouseId } from '../shared/keyforge-cards.ts';
+import { KEYFORGE_HOUSES, type CardTypeZh, type HouseId } from '../shared/keyforge-cards.ts';
+import { getCardBundle } from '../shared/card-bundles.ts';
+import { cardTier, rarityLabel, TIER_SYMBOL, type CardTier } from '../shared/card-rarity.ts';
 import { HOUSE_NAMES_ZH } from '../game/battle-engine.ts';
 import {
   ALL_CAMPAIGN_STAGES,
   buildPlayerArchonDeckForStage,
   buyPod,
   buyRelic,
-  buyVaultCrate,
   CAMPAIGN_PODS,
   CAMPAIGN_RELICS,
   CHAPTER_META,
@@ -44,6 +45,7 @@ import {
   getStagesByChapter,
   getStageUnlockStatus,
   getTotalCampaignStars,
+  getTunerAvailableCardCaps,
   isPodUnlockedForShop,
   isRelicUnlockedForShop,
   isStageUnlocked,
@@ -57,21 +59,21 @@ import {
   STAGE_DIALOGUES,
   STAR_MILESTONES,
   toggleEquipRelic,
-  VAULT_CRATE_PRICE,
+  validateTunerCardOwnership,
   type StageClearResult,
 } from '../game/campaign/index.ts';
 import { saveOrUpdateDeck } from '../game/deck-storage.ts';
 import {
+  canAddPodCard,
+  editPodCard,
   getCardByNumber,
-  LOGOS_TIME_BUNDLE,
-  PLAYABLE_HOUSE_POOL,
-  SANCTUM_HORSEMEN_BUNDLE,
   validateHousePod,
   type ArchonDeck,
 } from '../game/decks.ts';
 import type { BattleUiController, CampaignBattleResult } from './battle-ui.ts';
 import type { DecklistModalController } from './decklist-modal.ts';
 import { installOverworldUnlockTour } from './overworld-unlock-tour.ts';
+import { installVaultCrate } from './vault-crate.ts';
 import layout from './story-atlas-layout.json';
 import { createAtlasEffects } from './story-atlas-fx.ts';
 
@@ -324,10 +326,18 @@ export function installOverworldHud(
   const podsGridEl = part<HTMLElement>('ow-pods-grid');
   const tunerLockedEl = part<HTMLElement>('ow-tuner-locked');
   const tunerWorkspaceEl = part<HTMLElement>('ow-tuner-workspace');
+  const tunerHouseBarEl = part<HTMLElement>('ow-tuner-house-bar');
   const tunerPodStripEl = part<HTMLElement>('ow-tuner-pod-strip');
   const tunerStatusEl = part<HTMLElement>('ow-tuner-status');
+  const tunerStatusTextEl = part<HTMLElement>('ow-tuner-status-text');
   const tunerCurrentEl = part<HTMLElement>('ow-tuner-current');
   const tunerCandidatesEl = part<HTMLElement>('ow-tuner-candidates');
+  const tunerCandCountEl = part<HTMLElement>('ow-tuner-cand-count');
+  const tunerRarityFilterBtns = [...part<HTMLElement>('ow-tuner-rarity-filters').querySelectorAll<HTMLButtonElement>('[data-tuner-rarity]')];
+  const tunerTypeFilterBtns = [...part<HTMLElement>('ow-tuner-type-filters').querySelectorAll<HTMLButtonElement>('[data-tuner-type]')];
+  const tunerPreviewImgEl = part<HTMLImageElement>('ow-tuner-preview-img');
+  const tunerPreviewNameEl = part<HTMLElement>('ow-tuner-preview-name');
+  const tunerPreviewSubEl = part<HTMLElement>('ow-tuner-preview-sub');
   const tunerSaveBtn = part<HTMLButtonElement>('ow-tuner-save-btn');
 
   // Modal 2: Ekwidon Workshop
@@ -341,9 +351,6 @@ export function installOverworldHud(
   const shopRelicSlotsEl = part<HTMLElement>('ow-shop-relic-slots');
   const shopRelicsGridEl = part<HTMLElement>('ow-shop-relics-grid');
   const shopPodsGridEl = part<HTMLElement>('ow-shop-pods-grid');
-  const crateDescEl = part<HTMLElement>('ow-crate-desc');
-  const buyCrateBtn = part<HTMLButtonElement>('ow-buy-crate-btn');
-  const crateRevealEl = part<HTMLElement>('ow-crate-reveal');
 
   // Modal 3: Star Trials Hall (Exclusive Non-Main-Story Bounty & Master Trials)
   const arcadeModalEl = part<HTMLElement>('ow-arcade-modal');
@@ -427,9 +434,12 @@ export function installOverworldHud(
   let podsModalTab: 'assembly' | 'tuner' = 'assembly';
   let podsHouseFilter: 'all' | HouseId = 'all';
   let shopModalTab: 'relics' | 'pods' | 'crate' = 'relics';
+  let tunerHouse: HouseId = 'logos';
   let tunerPodId: string = 'pod-logos-scout';
   let tunerDraftCards: string[] = [];
-  let lastCrateCards: string[] = [];
+  let tunerPreviewCardNum: string | null = null;
+  let tunerRarityFilter: 'all' | CardTier = 'all';
+  let tunerTypeFilter: 'all' | CardTypeZh = 'all';
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Map pan & zoom camera state
@@ -1799,11 +1809,32 @@ export function installOverworldHud(
   };
 
   /* ==================== Modal 1: Pods Library & Pod Tuner ==================== */
+  const setTunerPreviewCard = (num: string) => {
+    const card = getCardByNumber(num);
+    tunerPreviewCardNum = num;
+    tunerPreviewImgEl.src = cardArtUrl(card.number);
+    tunerPreviewImgEl.alt = card.name;
+    tunerPreviewNameEl.textContent = card.name;
+    tunerPreviewSubEl.textContent = `${card.house} · ${card.type} · ${rarityLabel(card)}`;
+    for (const row of tunerWorkspaceEl.querySelectorAll<HTMLElement>('.ow-tuner-row.is-previewing')) {
+      row.classList.remove('is-previewing');
+    }
+    const matching = tunerWorkspaceEl.querySelector<HTMLElement>(`.ow-tuner-row[data-tuner-card="${num}"]`);
+    matching?.classList.add('is-previewing');
+  };
+
   const loadTunerDraftForPod = (save: CampaignSaveState, podId: string) => {
     tunerPodId = podId;
     const pod = getPodById(podId);
+    tunerHouse = pod.houseId;
     const custom = save.customPodCards[podId];
-    tunerDraftCards = custom && custom.length === 12 ? [...custom] : [...pod.cards];
+    const customValid =
+      custom &&
+      custom.length === 12 &&
+      validateHousePod(pod.houseId, custom).ok &&
+      validateTunerCardOwnership(save, pod.houseId, custom).length === 0;
+    tunerDraftCards = customValid ? [...custom] : [...pod.cards];
+    tunerPreviewCardNum = tunerDraftCards[0] ?? pod.cards[0] ?? null;
   };
 
   const renderPodsModal = () => {
@@ -1839,16 +1870,27 @@ export function installOverworldHud(
       modalLoadoutSlotsEl.replaceChildren(...slotChips);
 
       const fBtns: HTMLElement[] = [];
-      const mkFilter = (key: 'all' | HouseId, label: string) => {
+      const allBtn = doc.createElement('button');
+      allBtn.type = 'button';
+      allBtn.className = 'filter-pill' + (podsHouseFilter === 'all' ? ' active' : '');
+      allBtn.setAttribute('data-pods-house', 'all');
+      allBtn.textContent = `全部势力 (${CAMPAIGN_PODS.length})`;
+      fBtns.push(allBtn);
+
+      for (const h of KEYFORGE_HOUSES) {
         const b = doc.createElement('button');
         b.type = 'button';
-        b.className = 'filter-pill' + (podsHouseFilter === key ? ' active' : '');
-        b.setAttribute('data-pods-house', key);
-        b.textContent = label;
-        return b;
-      };
-      fBtns.push(mkFilter('all', '全部势力 (23)'));
-      for (const h of KEYFORGE_HOUSES) fBtns.push(mkFilter(h.id, h.name));
+        b.className = 'filter-pill is-house-icon' + (podsHouseFilter === h.id ? ' active' : '');
+        b.setAttribute('data-pods-house', h.id);
+        b.setAttribute('aria-label', h.name);
+        b.title = h.name;
+        const ico = doc.createElement('img');
+        ico.className = 'ow-filter-house-ico';
+        ico.src = houseIconUrl(h.id);
+        ico.alt = h.name;
+        b.append(ico);
+        fBtns.push(b);
+      }
       podsHouseFilterEl.replaceChildren(...fBtns);
 
       const list = podsHouseFilter === 'all'
@@ -1932,22 +1974,83 @@ export function installOverworldHud(
         loadTunerDraftForPod(save, tunerPodId);
       }
 
-      const pod = getPodById(tunerPodId);
-      const podBtns = unlockedPods.map((p) => {
+      const unlockedByHouse = new Map<HouseId, HousePod[]>();
+      for (const p of unlockedPods) {
+        const list = unlockedByHouse.get(p.houseId) ?? [];
+        list.push(p);
+        unlockedByHouse.set(p.houseId, list);
+      }
+
+      let pod = getPodById(tunerPodId);
+      if (!unlockedByHouse.has(tunerHouse)) {
+        tunerHouse = pod.houseId;
+      }
+      const housePods = unlockedByHouse.get(tunerHouse) ?? [];
+      if (!housePods.some((p) => p.id === tunerPodId) && housePods[0]) {
+        loadTunerDraftForPod(save, housePods[0].id);
+        pod = getPodById(tunerPodId);
+      }
+
+      const houseBtns = KEYFORGE_HOUSES.map((h) => {
+        const hasUnlocked = (unlockedByHouse.get(h.id)?.length ?? 0) > 0;
+        const b = doc.createElement('button');
+        b.type = 'button';
+        b.className = 'filter-pill is-house-icon' + (tunerHouse === h.id ? ' active' : '');
+        b.disabled = !hasUnlocked;
+        b.setAttribute('data-tuner-house', h.id);
+        b.setAttribute('aria-label', h.name);
+        b.title = hasUnlocked ? h.name : `${h.name}（尚未解锁势力舱）`;
+        const ico = doc.createElement('img');
+        ico.className = 'ow-filter-house-ico';
+        ico.src = houseIconUrl(h.id);
+        ico.alt = h.name;
+        b.append(ico);
+        return b;
+      });
+      tunerHouseBarEl.replaceChildren(...houseBtns);
+
+      const podBtns = housePods.map((p) => {
         const b = doc.createElement('button');
         b.type = 'button';
         b.className = 'filter-pill' + (p.id === tunerPodId ? ' active' : '');
         b.setAttribute('data-tuner-pod', p.id);
-        b.textContent = p.name;
+        b.textContent = p.name.replace(/^[^·]+·\s*/, '');
         return b;
       });
       tunerPodStripEl.replaceChildren(...podBtns);
 
       const check = validateHousePod(pod.houseId, tunerDraftCards);
-      tunerStatusEl.textContent = check.ok
-        ? `✓ 合规（12/12 · 生物 ${check.creatureCount} 张 · 同名≤3 · 捆绑完整），可保存！`
-        : `⚠ ${check.errors.join(' ｜ ')}（当前 ${tunerDraftCards.length}/12 张，生物 ${check.creatureCount} 张）`;
-      tunerSaveBtn.disabled = !check.ok;
+      const ownErrors = validateTunerCardOwnership(save, pod.houseId, tunerDraftCards);
+      const allValid = check.ok && ownErrors.length === 0;
+      const firstErr = check.errors[0] ?? ownErrors[0] ?? '配置未满足规则';
+      tunerStatusEl.classList.toggle('is-invalid', !allValid);
+      const stateBadge = doc.createElement('span');
+      stateBadge.className = allValid ? 'ow-tuner-state-ok' : 'ow-tuner-state-err';
+      stateBadge.textContent = allValid ? '✓ 已就绪' : `⚠ ${firstErr}`;
+      const countChip = doc.createElement('span');
+      countChip.className = 'ow-tuner-chip';
+      countChip.textContent = `${tunerDraftCards.length} / 12 张`;
+      const crChip = doc.createElement('span');
+      crChip.className = 'ow-tuner-chip';
+      crChip.textContent = `生物 ${check.creatureCount} 张`;
+      tunerStatusTextEl.replaceChildren(stateBadge, countChip, crChip);
+      tunerSaveBtn.disabled = !allValid;
+
+      const makeRowLeft = (card: ReturnType<typeof getCardByNumber>) => {
+        const left = doc.createElement('span');
+        left.className = 'ow-tuner-row-left';
+        const tier = cardTier(card);
+        const dot = doc.createElement('span');
+        dot.className = 'dl-row-rarity';
+        dot.dataset.rarity = tier;
+        dot.textContent = TIER_SYMBOL[tier];
+        dot.title = tier;
+        const nm = doc.createElement('span');
+        nm.className = 'ow-tuner-card-name';
+        nm.textContent = card.name;
+        left.append(dot, nm);
+        return left;
+      };
 
       const curRows = tunerDraftCards.map((num, idx) => {
         const card = getCardByNumber(num);
@@ -1955,50 +2058,91 @@ export function installOverworldHud(
         btn.type = 'button';
         btn.className = 'ow-tuner-row';
         btn.setAttribute('data-tuner-remove', String(idx));
-        const left = doc.createElement('span');
-        left.textContent = `#${card.number} ${card.name}（${card.type}${card.power !== null ? ` · 力${card.power}` : ''} · 珀${card.amber}）`;
+        btn.setAttribute('data-tuner-card', card.number);
         const right = doc.createElement('strong');
-        right.textContent = '移除 −';
-        btn.append(left, right);
+        right.className = 'ow-tuner-row-right';
+        right.textContent = getCardBundle(num) ? '整组移除 −' : '移除 −';
+        btn.append(makeRowLeft(card), right);
         return btn;
       });
       tunerCurrentEl.replaceChildren(...curRows);
 
+      for (const b of tunerRarityFilterBtns) {
+        b.classList.toggle('active', b.getAttribute('data-tuner-rarity') === tunerRarityFilter);
+      }
+      for (const b of tunerTypeFilterBtns) {
+        b.classList.toggle('active', b.getAttribute('data-tuner-type') === tunerTypeFilter);
+      }
+
+      const ownedCaps = getTunerAvailableCardCaps(save, pod.houseId);
       const bonusSet = new Set(save.ownedBonusCards);
       const counts: Record<string, number> = {};
       for (const n of tunerDraftCards) counts[n] = (counts[n] ?? 0) + 1;
-      const pool = [...PLAYABLE_HOUSE_POOL[pod.houseId]].sort((a, b) => {
+
+      const ownedPool = Object.keys(ownedCaps).sort((a, b) => {
         const aBonus = bonusSet.has(a) ? 0 : 1;
         const bBonus = bonusSet.has(b) ? 0 : 1;
         if (aBonus !== bBonus) return aBonus - bBonus;
         return a.localeCompare(b);
       });
-      const candRows = pool.map((num) => {
-        const card = getCardByNumber(num);
-        const isBonus = bonusSet.has(num);
-        const isTime = pod.houseId === 'logos' && (LOGOS_TIME_BUNDLE as readonly string[]).includes(num);
-        const isHorsemen = pod.houseId === 'sanctum' && (SANCTUM_HORSEMEN_BUNDLE as readonly string[]).includes(num);
-        const maxCopy = isTime || isHorsemen ? 1 : 3;
-        const needSlots = isTime ? 2 : isHorsemen ? 4 : 1;
-        const curCnt = counts[num] ?? 0;
 
-        const btn = doc.createElement('button');
-        btn.type = 'button';
-        btn.className = 'ow-tuner-row' + (isBonus ? ' is-bonus' : '');
-        btn.disabled = curCnt >= maxCopy || tunerDraftCards.length + needSlots > 12;
-        btn.setAttribute('data-tuner-add', num);
-        const left = doc.createElement('span');
-        left.textContent = `${isBonus ? '✦盲匣 ' : ''}#${card.number} ${card.name}（${card.type} · 珀${card.amber}）`;
-        const right = doc.createElement('strong');
-        right.textContent = `${curCnt}/${maxCopy} +`;
-        btn.append(left, right);
-        return btn;
+      const filteredPool = ownedPool.filter((num) => {
+        const card = getCardByNumber(num);
+        if (tunerRarityFilter !== 'all' && cardTier(card) !== tunerRarityFilter) return false;
+        if (tunerTypeFilter !== 'all' && card.type !== tunerTypeFilter) return false;
+        return true;
       });
-      tunerCandidatesEl.replaceChildren(...candRows);
+
+      tunerCandCountEl.textContent = save.sandboxTunerUnlocked
+        ? `★ 全卡自由 · ${filteredPool.length}/${ownedPool.length} 种`
+        : `${filteredPool.length}/${ownedPool.length} 种已拥有 · 点击加入`;
+
+      if (filteredPool.length === 0) {
+        const empty = doc.createElement('p');
+        empty.className = 'ow-tuner-empty';
+        empty.textContent = '当前筛选下暂无已拥有的同势力单卡';
+        tunerCandidatesEl.replaceChildren(empty);
+      } else {
+        const candRows = filteredPool.map((num) => {
+          const card = getCardByNumber(num);
+          const isBonus = bonusSet.has(num);
+          const bundle = getCardBundle(num);
+          const maxCopy = ownedCaps[num] ?? 0;
+          const curCnt = counts[num] ?? 0;
+          const blocked = !canAddPodCard(tunerDraftCards, num, maxCopy);
+
+          const btn = doc.createElement('button');
+          btn.type = 'button';
+          btn.className =
+            'ow-tuner-row' +
+            (isBonus ? ' is-bonus' : '') +
+            (blocked ? ' is-disabled' : '');
+          btn.setAttribute('aria-disabled', String(blocked));
+          btn.setAttribute('data-tuner-add', num);
+          btn.setAttribute('data-tuner-card', card.number);
+          const right = doc.createElement('strong');
+          right.className = 'ow-tuner-row-right';
+          right.textContent = `${bundle ? `${bundle.cards.length}张联动 · ` : ''}${curCnt}/${maxCopy} +`;
+          btn.append(makeRowLeft(card), right);
+          return btn;
+        });
+        tunerCandidatesEl.replaceChildren(...candRows);
+      }
+
+      const previewNum =
+        tunerPreviewCardNum && getCardByNumber(tunerPreviewCardNum).houseId === pod.houseId
+          ? tunerPreviewCardNum
+          : tunerDraftCards[0] ?? filteredPool[0] ?? ownedPool[0];
+      if (previewNum) setTunerPreviewCard(previewNum);
     }
   };
 
   /* ==================== Modal 2: Ekwidon Gluk Amber Workshop ==================== */
+  const renderVaultCrate = installVaultCrate(shopCrateView, ui.signal, {
+    houseIconUrl, cardArtUrl, showToast,
+    refresh: () => renderAllOverworld(),
+  });
+
   const renderWorkshopModal = () => {
     const save = loadCampaignSave();
     shopSubtitleEl.replaceChildren(
@@ -2179,36 +2323,7 @@ export function installOverworldHud(
       });
       shopPodsGridEl.replaceChildren(...nodes);
     } else {
-      const hasCrate = save.unlockedSystems.includes('pod-tuner');
-      crateDescEl.textContent = hasCrate
-        ? `每次消耗 ${VAULT_CRATE_PRICE} 晶化琥珀随机开出 3 张已解锁势力单卡，自动加入「单卡微调台」候选池！（已累计收集盲匣卡 ${save.ownedBonusCards.length} 张）`
-        : '🔒 通关 4-3「灵骸废品堆」后解锁秘库盲匣与单卡微调台！';
-      buyCrateBtn.disabled = !hasCrate || save.crystalAmber < VAULT_CRATE_PRICE;
-
-      if (lastCrateCards.length === 0) {
-        const empty = doc.createElement('p');
-        empty.className = 'ow-card-desc';
-        empty.textContent = hasCrate
-          ? '点击上方「开启秘库盲匣」，在此展示开出的 3 张稀有随机单卡！'
-          : '先通关 4-3 解锁后即可在此抽取盲匣单卡。';
-        crateRevealEl.replaceChildren(empty);
-      } else {
-        const cards = lastCrateCards.map((num) => {
-          const card = getCardByNumber(num);
-          const box = doc.createElement('div');
-          box.className = 'ow-crate-card';
-          const img = doc.createElement('img');
-          img.src = cardArtUrl(card.number);
-          img.alt = card.name;
-          const nm = doc.createElement('strong');
-          nm.textContent = card.name;
-          const meta = doc.createElement('span');
-          meta.textContent = `${card.house} · ${card.type} · ${card.rarity}`;
-          box.append(img, nm, meta);
-          return box;
-        });
-        crateRevealEl.replaceChildren(...cards);
-      }
+      renderVaultCrate(save);
     }
   };
 
@@ -2894,19 +3009,47 @@ export function installOverworldHud(
     }
   };
 
-  const unlockTour = installOverworldUnlockTour(screen, ui.signal, {
+  const closeAllMetaModals = () => {
+    setModalOpen(podsModalEl, false);
+    setModalOpen(workshopModalEl, false);
+    setModalOpen(arcadeModalEl, false);
+    setModalOpen(starroadModalEl, false);
+    setModalOpen(bagModalEl, false);
+    setModalOpen(enemyIntelModalEl, false);
+  };
+
+  const unlockTour = installOverworldUnlockTour(root, ui.signal, {
+    openCodexLore() {
+      hidePodHoverPreviews();
+      closeAllMetaModals();
+      tooltipEl.hidden = true;
+      callbacks.openCodexLore();
+    },
+    openPodsTab(tab) {
+      hidePodHoverPreviews();
+      closeAllMetaModals();
+      podsModalTab = tab;
+      setModalOpen(podsModalEl, true);
+      renderPodsModal();
+    },
     openWorkshopTab(tab) {
       hidePodHoverPreviews();
-      setModalOpen(arcadeModalEl, false);
+      closeAllMetaModals();
       shopModalTab = tab;
       setModalOpen(workshopModalEl, true);
       renderWorkshopModal();
     },
     openTrialsHall() {
       hidePodHoverPreviews();
-      setModalOpen(workshopModalEl, false);
+      closeAllMetaModals();
       setModalOpen(arcadeModalEl, true);
       renderArcadeModal();
+    },
+    openBag() {
+      hidePodHoverPreviews();
+      closeAllMetaModals();
+      setModalOpen(bagModalEl, true);
+      renderBagModal();
     },
   });
 
@@ -3132,18 +3275,19 @@ export function installOverworldHud(
       podsModalTab = 'assembly';
       setModalOpen(podsModalEl, true);
       renderPodsModal();
+      unlockTour.onHubOpened('pods');
       return;
     }
     if (action === 'ow-open-workshop') {
       const save = loadCampaignSave();
       if (!save.unlockedSystems.includes('amber-workshop')) {
-        showToast('🔒 通关 2-3「蝰蜳商队」解锁蝰蜳琥珀工坊与第 1 圣物槽！');
+        showToast('🔒 通关 2-3「蝰蜳工坊」解锁蝰蜳琥珀工坊与第 1 圣物槽！');
         return;
       }
-      shopModalTab = 'relics';
+      shopModalTab = save.pendingVaultCrate ? 'crate' : 'relics';
       setModalOpen(workshopModalEl, true);
       renderWorkshopModal();
-      unlockTour.onHubOpened('amber-workshop');
+      unlockTour.onHubOpened('workshop');
       return;
     }
     if (action === 'ow-open-arcade') {
@@ -3154,7 +3298,7 @@ export function installOverworldHud(
       }
       setModalOpen(arcadeModalEl, true);
       renderArcadeModal();
-      unlockTour.onHubOpened('arcade-hall');
+      unlockTour.onHubOpened('arcade');
       return;
     }
     if (action === 'ow-open-enemy-intel' && selectedStageId) {
@@ -3166,6 +3310,7 @@ export function installOverworldHud(
     if (action === 'ow-open-bag') {
       setModalOpen(bagModalEl, true);
       renderBagModal();
+      unlockTour.onHubOpened('bag');
       return;
     }
     if (action === 'ow-open-starroad') {
@@ -3176,6 +3321,7 @@ export function installOverworldHud(
     if (action === 'ow-open-lore') {
       tooltipEl.hidden = true;
       callbacks.openCodexLore();
+      unlockTour.onHubOpened('codex-lore');
       return;
     }
     if (action === 'ow-modal-close') {
@@ -3211,17 +3357,6 @@ export function installOverworldHud(
         return;
       }
       startStageBattle(stage, false);
-      return;
-    }
-    if (action === 'ow-buy-crate') {
-      const res = buyVaultCrate();
-      if (!res.ok) {
-        showToast(res.reason ?? '无法开启秘库盲匣');
-        return;
-      }
-      lastCrateCards = [...res.cards];
-      showToast('✨ 开启秘库盲匣，获得 3 张新单卡已收入微调台！');
-      renderAllOverworld();
       return;
     }
     if (action === 'ow-tuner-reset') {
@@ -3383,6 +3518,20 @@ export function installOverworldHud(
     }
 
     // Pod tuner controls
+    const tunerHouseBtn = target.closest<HTMLButtonElement>('[data-tuner-house]');
+    if (tunerHouseBtn && !tunerHouseBtn.disabled) {
+      const nextHouse = tunerHouseBtn.getAttribute('data-tuner-house') as HouseId;
+      const save = loadCampaignSave();
+      const firstOfHouse = CAMPAIGN_PODS.find(
+        (p) => p.houseId === nextHouse && save.unlockedPodIds.includes(p.id),
+      );
+      if (firstOfHouse) {
+        tunerHouse = nextHouse;
+        loadTunerDraftForPod(save, firstOfHouse.id);
+        renderPodsModal();
+      }
+      return;
+    }
     const tunerPodBtn = target.closest<HTMLButtonElement>('[data-tuner-pod]');
     if (tunerPodBtn) {
       loadTunerDraftForPod(loadCampaignSave(), tunerPodBtn.getAttribute('data-tuner-pod')!);
@@ -3394,29 +3543,31 @@ export function installOverworldHud(
       const idx = Number(tunerRemBtn.getAttribute('data-tuner-remove'));
       const num = tunerDraftCards[idx];
       if (num) {
-        const pod = getPodById(tunerPodId);
-        const isTime = pod.houseId === 'logos' && (LOGOS_TIME_BUNDLE as readonly string[]).includes(num);
-        const isHorsemen = pod.houseId === 'sanctum' && (SANCTUM_HORSEMEN_BUNDLE as readonly string[]).includes(num);
-        const group: readonly string[] = isTime ? LOGOS_TIME_BUNDLE : isHorsemen ? SANCTUM_HORSEMEN_BUNDLE : [num];
-        for (const g of group) {
-          const i = tunerDraftCards.indexOf(g);
-          if (i >= 0) tunerDraftCards.splice(i, 1);
-        }
-        tunerDraftCards.sort();
+        editPodCard(tunerDraftCards, num, 'remove');
         renderPodsModal();
       }
+      return;
+    }
+    const tunerRarityBtn = target.closest<HTMLButtonElement>('[data-tuner-rarity]');
+    if (tunerRarityBtn) {
+      tunerRarityFilter = (tunerRarityBtn.getAttribute('data-tuner-rarity') as 'all' | CardTier) ?? 'all';
+      renderPodsModal();
+      return;
+    }
+    const tunerTypeBtn = target.closest<HTMLButtonElement>('[data-tuner-type]');
+    if (tunerTypeBtn) {
+      tunerTypeFilter = (tunerTypeBtn.getAttribute('data-tuner-type') as 'all' | CardTypeZh) ?? 'all';
+      renderPodsModal();
       return;
     }
     const tunerAddBtn = target.closest<HTMLButtonElement>('[data-tuner-add]');
     if (tunerAddBtn) {
       const num = tunerAddBtn.getAttribute('data-tuner-add')!;
-      const pod = getPodById(tunerPodId);
-      const isTime = pod.houseId === 'logos' && (LOGOS_TIME_BUNDLE as readonly string[]).includes(num);
-      const isHorsemen = pod.houseId === 'sanctum' && (SANCTUM_HORSEMEN_BUNDLE as readonly string[]).includes(num);
-      const group: readonly string[] = isTime ? LOGOS_TIME_BUNDLE : isHorsemen ? SANCTUM_HORSEMEN_BUNDLE : [num];
-      if (tunerDraftCards.length + group.length <= 12) {
-        tunerDraftCards.push(...group);
-        tunerDraftCards.sort();
+      if (tunerAddBtn.getAttribute('aria-disabled') !== 'true') {
+        const save = loadCampaignSave();
+        const pod = getPodById(tunerPodId);
+        const maxCopy = getTunerAvailableCardCaps(save, pod.houseId)[num] ?? 0;
+        editPodCard(tunerDraftCards, num, 'add', maxCopy);
         renderPodsModal();
       }
       return;
@@ -3486,7 +3637,7 @@ export function installOverworldHud(
     const buyPodBtn = target.closest<HTMLButtonElement>('[data-buy-pod]');
     if (buyPodBtn) {
       const res = buyPod(buyPodBtn.getAttribute('data-buy-pod')!);
-      showToast(res.ok ? `✦ 已购入传奇势力舱「${res.pod?.name}」！` : (res.reason ?? '购买失败'));
+      showToast(res.ok && res.pod ? `✦ 已购入${TIER_LABEL[res.pod.tier]}势力舱「${res.pod.name}」！` : (res.reason ?? '购买失败'));
       renderAllOverworld();
       return;
     }
@@ -3598,6 +3749,17 @@ export function installOverworldHud(
     }
   }, { signal: ui.signal });
 
+  const handleTunerCardHover = (event: Event) => {
+    const t = event.target as Element | null;
+    const rowEl = t?.closest<HTMLElement>('[data-tuner-card]');
+    const num = rowEl?.getAttribute('data-tuner-card');
+    if (num && num !== tunerPreviewCardNum) {
+      setTunerPreviewCard(num);
+    }
+  };
+  tunerWorkspaceEl.addEventListener('pointerover', handleTunerCardHover, { signal: ui.signal });
+  tunerWorkspaceEl.addEventListener('focusin', handleTunerCardHover, { signal: ui.signal });
+
   const cleanup = () => {
     hidePodHoverPreviews();
     disposed = true;
@@ -3644,6 +3806,7 @@ export function installOverworldHud(
       syncFxLoop();
     },
     refresh() {
+      unlockTour.dismiss();
       renderAllOverworld();
       syncFxLoop();
     },

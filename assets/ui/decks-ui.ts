@@ -1,4 +1,6 @@
 import type { UiInstance } from '@forgeax/engine/ui';
+import { bundleError, getCardBundle } from '../shared/card-bundles.ts';
+import { rarityLabel } from '../shared/card-rarity.ts';
 import { KEYFORGE_HOUSES, type HouseId } from '../shared/keyforge-cards.ts';
 import { HOUSE_NAMES_ZH } from '../game/battle-engine.ts';
 import {
@@ -9,12 +11,12 @@ import {
   toggleDeckFavorite,
 } from '../game/deck-storage.ts';
 import {
+  canAddPodCard,
+  editPodCard,
   generateRandomArchonDeck,
   generateRandomHousePod,
   getCardByNumber,
-  LOGOS_TIME_BUNDLE,
   PLAYABLE_HOUSE_POOL,
-  SANCTUM_HORSEMEN_BUNDLE,
   validateHousePod,
   type ArchonDeck,
 } from '../game/decks.ts';
@@ -94,8 +96,8 @@ export function installDecksUi(
     const card = getCardByNumber(num);
     previewImg.src = resolveAsset(`images/cards/${card.number}.webp`);
     previewImg.alt = card.name;
-    previewName.textContent = `#${card.number} ${card.name}`;
-    const statParts = [card.house, card.type, card.rarity, `琥珀 ${card.amber}`];
+    previewName.textContent = card.name;
+    const statParts = [card.house, card.type, rarityLabel(card), `琥珀 ${card.amber}`];
     if (card.power !== null) statParts.push(`力量 ${card.power}`);
     if (card.armor !== null && card.armor > 0) statParts.push(`护甲 ${card.armor}`);
     previewStats.textContent = statParts.join(' · ');
@@ -162,7 +164,8 @@ export function installDecksUi(
 
       const sub = doc.createElement('p');
       sub.className = 'sdc-sub';
-      sub.textContent = `${deck.houses.map((h) => HOUSE_NAMES_ZH[h]).join(' / ')} · ${deck.subtitle}`;
+      const invalidBundle = bundleError(deck.cards);
+      sub.textContent = invalidBundle ?? `${deck.houses.map((h) => HOUSE_NAMES_ZH[h]).join(' / ')} · ${deck.subtitle}`;
 
       const ops = doc.createElement('div');
       ops.className = 'sdc-ops';
@@ -181,7 +184,7 @@ export function installDecksUi(
         mkBtn(deck.favorite ? '★ 已收藏' : '☆ 收藏', 'fav', deck.favorite ? 'sdc-mini-btn fav-on' : 'sdc-mini-btn'),
         mkBtn('牌表', 'inspect'),
         mkBtn('改名', 'rename'),
-        mkBtn('出战', 'play', 'sdc-mini-btn primary'),
+        invalidBundle ? mkBtn('调整组合', 'repair', 'sdc-mini-btn primary') : mkBtn('出战', 'play', 'sdc-mini-btn primary'),
       );
       if (deck.source !== 'preset') {
         ops.append(mkBtn('删除', 'delete', 'sdc-mini-btn danger'));
@@ -274,9 +277,8 @@ export function installDecksUi(
     for (const num of filteredPool) {
       const card = getCardByNumber(num);
       const cnt = counts[num] ?? 0;
-      const isTimeBundle = builderActiveHouse === 'logos' && (LOGOS_TIME_BUNDLE as readonly string[]).includes(num);
-      const isHorsemen = builderActiveHouse === 'sanctum' && (SANCTUM_HORSEMEN_BUNDLE as readonly string[]).includes(num);
-      const maxCopy = isTimeBundle || isHorsemen ? 1 : 3;
+      const bundle = getCardBundle(num);
+      const maxCopy = bundle ? 1 : 3;
 
       const row = doc.createElement('div');
       row.className = 'b-pool-row' + (cnt > 0 ? ' picked' : '') + (previewCardNum === num ? ' previewing' : '');
@@ -289,7 +291,7 @@ export function installDecksUi(
       title.textContent = card.name;
       title.setAttribute('data-preview-card', num);
       const meta = doc.createElement('span');
-      const bundleNote = isTimeBundle ? ' · 捆绑(穿梭+旅行者)' : isHorsemen ? ' · 捆绑(四骑士)' : '';
+      const bundleNote = bundle ? ` · ${bundle.cards.length} 张联动` : '';
       meta.textContent = `${card.type} · 琥珀${card.amber}${card.power !== null ? ` · 力${card.power}/甲${card.armor ?? 0}` : ''}${bundleNote}`;
       info.append(title, meta);
 
@@ -311,8 +313,11 @@ export function installDecksUi(
       plus.type = 'button';
       plus.className = 'b-cnt-btn';
       plus.textContent = '+';
-      const needSlots = isTimeBundle ? 2 : isHorsemen ? 4 : 1;
-      plus.disabled = cnt >= maxCopy || currentPod.length + needSlots > 12;
+      plus.disabled = !canAddPodCard(currentPod, num);
+      if (bundle) {
+        plus.title = `一起加入${bundle.name}（需 ${bundle.cards.length} 个空位）`;
+        minus.title = `一起移除${bundle.name}`;
+      }
       plus.setAttribute('data-pool-op', 'add');
       plus.setAttribute('data-pool-card', num);
 
@@ -340,23 +345,18 @@ export function installDecksUi(
     saveBtn.disabled = !allValid;
   };
 
-  const openBuilder = () => {
-    editingDeckId = null;
-    nameInput.value = '我的自定义牌库';
-    builderHouses = ['brobnar', 'sanctum', 'untamed'];
-    builderActiveHouse = 'brobnar';
+  const openBuilder = (existing?: ArchonDeck) => {
+    editingDeckId = existing?.id ?? null;
+    nameInput.value = existing?.name ?? '我的自定义牌库';
+    builderHouses = existing ? [...existing.houses] : ['brobnar', 'sanctum', 'untamed'];
     builderTypeFilter = 'all';
     builderAmberFilter = 'all';
     previewCardNum = null;
-    builderPods = {
-      brobnar: generateRandomHousePod('brobnar'),
-      dis: [],
-      logos: [],
-      mars: [],
-      sanctum: generateRandomHousePod('sanctum'),
-      shadows: [],
-      untamed: generateRandomHousePod('untamed'),
-    };
+    for (const { id } of KEYFORGE_HOUSES) {
+      builderPods[id] = existing ? existing.cards.filter((n) => getCardByNumber(n).houseId === id)
+        : builderHouses.includes(id) ? generateRandomHousePod(id) : [];
+    }
+    builderActiveHouse = builderHouses.find((h) => bundleError(builderPods[h])) ?? builderHouses[0]!;
     listView.hidden = true;
     builderView.hidden = false;
     renderBuilder();
@@ -466,23 +466,7 @@ export function installDecksUi(
     if (poolBtn) {
       const op = poolBtn.getAttribute('data-pool-op');
       const num = poolBtn.getAttribute('data-pool-card')!;
-      const pod = builderPods[builderActiveHouse] ?? [];
-      const isTime = builderActiveHouse === 'logos' && (LOGOS_TIME_BUNDLE as readonly string[]).includes(num);
-      const isHorsemen = builderActiveHouse === 'sanctum' && (SANCTUM_HORSEMEN_BUNDLE as readonly string[]).includes(num);
-      const group: readonly string[] = isTime ? LOGOS_TIME_BUNDLE : isHorsemen ? SANCTUM_HORSEMEN_BUNDLE : [num];
-
-      if (op === 'add') {
-        if (pod.length + group.length <= 12) {
-          for (const g of group) pod.push(g);
-        }
-      } else if (op === 'remove') {
-        for (const g of group) {
-          const idx = pod.indexOf(g);
-          if (idx >= 0) pod.splice(idx, 1);
-        }
-      }
-      pod.sort();
-      builderPods[builderActiveHouse] = pod;
+      if (op === 'add' || op === 'remove') editPodCard(builderPods[builderActiveHouse], num, op);
       renderBuilder();
       return;
     }
@@ -514,6 +498,8 @@ export function installDecksUi(
       } else if (op === 'delete') {
         deleteSavedDeck(id);
         renderDeckList();
+      } else if (op === 'repair') {
+        openBuilder(targetDeck);
       } else if (op === 'play') {
         onSelectForPve(id);
       }

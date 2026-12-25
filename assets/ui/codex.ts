@@ -1,5 +1,7 @@
 import type { UiInstance } from '@forgeax/engine/ui';
-import { loadCampaignSave } from '../game/campaign/campaign-storage.ts';
+import { getDiscoveredCards, loadCampaignSave } from '../game/campaign/campaign-storage.ts';
+import { getAllDecks } from '../game/deck-storage.ts';
+import { cardTier, rarityLabel } from '../shared/card-rarity.ts';
 import { resolveCharacterBustPath } from '../shared/campaign-contracts.ts';
 import {
   KEYFORGE_CARDS,
@@ -244,6 +246,7 @@ export function installCardCodex(
   const detailSub = root.querySelector<HTMLElement>('[data-ui-part="detail-sub"]');
   const detailAmberText = root.querySelector<HTMLElement>('[data-ui-part="detail-amber-text"]');
   const detailArt = root.querySelector<HTMLImageElement>('[data-ui-part="detail-art"]');
+  const detailSealed = root.querySelector<HTMLElement>('[data-ui-part="detail-sealed"]');
   const detailEmpty = root.querySelector<HTMLElement>('[data-ui-part="detail-empty"]');
   const detailPos = root.querySelector<HTMLElement>('[data-ui-part="detail-pos"]');
 
@@ -251,7 +254,7 @@ export function installCardCodex(
     !screen || !grid || !emptyMsg || !countEl || !searchInput || !searchWrap || !backBtn ||
     !cardsView || !loreView || !loreStampCountEl || !loreHousesGrid || !loreCameosGrid ||
     !template || !detailCard || !detailHouseIcon || !detailName || !detailSub ||
-    !detailAmberText || !detailArt || !detailEmpty || !detailPos
+    !detailAmberText || !detailArt || !detailSealed || !detailEmpty || !detailPos
   ) {
     throw new Error('CrownForge codex markup is incomplete');
   }
@@ -299,7 +302,7 @@ export function installCardCodex(
   let query = '';
   let filtered: KeyforgeCard[] = [...KEYFORGE_CARDS];
   let selectedNumber: string = KEYFORGE_CARDS[0]?.number ?? '001';
-  let rendered = false;
+  let discovered = new Set<string>();
 
   const renderLoreView = () => {
     const save = loadCampaignSave();
@@ -436,8 +439,8 @@ export function installCardCodex(
     searchWrap.hidden = tab !== 'cards';
     loreView.hidden = tab !== 'lore';
     if (tab === 'cards') {
-      if (!rendered) renderGrid();
-      else countEl.textContent = `${filtered.length} / ${KEYFORGE_CARDS.length} 张`;
+      discovered = getDiscoveredCards(loadCampaignSave(), getAllDecks());
+      renderGrid();
     } else {
       renderLoreView();
       countEl.textContent = '七族 · 客串风物志';
@@ -459,14 +462,22 @@ export function installCardCodex(
   };
 
   const renderDetail = (card: KeyforgeCard | undefined, indexInFiltered: number) => {
+    const known = !!card && discovered.has(card.number);
+    detailHouseIcon.hidden = !card;
+    detailSealed.hidden = !card || known;
+    detailEmpty.hidden = !!card;
+    detailArt.hidden = !known;
+    detailAmberText.hidden = !known;
+    if (!known) {
+      detailArt.removeAttribute('src');
+      detailArt.alt = '';
+      detailAmberText.textContent = '';
+      detailAmberText.classList.remove('has-amber');
+    }
     if (!card) {
-      detailCard.setAttribute('data-house', 'brobnar');
+      detailCard.removeAttribute('data-house');
       detailName.textContent = '暂无卡牌';
       detailSub.textContent = '请调整筛选条件';
-      detailAmberText.textContent = '宝石 0';
-      detailAmberText.classList.remove('has-amber');
-      detailArt.hidden = true;
-      detailEmpty.hidden = false;
       detailPos.textContent = '0 / 0';
       return;
     }
@@ -475,16 +486,18 @@ export function installCardCodex(
     detailHouseIcon.setAttribute('src', houseIconUrl[card.houseId]);
     detailHouseIcon.setAttribute('alt', card.house);
     detailName.textContent = card.name;
-    const statPart = card.power !== null ? ` · 力${card.power}/甲${card.armor ?? 0}` : '';
-    detailSub.textContent = `${card.house} · #${card.number} · ${card.type} · ${card.rarity}${statPart}`;
+    const badge = doc.createElement('span');
+    badge.dataset.rarity = cardTier(card);
+    badge.textContent = rarityLabel(card);
+    const statPart = known && card.power !== null ? ` · 力${card.power}/甲${card.armor ?? 0}` : '';
+    detailSub.replaceChildren(`${card.house} · ${card.type} · `, badge, statPart);
+    detailPos.textContent = `${indexInFiltered + 1} / ${filtered.length}`;
+    if (!known) return;
     detailAmberText.textContent = `宝石 ${card.amber}`;
     detailAmberText.classList.toggle('has-amber', card.amber > 0);
 
-    detailArt.hidden = false;
-    detailEmpty.hidden = true;
     detailArt.setAttribute('src', cardArtUrl(card.number));
     detailArt.setAttribute('alt', `${card.name}（${card.house} · ${card.type} · 宝石${card.amber}）`);
-    detailPos.textContent = `${indexInFiltered + 1} / ${filtered.length}`;
   };
 
   const syncTileSelection = () => {
@@ -501,17 +514,21 @@ export function installCardCodex(
     filtered = KEYFORGE_CARDS.filter((card) => {
       if (houseFilter !== 'all' && card.houseId !== houseFilter) return false;
       if (typeFilter !== 'all' && card.type !== typeFilter) return false;
+      const known = discovered.has(card.number);
+      if (amberFilter !== 'all' && !known) return false;
       if (amberFilter === '0' && card.amber !== 0) return false;
       if (amberFilter === '1' && card.amber !== 1) return false;
       if (amberFilter === '2+' && card.amber < 2) return false;
       if (q) {
-        const hay = `${card.number} ${card.name} ${card.nameEn} ${card.house} ${card.houseEn} ${card.type} ${card.traits.join(' ')} ${card.effect} ${card.flavor ?? ''}`.toLowerCase();
+        const rules = known ? `${card.traits.join(' ')} ${card.effect} ${card.flavor ?? ''}` : '';
+        const hay = `${card.number} ${card.name} ${card.nameEn} ${card.house} ${card.houseEn} ${card.type} ${rarityLabel(card)} ${rules}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
 
-    countEl.textContent = `${filtered.length} / ${KEYFORGE_CARDS.length} 张`;
+    const knownCount = filtered.filter((card) => discovered.has(card.number)).length;
+    countEl.textContent = `已发现 ${knownCount} / ${filtered.length}`;
     emptyMsg.hidden = filtered.length > 0;
 
     let selectedIndex = filtered.findIndex((c) => c.number === selectedNumber);
@@ -527,6 +544,8 @@ export function installCardCodex(
       if (!tile) continue;
       tile.setAttribute('data-card-number', card.number);
       tile.setAttribute('data-house', card.houseId);
+      const known = discovered.has(card.number);
+      tile.classList.toggle('is-undiscovered', !known);
       const isSelected = card.number === selectedNumber;
       tile.classList.toggle('selected', isSelected);
       tile.setAttribute('aria-pressed', String(isSelected));
@@ -534,15 +553,20 @@ export function installCardCodex(
       const iconImg = tile.querySelector<HTMLImageElement>('.tile-house-icon');
       if (iconImg) iconImg.setAttribute('src', houseIconUrl[card.houseId]);
 
-      const numEl = tile.querySelector<HTMLElement>('.tile-num');
-      if (numEl) numEl.textContent = `#${card.number}`;
+      const houseEl = tile.querySelector<HTMLElement>('.tile-house');
+      if (houseEl) houseEl.textContent = card.house;
 
       const amberEl = tile.querySelector<HTMLElement>('.tile-amber');
-      if (amberEl) {
+      if (amberEl && known) {
         amberEl.textContent = `宝石 ${card.amber}`;
         amberEl.classList.toggle('has-amber', card.amber > 0);
         amberEl.classList.toggle('high-amber', card.amber >= 2);
+      } else if (amberEl) {
+        amberEl.remove();
       }
+
+      const lockEl = tile.querySelector<HTMLElement>('.tile-lock');
+      if (lockEl) lockEl.hidden = known;
 
       const nameEl = tile.querySelector<HTMLElement>('.tile-name');
       if (nameEl) nameEl.textContent = card.name;
@@ -551,11 +575,14 @@ export function installCardCodex(
       if (typeEl) typeEl.textContent = card.type;
 
       const rarityEl = tile.querySelector<HTMLElement>('.tile-rarity');
-      if (rarityEl) rarityEl.textContent = `${card.house} · ${card.rarity}`;
+      if (rarityEl) {
+        rarityEl.dataset.rarity = cardTier(card);
+        rarityEl.textContent = rarityLabel(card);
+      }
 
       const statsEl = tile.querySelector<HTMLElement>('.tile-stats');
       if (statsEl) {
-        if (card.power !== null) {
+        if (known && card.power !== null) {
           statsEl.hidden = false;
           statsEl.textContent = `力${card.power} / 甲${card.armor ?? 0}`;
         } else {
@@ -563,18 +590,11 @@ export function installCardCodex(
         }
       }
 
-      const effEl = tile.querySelector<HTMLElement>('.tile-effect');
-      if (effEl) {
-        const raw = card.effect ? card.effect.replace(/\n/g, ' ') : '（无卡牌效果）';
-        effEl.textContent = raw.length > 44 ? `${raw.slice(0, 44)}…` : raw;
-      }
-
       fragment.append(clone);
     }
 
     grid.replaceChildren(fragment);
     renderDetail(filtered[selectedIndex], selectedIndex);
-    rendered = true;
   };
 
   const selectByOffset = (delta: number) => {

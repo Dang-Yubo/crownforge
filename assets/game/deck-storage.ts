@@ -1,4 +1,6 @@
 import { PRESET_DECKS, type ArchonDeck } from './decks.ts';
+import { recordSeenCards } from './campaign/campaign-storage.ts';
+import { bundleError } from '../shared/card-bundles.ts';
 
 const STORAGE_KEY = 'crownforge:saved-decks:v1';
 
@@ -45,13 +47,21 @@ export function getAllDecks(): ArchonDeck[] {
   return [...data.saved, ...presets];
 }
 
+/** Old decks with incomplete bundles stay editable in My Decks but can't enter a match. */
+export function getPlayableDecks(): ArchonDeck[] {
+  return getAllDecks().filter((deck) => !bundleError(deck.cards));
+}
+
 export function saveOrUpdateDeck(deck: ArchonDeck): ArchonDeck[] {
+  const error = bundleError(deck.cards);
+  if (error) throw new Error(error);
   const data = loadRaw();
   const isPreset = PRESET_DECKS.some((p) => p.id === deck.id);
   if (isPreset) {
     data.presetOverrides[deck.id] = { name: deck.name, favorite: deck.favorite };
   } else {
     const idx = data.saved.findIndex((d) => d.id === deck.id);
+    recordSeenCards([...(data.saved[idx]?.cards ?? []), ...deck.cards]);
     if (idx >= 0) data.saved[idx] = { ...deck };
     else data.saved.unshift({ ...deck });
   }
@@ -90,6 +100,8 @@ export function toggleDeckFavorite(deckId: string): ArchonDeck[] {
 
 export function deleteSavedDeck(deckId: string): ArchonDeck[] {
   const data = loadRaw();
+  const previous = data.saved.find((deck) => deck.id === deckId);
+  if (previous) recordSeenCards(previous.cards);
   data.saved = data.saved.filter((d) => d.id !== deckId);
   saveRaw(data);
   return getAllDecks();

@@ -1,5 +1,9 @@
 import type { HouseId } from '../../shared/keyforge-cards.ts';
 import type { HousePod } from '../../shared/campaign-contracts.ts';
+import { DIS_SIN_LORDS_BUNDLE } from '../../shared/card-bundles.ts';
+
+// Keep the original shop identity so existing owners retain their purchase.
+export const DIS_LEGENDARY_POD_ID = 'pod-dis-pitlord';
 
 /**
  * All 23 Campaign House Pods:
@@ -10,8 +14,7 @@ import type { HousePod } from '../../shared/campaign-contracts.ts';
  * - Exactly 12 cards belonging to `pod.houseId`
  * - Creature count within [4, 8]
  * - Max 3 copies per card number
- * - Logos Time Bundle ('111' + '153') appears together (1 each) or neither
- * - Sanctum Four Horsemen ('246', '247', '248', '249') appears together (1 each) or none
+ * - Special bundles are either absent or complete, with one copy per member.
  */
 export const CAMPAIGN_PODS: readonly HousePod[] = [
   /* ==================== Chapter 1 Special Starter Pods (2) ==================== */
@@ -247,13 +250,13 @@ export const CAMPAIGN_PODS: readonly HousePod[] = [
     shopPrice: 220,
   },
   {
-    id: 'pod-dis-pitlord',
+    id: DIS_LEGENDARY_POD_ID,
     houseId: 'dis',
-    name: '冥府 · 深渊领主舱',
-    subtitle: '深渊巨兽 · 弦爪锁势 · 碎钥铁锤逆转',
+    name: '冥府 · 三宗罪审判舱',
+    subtitle: '深渊领主护阵，三位罪主收获时分别可摧毁力量为 1、2、3 的生物。',
     tier: 'legendary',
-    // 5 creatures: 086, 087, 093, 094, 100
-    cards: ['054', '059', '066', '069', '074', '075', '086', '087', '093', '094', '100', '105'],
+    // Seven creatures. Pitlord guards adjacent reapers; Arise! recovers them after a wipe.
+    cards: ['054', '059', '066', '075', '087', ...DIS_SIN_LORDS_BUNDLE, '093', '094', '100', '105'],
     unlockSource: 'shop',
     unlockStageId: '6-7',
     shopPrice: 440,

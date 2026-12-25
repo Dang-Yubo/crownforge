@@ -5,6 +5,92 @@ import assert from 'node:assert/strict';
 export default async function playthrough(play) {
   const button = (label) => play.page.getByRole('button', { name: new RegExp(label) });
 
+  await play.step('workshop-vault', async () => {
+    const { page } = play;
+    const key = 'crownforge:campaign:v1';
+    const read = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key);
+    await page.getByRole('heading', { name: 'CrownForge' }).waitFor({ timeout: 25_000 });
+    const previous = await read();
+    try {
+      // Isolate the 4-3 fixture from the fresh-save campaign journey below.
+      await page.evaluate((k) => {
+        const clearedStages = {};
+        for (let chapter = 1; chapter <= 4; chapter++) {
+          for (let i = 1; i <= (chapter === 4 ? 3 : 7); i++) {
+            clearedStages[`${chapter}-${i}`] = { stars: 3, bestTurns: 6, clears: 1 };
+          }
+        }
+        localStorage.setItem(k, JSON.stringify({
+          version: 1, crystalAmber: 60, clearedStages,
+          unlockedSystems: ['codex-lore', 'amber-workshop', 'arcade-hall', 'pod-tuner'],
+        }));
+      }, key);
+      await button('剧情模式').click();
+      const workshop = page.locator('[data-ui-action="ow-open-workshop"]');
+      const close = page.locator('[data-ui-part="ow-workshop-modal"] [data-ui-action="ow-modal-close"]');
+      const slots = page.locator('.vault-card');
+      const claim = page.locator('[data-ui-action="ow-claim-crate"]');
+      const openCodex = async () => {
+        await page.locator('[data-ui-action="ow-open-lore"]').click();
+        await page.locator('[data-codex-tab="cards"]').click();
+      };
+      const tile = n => page.locator(`.card-tile[data-card-number="${n}"]`);
+      const back = page.locator('[data-ui-action="codex-back"]');
+      await openCodex();
+      assert.equal(await page.locator('.card-tile').count(), 370);
+      await tile('110').click();
+      assert.ok(await page.locator('[data-ui-part="detail-art"]').isVisible());
+      await tile('002').click();
+      assert.equal(await page.locator('[data-ui-part="detail-art"]').getAttribute('src'), null);
+      assert.ok(await page.locator('[data-ui-part="detail-sealed"]').isVisible());
+      assert.equal(await tile('002').locator('.tile-rarity').textContent(), '★ 史诗');
+      await play.screenshot('codex-unseen');
+      await back.click();
+      await workshop.click();
+      await page.locator('[data-shop-tab="crate"]').click();
+      assert.deepEqual(await page.locator('.vault-odds span').allTextContents(), ['●普通 70%', '◆稀有 25%', '★史诗 5%']);
+      await page.locator('[data-ui-action="ow-buy-crate"]').click();
+      const paid = await read();
+      assert.equal(paid.crystalAmber, 0);
+      assert.deepEqual(paid.ownedBonusCards, []);
+      assert.equal(new Set(paid.pendingVaultCrate.cards).size, 3);
+      assert.equal(await slots.locator('.vault-front img').count(), 0);
+      await slots.first().hover();
+      await play.wait(600);
+      await play.screenshot('vault-backs');
+      await slots.first().click();
+      await close.click();
+      await openCodex();
+      for (const [i, number] of paid.pendingVaultCrate.cards.entries()) {
+        await tile(number).click();
+        assert.equal(await page.locator('[data-ui-part="detail-art"]').isVisible(), i === 0);
+      }
+      await back.click();
+      await workshop.click();
+      assert.equal(await slots.locator('.vault-front img').count(), 1);
+      assert.ok(await claim.isHidden());
+      await slots.nth(1).click();
+      await slots.nth(2).click();
+      await claim.waitFor({ state: 'visible' });
+      assert.ok(await claim.isDisabled());
+      await slots.nth(1).click();
+      await slots.locator('.vault-front img').evaluateAll((imgs) => Promise.all(imgs.map((img) => img.decode())));
+      await play.screenshot('vault-choice');
+      await claim.click();
+      const received = await read();
+      assert.deepEqual(received.ownedBonusCards, [paid.pendingVaultCrate.cards[1]]);
+      assert.deepEqual(received.seenCardNumbers.sort(), [...paid.pendingVaultCrate.cards].sort());
+      assert.equal(received.pendingVaultCrate, undefined);
+      await close.click();
+      await page.locator('[data-ui-action="ow-back-menu"]').click();
+    } finally {
+      await page.evaluate(({ key, previous }) => {
+        if (previous === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, JSON.stringify(previous));
+      }, { key, previous });
+    }
+  });
+
   await play.step('campaign-atlas', async () => {
     const page = play.page;
     const screen = page.locator('[data-screen="overworld"]:not([hidden])');
@@ -172,7 +258,7 @@ export default async function playthrough(play) {
     // Verify 1-1 starts with CENTER-SCREEN blocking tutorial modal explaining Amber & Crown Shards!
     const tutModal = play.page.locator('[data-ui-part="tutorial-modal"]:not([hidden])');
     await tutModal.waitFor({ timeout: 5_000 });
-    assert.equal(await play.page.locator('[data-ui-part="battle-star-goals"]:not([hidden]) .battle-star-chip').count(), 3);
+    assert.equal(await play.page.locator('[data-ui-part="battle-star-goals"]:not([hidden]) .bsg-star').count(), 3);
     await play.screenshot('tutorial-1-1-center-modal-welcome');
 
     // Click CTA on Step 0 (Win goal) -> immediately opens Step 1 center modal showcasing #139 书顿博士 card!

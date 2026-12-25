@@ -881,7 +881,7 @@
   flex-shrink: 0;
 }
 
-.tile-num {
+.tile-house {
   color: #cfa968;
   font-size: 11px;
   font-weight: 700;
@@ -957,11 +957,107 @@
   display: none;
 }
 
-.tile-effect {
+.tile-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #b9b8ce;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.tile-lock[hidden] {
+  display: none;
+}
+
+/* Unknown entries occupy their original slots, with no face or rules behind the seal. */
+.card-tile.is-undiscovered {
+  background:
+    repeating-linear-gradient(135deg, #aec8ff05 0 1px, transparent 1px 7px),
+    linear-gradient(145deg, #25263a, #151525 80%);
+  border-color: #655164;
+  box-shadow: inset 0 1px 0 #ffffff0e, 0 2px 5px #1305127a;
+}
+
+.card-tile.is-undiscovered:hover,
+.card-tile.is-undiscovered.selected {
+  background: linear-gradient(145deg, #353858, #1c1b32);
+  border-color: #efc373;
+  box-shadow: inset 0 0 12px #ffc85a15, 0 0 10px #ffc85a42;
+}
+
+.is-undiscovered .tile-type {
+  background: #ffffff12;
+  color: #ded9e7;
+}
+
+.is-undiscovered .tile-house {
+  color: #b9b8ce;
+}
+
+.kf-sealed {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  background: radial-gradient(ellipse, #61518244, transparent 70%);
+}
+
+.kf-sealed[hidden] { display: none; }
+
+.kf-sealed-back {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
+.kf-sealed-back img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: saturate(.55) brightness(.8);
+}
+
+.kf-seal-lock,
+.tile-lock::before {
+  content: "";
+  display: inline-block;
+  background: currentColor;
+  mask: url("images/codex-lock.svg") center / contain no-repeat;
+}
+
+.kf-seal-lock {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 17%;
+  height: 14%;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(150deg, #fff3bd, #edb650);
+}
+
+.tile-lock::before {
+  width: 11px;
+  height: 12px;
+}
+
+.kf-sealed strong {
+  color: #f4d08c;
+  letter-spacing: .18em;
+  font-size: 17px;
+}
+
+.kf-sealed p {
   margin: 0;
-  color: #e6d2b0;
-  font-size: 12px;
-  line-height: 1.45;
+  max-width: 280px;
+  color: #d3b996;
+  font: 12px/1.6 "PingFang SC", system-ui, sans-serif;
 }
 
 /* Right Detail Showcase (Original High-Res KeyForge Card Art) */
@@ -2781,26 +2877,21 @@
   line-height: 1;
 }
 
-.dl-row-rarity.rarity-common {
-  color: #dcd4c4;
-  font-size: 9px;
+[data-rarity="普通"] { --fx-tier-color: #dce6fa; }
+[data-rarity="稀有"] { --fx-tier-color: #46dfff; }
+[data-rarity="史诗"] { --fx-tier-color: #cc8aff; }
+[data-rarity="传说"] { --fx-tier-color: #ffce77; }
+
+.dl-row-rarity,
+.tile-rarity,
+.kf-head-sub [data-rarity] {
+  color: var(--fx-tier-color);
+  font-weight: 700;
 }
 
-.dl-row-rarity.rarity-uncommon {
-  color: #79d4e8;
-  font-size: 11px;
-}
-
-.dl-row-rarity.rarity-rare {
-  color: #f6c445;
-  font-size: 12px;
-}
-
-.dl-row-rarity.rarity-special {
-  color: #ff8ef0;
-  font-size: 13px;
-  font-weight: 800;
-}
+.dl-row-rarity[data-rarity="普通"] { font-size: 9px; }
+.dl-row-rarity[data-rarity="史诗"] { font-size: 14px; }
+.dl-row-rarity[data-rarity="传说"] { font-size: 16px; text-shadow: 0 0 8px #ffbb4e; }
 
 .dl-row-name {
   flex: 1;
@@ -7925,6 +8016,22 @@
   flex-wrap: wrap;
 }
 
+.ow-house-filter-bar .filter-pill.is-house-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 30px;
+  padding: 3px;
+}
+
+.ow-filter-house-ico {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  display: block;
+}
+
 .ow-pods-grid,
 .ow-relics-grid,
 .ow-arcade-grid {
@@ -8057,6 +8164,11 @@
 }
 
 /* Pod Tuner */
+.ow-tuner-body {
+  overflow: hidden;
+  padding-right: 0;
+}
+
 .ow-tuner-locked {
   padding: 28px 20px;
   text-align: center;
@@ -8076,7 +8188,7 @@
 .ow-tuner-workspace {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   flex: 1;
   min-height: 0;
 }
@@ -8085,8 +8197,31 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.ow-tuner-selector {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+  flex: 1;
+}
+
+.ow-tuner-house-bar .filter-pill.is-house-icon:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+  filter: grayscale(0.75);
+}
+
+.ow-tuner-divider {
+  width: 1px;
+  height: 22px;
+  background: rgb(224 172 72 / 34%);
+  flex-shrink: 0;
 }
 
 .ow-tuner-pod-strip {
@@ -8100,19 +8235,140 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
 }
 
-.ow-tuner-status {
-  margin: 0;
+.ow-tuner-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 1px solid rgb(224 172 72 / 32%);
+  background: rgb(24 10 7 / 82%);
   font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
-  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.ow-tuner-bar.is-invalid {
+  border-color: rgb(242 118 96 / 64%);
+  background: rgb(52 14 10 / 88%);
+}
+
+.ow-tuner-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
   font-weight: 800;
   color: #ffe38e;
 }
 
+.ow-tuner-state-ok {
+  color: #9bf2a9;
+}
+
+.ow-tuner-state-err {
+  color: #ff9c8a;
+}
+
+.ow-tuner-chip {
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid rgb(224 172 72 / 32%);
+  background: rgb(42 18 11 / 85%);
+  color: #ecd1a2;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.ow-tuner-help-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.ow-tuner-help-btn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgb(232 186 88 / 68%);
+  background: rgb(52 22 12 / 92%);
+  color: #ffe59c;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: help;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.ow-tuner-help-btn:hover,
+.ow-tuner-help-btn:focus-visible {
+  border-color: #fff0ad;
+  background: rgb(92 36 18 / 96%);
+}
+
+.ow-tuner-rules-tip {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  width: 248px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  border: 1.5px solid #f4c864;
+  background: linear-gradient(180deg, #3b170d 0%, #1c0905 100%);
+  box-shadow: 0 14px 32px rgb(0 0 0 / 85%), 0 0 18px rgb(245 196 76 / 26%);
+  color: #f6e1bc;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: left;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-4px);
+  transition: opacity 0.14s ease, transform 0.14s ease, visibility 0.14s ease;
+}
+
+.ow-tuner-help-wrap:hover .ow-tuner-rules-tip,
+.ow-tuner-help-wrap:focus-within .ow-tuner-rules-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.ow-tuner-rules-tip strong {
+  display: block;
+  margin-bottom: 6px;
+  color: #ffe69a;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.ow-tuner-rules-tip ul {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ow-tuner-rules-tip b {
+  color: #fff2c4;
+}
+
 .ow-tuner-cols {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 244px;
   gap: 12px;
   flex: 1;
   min-height: 0;
@@ -8121,20 +8377,91 @@
 .ow-tuner-col {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
   min-height: 0;
+  overflow: hidden;
   padding: 10px;
   border-radius: 10px;
   border: 1px solid rgb(224 172 72 / 38%);
   background: rgb(20 8 5 / 78%);
 }
 
+.ow-tuner-col-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ow-tuner-col-hint {
+  color: #bf9d6a;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ow-tuner-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgb(224 172 72 / 22%);
+  flex-shrink: 0;
+}
+
+.ow-tuner-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.ow-tf-pill {
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid rgb(206 154 62 / 34%);
+  background: rgb(32 13 8 / 86%);
+  color: #dfc395;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+
+.ow-tf-pill[data-rarity] {
+  color: var(--fx-tier-color);
+}
+
+.ow-tf-pill:hover {
+  border-color: #f4c864;
+  background: rgb(60 22 14 / 92%);
+}
+
+.ow-tf-pill.active {
+  border-color: #ffe28c;
+  background: linear-gradient(180deg, #b87720 0%, #7d470e 100%);
+  color: #fff8de;
+}
+
+.ow-tuner-empty {
+  margin: 24px auto;
+  color: #b8986c;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  text-align: center;
+}
+
 .ow-tuner-list {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  max-height: 360px;
+  padding-right: 4px;
 }
 
 .ow-tuner-row {
@@ -8144,106 +8471,717 @@
   gap: 8px;
   padding: 6px 9px;
   border-radius: 8px;
-  border: 1px solid rgb(212 162 72 / 36%);
+  border: 1px solid rgb(212 162 72 / 34%);
   background: rgb(42 18 10 / 90%);
   color: #fff2cc;
   font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
-  font-size: 12px;
+  font-size: 12.5px;
   cursor: pointer;
   text-align: left;
+  flex-shrink: 0;
+  transition: border-color 0.12s ease, background 0.12s ease;
 }
 
-.ow-tuner-row:hover {
+.ow-tuner-row:hover:not(.is-disabled),
+.ow-tuner-row.is-previewing {
   border-color: #ffe384;
   background: rgb(74 26 16 / 94%);
 }
 
+.ow-tuner-row.is-disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+
+.ow-tuner-row.is-disabled:hover {
+  border-color: rgb(232 186 92 / 64%);
+  background: rgb(56 22 13 / 92%);
+}
+
 .ow-tuner-row.is-bonus {
-  border-color: #7eeeff;
+  border-color: rgb(110 226 255 / 62%);
 }
 
-/* Vault Crate Reveal */
-.ow-crate-stage {
+.ow-tuner-row-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.ow-tuner-card-name {
+  font-weight: 700;
+  color: #fff4d4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ow-tuner-row-right {
+  flex-shrink: 0;
+  color: #e6c68a;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.ow-tuner-preview {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-}
-
-.ow-crate-hero {
-  display: flex;
   align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  padding: 16px;
-  border-radius: 12px;
-  border: 1.5px solid #e4b456;
-  background: linear-gradient(180deg, #4b1d12 0%, #260d07 100%);
-}
-
-.ow-crate-icon {
-  width: 56px;
-  height: 56px;
-  object-fit: contain;
-}
-
-.ow-crate-copy {
-  flex: 1;
-  min-width: 220px;
-  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
-}
-
-.ow-crate-copy h4 {
-  margin: 0 0 4px;
-  font-size: 17px;
-  color: #fff4ce;
-}
-
-.ow-crate-copy p {
-  margin: 0;
-  font-size: 12.5px;
-  color: #e6c68f;
-}
-
-.ow-crate-reveal {
-  display: flex;
-  align-items: flex-start;
   justify-content: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  min-height: 220px;
-  padding: 14px;
-  border-radius: 12px;
-  border: 1px solid rgb(224 172 72 / 35%);
-  background: rgb(18 7 5 / 78%);
-}
-
-.ow-crate-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  width: 160px;
+  gap: 8px;
+  min-height: 0;
+  padding: 12px 10px;
+  border-radius: 10px;
+  border: 1px solid rgb(224 172 72 / 38%);
+  background: rgb(20 8 5 / 78%);
   font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
   text-align: center;
 }
 
-.ow-crate-card img {
-  width: 148px;
-  height: 206px;
+.ow-tuner-preview-img {
+  width: 100%;
+  max-width: 218px;
+  max-height: calc(100% - 48px);
+  height: auto;
+  object-fit: contain;
   border-radius: 10px;
-  object-fit: cover;
-  border: 2px solid #ffe284;
-  box-shadow: 0 10px 24px rgb(0 0 0 / 82%), 0 0 14px rgb(255 204 72 / 36%);
+  border: 1.5px solid rgb(242 198 96 / 55%);
+  box-shadow: 0 12px 26px rgb(0 0 0 / 78%);
+  display: block;
 }
 
-.ow-crate-card strong {
-  font-size: 13px;
-  color: #fff4d0;
+.ow-tuner-preview-name {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #ffe89e;
 }
 
-.ow-crate-card span {
+.ow-tuner-preview-sub {
   font-size: 11px;
-  color: #dfc088;
+  color: #c8a875;
+}
+
+/* Workshop vault — the brass frame stays still while the cards move inside it. */
+.ow-crate-view {
+  padding: 0;
+}
+
+.ow-crate-stage {
+  position: relative;
+  overflow: hidden;
+  flex: 1 0 390px;
+  min-height: 390px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  border: 1px solid #bd8844;
+  border-radius: 12px;
+  background: #100f23;
+  box-shadow: 0 3px 14px #0c0306;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  text-align: center;
+}
+
+.ow-crate-stage [hidden] {
+  display: none;
+}
+
+.vault-sky,
+.vault-motes,
+.vault-lift,
+.vault-flip,
+.vault-back,
+.vault-engraving,
+.vault-front,
+.vault-front img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.vault-motes {
+  background:
+    radial-gradient(circle at 15% 81%, #ffde8d 0 1px, #ffc05955 2px, transparent 5px),
+    radial-gradient(circle at 62% 26%, #fffcc4 0 1px, #fa914655 2px, transparent 6px),
+    radial-gradient(circle at 77% 48%, #d9f5ff 0 1px, transparent 2px);
+  background-size: 239px 143px, 309px 195px, 193px 135px;
+  animation: vaultDust 6s linear infinite;
+}
+
+.vault-heading {
+  position: relative;
+  z-index: 2;
+  padding: 16px 16px 0;
+  text-shadow: 0 2px 5px #090514;
+}
+
+.vault-heading h4 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: 0 0 6px;
+  color: #ffe7a1;
+  font: 900 27px/1.2 "Songti SC", "STSong", "Noto Serif SC", serif;
+  letter-spacing: 0.18em;
+  text-shadow: 0 2px 2px #3c1907, 0 0 20px #ffaf4280;
+}
+
+.vault-heading h4::before,
+.vault-heading h4::after {
+  content: "✦";
+  width: 96px;
+  font-size: 17px;
+  text-align: right;
+  letter-spacing: 0;
+  background: linear-gradient(90deg, transparent, #f7c36d) left center / 76% 1px no-repeat;
+}
+
+.vault-heading h4::after {
+  transform: scaleX(-1);
+}
+
+.vault-heading p {
+  margin: 0;
+  color: #f2dcb8;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.vault-table,
+.ow-crate-reveal {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  gap: 4.8%;
+}
+
+.vault-table {
+  flex: 1;
+  min-height: 0;
+  padding: 21px 0 30px;
+  container-type: size;
+}
+
+.vault-rays {
+  position: absolute;
+  width: 76%;
+  height: auto;
+  opacity: 0.18;
+  mix-blend-mode: screen;
+  animation: vaultSpin 65s linear infinite;
+  pointer-events: none;
+}
+
+.is-preview .vault-rays,
+.is-reward .vault-rays {
+  opacity: 0.45;
+}
+
+.vault-table:has(.is-dealing)::before {
+  content: "";
+  position: absolute;
+  inset: -12% 0;
+  background: radial-gradient(ellipse, #fff9cf 0%, #ffb84a99 22%, transparent 65%);
+  animation: vaultBurst .94s ease-out both;
+  pointer-events: none;
+}
+
+.is-reward:has(.vault-card[data-rarity="史诗"]) .vault-rays {
+  filter: hue-rotate(238deg) saturate(1.65);
+}
+
+.vault-card {
+  --fx-vault-from: 0%;
+  --fx-vault-tilt: 0deg;
+  --fx-vault-delay: 0s;
+  position: relative;
+  flex: none;
+  width: min(26%, clamp(128px, 70vh - 311px, 252px));
+  width: min(26%, 70cqh, 252px);
+  aspect-ratio: 50 / 71;
+  padding: 0;
+  border: 0;
+  border-radius: 6% / 4.23%;
+  background: none;
+  color: var(--fx-tier-color, #f6cb79);
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.vault-card:first-child:not(:only-child) {
+  --fx-vault-from: 119%;
+  --fx-vault-tilt: -19deg;
+  --fx-vault-delay: 0.08s;
+}
+
+.vault-card:last-child:not(:only-child) {
+  --fx-vault-from: -119%;
+  --fx-vault-tilt: 19deg;
+  --fx-vault-delay: 0.17s;
+}
+
+.vault-card:disabled,
+.vault-card.is-revealed {
+  cursor: default;
+}
+
+.vault-card:focus-visible {
+  outline: 2px solid #fff9e1;
+}
+
+.vault-card.is-dealing {
+  animation: vaultDeal 0.86s cubic-bezier(.22,.75,.2,1) var(--fx-vault-delay) backwards;
+}
+
+.vault-lift,
+.vault-flip {
+  border-radius: inherit;
+}
+
+.vault-lift {
+  box-shadow: 0 14px 24px #040311cf, 0 3px 5px #090418;
+  transition: transform .23s ease, box-shadow .23s ease;
+}
+
+.vault-card:not(.is-revealed):is(:hover, :focus-visible) .vault-lift[data-symbol]::before {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  margin-top: 4px;
+  content: attr(data-symbol);
+  font-size: 19px;
+  line-height: 1;
+  text-shadow: 0 0 9px currentColor, 0 0 18px currentColor;
+}
+
+.vault-flip {
+  overflow: hidden;
+  background: #0d1328;
+}
+
+.vault-emblem {
+  position: absolute;
+  left: 34.5%;
+  top: 50%;
+  width: 31%;
+  height: 22%;
+  object-fit: contain;
+  transform: translateY(-50%);
+  filter: drop-shadow(0 2px 6px #000);
+}
+
+.vault-front,
+.is-revealed .vault-back,
+.vault-caption,
+.vault-mark {
+  display: none;
+}
+
+.is-revealed .vault-front,
+.is-flipping .vault-back {
+  display: block;
+}
+
+.vault-front img {
+  object-fit: contain;
+}
+
+.vault-flip::after {
+  content: "";
+  position: absolute;
+  inset: -15% -40%;
+  background: linear-gradient(115deg, transparent 36%, #fff6c74a 47%, #fffde4ac 50%, #fff6c72b 54%, transparent 64%);
+  transform: translateX(-85%);
+  mix-blend-mode: screen;
+}
+
+.is-preview .vault-card {
+  transform: translateX(0) scale(.89);
+}
+
+.is-preview .vault-card:first-child {
+  transform: translate(56%, 7%) rotate(-16deg) scale(.79);
+}
+
+.is-preview .vault-card:last-child {
+  transform: translate(-56%, 7%) rotate(16deg) scale(.79);
+}
+
+.is-preview .vault-card:nth-child(2) {
+  z-index: 1;
+}
+
+.is-preview .vault-card:nth-child(2) .vault-lift {
+  box-shadow: 0 10px 36px #070311, 0 0 30px #ffb33870;
+  animation: vaultFloat 4s ease-in-out infinite;
+}
+
+.is-preview .vault-card:nth-child(2) .vault-flip::after {
+  animation: vaultSweep 4s ease-in-out infinite;
+}
+
+.vault-card:not(:disabled):not(.is-revealed):is(:hover, :focus-visible) .vault-lift,
+.is-choosing .vault-card:is(:hover, :focus-visible) .vault-lift,
+.vault-card.is-flipping .vault-lift,
+.vault-card.is-selected .vault-lift,
+.is-reward .vault-lift {
+  transform: translateY(-6px) scale(1.025);
+  box-shadow: 0 0 0 2px #fff, 0 0 5px 4px currentColor, 0 0 21px 5px currentColor, 0 12px 36px #080410;
+}
+
+.vault-card:not(:disabled):not(.is-revealed):is(:hover, :focus-visible) .vault-flip::after,
+.vault-card.is-dealing .vault-flip::after {
+  animation: vaultSweep 1.55s ease-out;
+}
+
+.vault-card.is-flipping .vault-flip {
+  animation: vaultFlip .74s ease-in-out both;
+  box-shadow: 0 0 0 2px #fff, 0 0 12px 5px currentColor;
+}
+
+.vault-card.is-flipping .vault-lift {
+  transform: none;
+  box-shadow: none;
+  transition: none;
+}
+
+.is-flipping .vault-back { animation: vaultConceal .74s steps(1) both; }
+.is-flipping .vault-front {
+  transform: scaleX(-1);
+  animation: vaultReveal .74s steps(1) both;
+}
+.is-flipping .vault-flip::after { animation: vaultSweep .86s .26s ease-out; }
+
+.vault-flare {
+  position: absolute;
+  inset: -12%;
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(ellipse, currentColor 18%, transparent 68%);
+}
+
+.vault-flare::before,
+.vault-flare::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: -95px -100px 1px 1px currentColor, 77px 115px 2px 1px currentColor,
+    102px 4px 1px currentColor, -100px 43px 2px 1px currentColor, -14px -154px 2px 1px #fff,
+    83px -128px 2px 1px currentColor, -62px 130px 2px 1px currentColor, 14px 145px 1px #fff;
+}
+
+.vault-flare::after {
+  transform: rotate(37deg);
+}
+
+.is-flipping .vault-flare,
+.is-reward .vault-flare {
+  animation: vaultBurst .72s .1s ease-out;
+}
+
+.is-flipping .vault-lift::after,
+.is-reward .vault-lift::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border: 2px solid currentColor;
+  border-radius: inherit;
+  box-shadow: 0 0 16px currentColor, inset 0 0 14px currentColor;
+  opacity: 0;
+  animation: vaultRipple .46s .27s ease-out;
+}
+
+.is-revealed .vault-caption {
+  position: absolute;
+  display: block;
+  top: 100%;
+  margin-top: 6px;
+  width: 100%;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-shadow: 0 1px 4px #000;
+}
+
+.is-flipping .vault-caption {
+  animation: vaultReveal .74s steps(1) both;
+}
+
+.is-choosing .vault-card {
+  cursor: pointer;
+}
+
+.is-selected .vault-mark {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  right: -10px;
+  top: -10px;
+  width: 31px;
+  height: 31px;
+  background: linear-gradient(#fff5b0, #ffb525);
+  color: #461f04;
+  border: 2px solid #fff3be;
+  border-radius: 50%;
+  box-shadow: 0 2px 5px #20090b, 0 0 14px #ffbf45;
+  font-size: 21px;
+  font-weight: 900;
+}
+
+.vault-card[data-rarity="史诗"] .vault-mark {
+  background: linear-gradient(#e4bcff, #a358f9);
+  color: #300756;
+  border-color: #f4dcff;
+  box-shadow: 0 0 14px #b65aff;
+}
+
+.is-reward .vault-card {
+  animation: vaultCollect .74s ease-out;
+}
+
+.vault-actions {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  margin: 4px 0 13px;
+}
+
+.vault-cta {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-width: 202px;
+  min-height: 44px;
+  padding: 7px 26px;
+  border-radius: 11px;
+  border: 2px solid #ffe08e;
+  background: linear-gradient(180deg, #fff0a5, #ffcb60 34%, #eca438 56%, #d97f19 94%, #ffcb61);
+  box-shadow: inset 0 0 0 1px #994511, 0 0 0 2px #4b210e, 0 4px 0 #7b3f14, 0 6px 17px #070514, 0 0 22px #ffb62955;
+  color: #3b1805;
+  font: 900 16px/1.35 "PingFang SC", system-ui, sans-serif;
+  text-shadow: 0 1px 0 #ffdf83;
+  cursor: pointer;
+  transition: transform .16s ease, filter .16s ease;
+}
+
+.vault-cta:not(:disabled):hover {
+  transform: translateY(-2px);
+  filter: brightness(1.12);
+}
+
+.vault-cta:not(:disabled):active {
+  transform: translateY(2px);
+}
+
+.vault-cta:disabled {
+  cursor: default;
+  border-color: #92794f;
+  color: #c6b28c;
+  background: linear-gradient(#413345, #211a2b);
+  box-shadow: inset 0 0 0 2px #130f1a, 0 4px 9px #0a0514;
+  text-shadow: 0 1px 3px #070414;
+}
+
+.vault-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 12px;
+  border-left: 1px solid #793a1c7a;
+}
+
+.vault-cost img {
+  width: 20px;
+  height: 20px;
+  filter: drop-shadow(0 1px 2px #532908);
+}
+
+.vault-progress {
+  color: #ffe3a2;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-shadow: 0 0 12px #ffb85180;
+}
+
+.vault-progress::before,
+.vault-progress::after {
+  content: "✦";
+  margin: 0 14px;
+  color: #d59b4f;
+}
+
+.vault-legend,
+.vault-houses,
+.vault-odds,
+.vault-odds span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.vault-legend {
+  position: relative;
+  width: 100%;
+  min-height: 43px;
+  flex-wrap: wrap;
+  gap: 4px 5%;
+  border-top: 1px solid #af875d66;
+  background: #080715ad;
+  color: #d9c8b2;
+  font-size: 12.5px;
+}
+
+.vault-houses img {
+  width: 23px;
+  height: 23px;
+  object-fit: contain;
+  pointer-events: auto;
+}
+
+.vault-odds span {
+  gap: 6px;
+  color: var(--fx-tier-color);
+  font-weight: 700;
+}
+
+.vault-odds b {
+  font-size: 1.18em;
+  line-height: 1;
+  text-shadow: 0 0 7px currentColor;
+}
+
+@keyframes vaultFloat {
+  0%, 100% { transform: translateY(-1%); }
+  50% { transform: translateY(-4%); }
+}
+
+@keyframes vaultSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes vaultDust {
+  0%, 100% { opacity: 0; }
+  45%, 64% { opacity: 1; }
+  100% { transform: translateY(-13%); }
+}
+
+@keyframes vaultDeal {
+  0% { transform: translate(var(--fx-vault-from), 10%) rotate(var(--fx-vault-tilt)) scale(.4); opacity: 0; }
+  24% { transform: translate(var(--fx-vault-from), -4%) rotate(var(--fx-vault-tilt)) scale(.82); opacity: 1; }
+  76% { transform: translateY(-3%) rotate(2deg) scale(1.04); }
+  100% { transform: none; }
+}
+
+@keyframes vaultFlip {
+  0% { transform: perspective(850px) translateY(0) rotate(-1deg) rotateY(0deg) scale(1); }
+  16% { transform: perspective(850px) translateY(-1%) rotate(-3deg) rotateY(-14deg) scale(1.03); animation-timing-function: ease-in; }
+  44% { transform: perspective(850px) translateY(0) rotate(4deg) rotateY(90deg) scale(.96); animation-timing-function: ease-out; }
+  77% { transform: perspective(850px) translateY(-1%) rotate(1deg) rotateY(191deg) scale(1.03); }
+  100% { transform: perspective(850px) translateY(0) rotate(0deg) rotateY(180deg) scale(1); }
+}
+
+@keyframes vaultConceal {
+  0% { opacity: 1; }
+  44%, 100% { opacity: 0; }
+}
+
+@keyframes vaultReveal {
+  0% { opacity: 0; }
+  44%, 100% { opacity: 1; }
+}
+
+@keyframes vaultSweep {
+  0% { transform: translateX(-85%); }
+  52%, 100% { transform: translateX(85%); }
+}
+
+@keyframes vaultBurst {
+  0% { transform: scale(.3); opacity: 0; }
+  35% { opacity: .98; }
+  100% { transform: scale(1.72); opacity: 0; }
+}
+
+@keyframes vaultRipple {
+  0% { transform: scale(.87); opacity: 0; }
+  28% { opacity: .94; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+
+@keyframes vaultCollect {
+  0% { transform: scale(.62); opacity: .3; }
+  55% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+@media (max-height: 660px), (max-width: 820px) {
+  .vault-heading { padding-top: 10px; }
+  .vault-heading h4 { font-size: 21px; margin-bottom: 3px; }
+  .vault-heading p { font-size: 12px; }
+  .vault-legend { min-height: 36px; font-size: 11px; }
+  .vault-actions { min-height: 39px; margin-bottom: 9px; }
+  .vault-cta { min-height: 36px; padding: 5px 14px; font-size: 14px; }
+  .vault-houses, .vault-odds { gap: 7px; }
+  .vault-houses img { width: 19px; height: 19px; }
+}
+
+@media (max-width: 720px) {
+  [data-ui-part="ow-workshop-modal"] { padding: 6px; }
+  [data-ui-part="ow-workshop-modal"] .ow-meta-box { width: 98%; height: 98%; padding: 7px; }
+  [data-ui-part="ow-workshop-modal"] .ow-meta-well { padding: 10px; }
+  [data-ui-part="ow-workshop-modal"] .dl-header { flex-wrap: wrap; gap: 6px; }
+  [data-ui-part="ow-workshop-modal"] .dl-title { font-size: 16px; }
+  [data-ui-part="ow-workshop-modal"] .ow-workshop-bust-ring { width: 36px; height: 36px; }
+  [data-ui-part="ow-workshop-modal"] .ow-modal-tabs { order: 1; width: 100%; justify-content: center; }
+  [data-ui-part="ow-workshop-modal"] .filter-pill { padding: 5px; font-size: 11px; }
+  .vault-heading h4::before, .vault-heading h4::after { width: 46px; }
+  .vault-legend { padding: 7px 0; }
+  .vault-odds { gap: 8px; flex-wrap: wrap; }
+  .vault-odds span { gap: 3px; }
+  .is-revealed .vault-caption { font-size: 10px; letter-spacing: 0; }
+  .is-selected .vault-mark { width: 21px; height: 21px; font-size: 14px; }
+}
+
+@media (max-width: 540px) and (min-height: 720px) {
+  .ow-crate-stage:not(.is-preview) .ow-crate-reveal {
+    flex-wrap: wrap;
+    gap: 42px 6%;
+  }
+
+  .vault-card { width: min(41%, 35cqh - 16px); }
+  .is-preview .vault-card { width: min(42%, 60cqh); }
+  .is-reward .vault-card { width: min(74%, 65cqh); }
+  .vault-card:last-child:not(:only-child) { --fx-vault-from: 0%; }
+  .vault-rays { width: 150%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ow-crate-stage *,
+  .ow-crate-stage *::before,
+  .ow-crate-stage *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /* ---------- 7. Battle Campaign HUD: Crown Goal, Ch1 Spotlight Coach, Boss Banner & 12 Minigames ---------- */
@@ -9523,9 +10461,6 @@
   font-weight: 900;
   color: #e8c6ff;
   text-shadow: 0 0 14px rgb(196 132 255 / 90%), 0 2px 6px rgb(0 0 0 / 85%);
-  pointer-events: none;
-}
-  text-shadow: 0 0 12px #a454ff;
   pointer-events: none;
 }
 
@@ -11609,8 +12544,14 @@
   transform: scale(1.04);
 }
 
-.ow-meta-overlay .is-unlock-spotlight {
+.ow-meta-overlay .is-unlock-spotlight,
+.codex-frame .is-unlock-spotlight {
   z-index: 68;
+}
+
+.ow-meta-body .is-unlock-spotlight {
+  transform: none;
+  border-radius: 8px;
 }
 
 .is-unlock-burst {
@@ -11639,7 +12580,9 @@
   opacity: 0.34;
 }
 
-.ow-meta-overlay.has-unlock-spotlight {
+.ow-meta-overlay.has-unlock-spotlight,
+.codex-frame.has-unlock-spotlight {
+  position: relative;
   z-index: 68;
 }
 

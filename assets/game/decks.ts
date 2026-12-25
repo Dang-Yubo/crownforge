@@ -1,8 +1,7 @@
 import { KEYFORGE_CARDS, type HouseId, type KeyforgeCard } from '../shared/keyforge-cards.ts';
+import { bundleError, CARD_BUNDLES, getCardBundle } from '../shared/card-bundles.ts';
 
-/** Special bundled card groups enforced across random generation & custom deck building. */
-export const LOGOS_TIME_BUNDLE = ['111', '153'] as const; // 穿越自助 + 时间旅行者 (max 1 each, must appear together)
-export const SANCTUM_HORSEMEN_BUNDLE = ['246', '247', '248', '249'] as const; // 四天启骑士 (max 1 each, must appear together)
+export { LOGOS_TIME_BUNDLE, SANCTUM_HORSEMEN_BUNDLE, DIS_SIN_LORDS_BUNDLE } from '../shared/card-bundles.ts';
 
 const ALL_HOUSE_IDS: readonly HouseId[] = ['brobnar', 'dis', 'logos', 'mars', 'sanctum', 'shadows', 'untamed'];
 
@@ -113,33 +112,40 @@ export function validateHousePod(houseId: HouseId, cardNumbers: readonly string[
     }
   }
 
-  // Logos Time Traveler + Help from Future Self bundle rule
-  if (houseId === 'logos') {
-    const c111 = counts['111'] ?? 0;
-    const c153 = counts['153'] ?? 0;
-    if (c111 > 1 || c153 > 1) {
-      errors.push('「穿越自助」与「时间旅行者」在套牌中最多各 1 张');
-    } else if ((c111 > 0) !== (c153 > 0)) {
-      errors.push('「穿越自助」与「时间旅行者」必须捆绑同时出现');
-    }
-  }
-
-  // Sanctum Four Horsemen bundle rule
-  if (houseId === 'sanctum') {
-    const hCounts = SANCTUM_HORSEMEN_BUNDLE.map((n) => counts[n] ?? 0);
-    const anyPresent = hCounts.some((c) => c > 0);
-    const allExactlyOne = hCounts.every((c) => c === 1);
-    if (anyPresent && !allExactlyOne) {
-      errors.push('圣堂「四天启骑士」（死亡/饥荒/瘟疫/战争）须全部一同出现且各 1 张');
-    }
-  }
+  const invalidBundle = bundleError(cardNumbers);
+  if (invalidBundle) errors.push(invalidBundle);
 
   return { ok: errors.length === 0, errors, creatureCount: creatures, totalCount: cardNumbers.length };
 }
 
+export function canAddPodCard(cards: readonly string[], number: string, maxOwnedCopy = 3): boolean {
+  const bundle = getCardBundle(number);
+  if (bundle) {
+    return maxOwnedCopy >= 1 && cards.length + bundle.cards.length <= 12 && !bundle.cards.some((n) => cards.includes(n));
+  }
+  const cap = Math.max(0, Math.min(3, maxOwnedCopy));
+  return cards.length < 12 && cards.filter((n) => n === number).length < cap;
+}
+
+/** Both editors treat a bundle as a single operation, including removal from old partial lists. */
+export function editPodCard(cards: string[], number: string, op: 'add' | 'remove', maxOwnedCopy = 3): void {
+  const bundle = getCardBundle(number);
+  if (op === 'add') {
+    if (!canAddPodCard(cards, number, maxOwnedCopy)) return;
+    cards.push(...(bundle?.cards ?? [number]));
+  } else if (bundle) {
+    for (let i = cards.length - 1; i >= 0; i--) {
+      if (bundle.cards.includes(cards[i]!)) cards.splice(i, 1);
+    }
+  } else {
+    const index = cards.indexOf(number);
+    if (index >= 0) cards.splice(index, 1);
+  }
+  cards.sort();
+}
+
 /** Generates a 100% rule-compliant random 12-card pod for a single House. */
-export function generateRandomHousePod(houseId: HouseId): string[] {
-  const pool = [...PLAYABLE_HOUSE_POOL[houseId]];
+export function generateRandomHousePod(houseId: HouseId, random = Math.random): string[] {
   const result: string[] = [];
   const counts: Record<string, number> = {};
 
@@ -148,33 +154,21 @@ export function generateRandomHousePod(houseId: HouseId): string[] {
     counts[num] = (counts[num] ?? 0) + 1;
   };
 
-  // Decide whether special bundle appears (30% chance when Logos or Sanctum is selected)
-  const bundleSet = new Set<string>();
-  if (houseId === 'logos') {
-    bundleSet.add('111');
-    bundleSet.add('153');
-    if (Math.random() < 0.35) {
-      add('111');
-      add('153');
-    }
-  } else if (houseId === 'sanctum') {
-    for (const n of SANCTUM_HORSEMEN_BUNDLE) bundleSet.add(n);
-    if (Math.random() < 0.32) {
-      for (const n of SANCTUM_HORSEMEN_BUNDLE) add(n);
-    }
+  for (const bundle of CARD_BUNDLES) {
+    if (bundle.house === houseId && random() < bundle.podChance) bundle.cards.forEach(add);
   }
 
-  const normalPool = pool.filter((n) => !bundleSet.has(n));
+  const normalPool = PLAYABLE_HOUSE_POOL[houseId].filter((n) => !getCardBundle(n));
   const normalCreatures = normalPool.filter((n) => getCardByNumber(n).type === '生物');
   const normalNonCreatures = normalPool.filter((n) => getCardByNumber(n).type !== '生物');
 
   const currentCreatures = () => result.filter((n) => getCardByNumber(n).type === '生物').length;
-  const targetCreatures = Math.max(currentCreatures(), 4 + Math.floor(Math.random() * 5)); // 4..8
+  const targetCreatures = Math.max(currentCreatures(), 4 + Math.floor(random() * 5)); // 4..8
 
   const pickFrom = (candidates: string[]): string | null => {
     const eligible = candidates.filter((n) => (counts[n] ?? 0) < 3);
     if (eligible.length === 0) return null;
-    return eligible[Math.floor(Math.random() * eligible.length)]!;
+    return eligible[Math.floor(random() * eligible.length)]!;
   };
 
   // Fill creatures up to targetCreatures (strictly in 4..8)
@@ -225,9 +219,8 @@ export function generateRandomArchonDeck(customName?: string): ArchonDeck {
   const adj = ARCHON_ADJECTIVES[Math.floor(Math.random() * ARCHON_ADJECTIVES.length)]!;
   const noun = ARCHON_NOUNS[Math.floor(Math.random() * ARCHON_NOUNS.length)]!;
   const id = `rand-${Date.now().toString(36)}-${Math.floor(Math.random() * 9999)}`;
-  const hasHorsemen = cards.includes('246');
-  const hasTime = cards.includes('153');
-  const tag = hasHorsemen ? '含天启四骑士' : hasTime ? '含时间旅行者组合' : '随机三势力 36 张';
+  const bundles = CARD_BUNDLES.filter((b) => cards.includes(b.cards[0]!));
+  const tag = bundles.length ? `含${bundles.map((b) => b.name).join(' · ')}` : '随机三势力 36 张';
   return {
     id,
     name: customName ?? `${adj}${noun}`,

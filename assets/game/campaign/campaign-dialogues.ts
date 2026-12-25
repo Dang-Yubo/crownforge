@@ -1769,7 +1769,7 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         bustId: 'bust-pitlord',
         emotion: 'laugh',
         house: 'dis',
-        text: '来吧，昔日的原初！天启至少还肯花钱买断人间的绝望，你呢？只要世上还有人想把肮脏藏到地毯底下，冥府就永远不会关门！先尝尝「碎梦鞭梢」与「碎钥铁锤」的滋味吧！',
+        text: '来吧，昔日的原初！只要世上还有人想把肮脏藏到地毯底下，冥府就永远不会关门！一宗罪之主、二宗罪之主、三宗罪之主——轮到你们收割了！',
       },
       {
         speaker: '指挥官雷米尔',
@@ -1779,7 +1779,7 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         bustId: 'bust-remiel',
         emotion: 'exclaim',
         house: 'sanctum',
-        text: '抬头看灵魂虹吸光井上方——老布鲁诺雇来的天穹空贼飞艇正在俯冲！击溃深渊领主夺回【冥府碎片】，我们顺着光井直冲头顶的圣堂浮空岛！',
+        text: '小心，三位罪主收获时，分别能摧毁力量为 1、2、3 的生物。别让他们安稳站到下回合！夺回【冥府碎片】，我带你顺着光井冲出去！',
       },
     ],
     postVictory: [
@@ -1800,7 +1800,7 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         bustId: 'bust-hoke',
         emotion: 'laugh',
         house: 'neutral',
-        text: '抓紧绳梯！老布鲁诺付足了船费——顺着灵魂虹吸光井垂直冲破云海，直杀浮空圣堂！',
+        text: '抓紧绳梯！格鲁克已经把三位罪主的契约收齐了。想带他们出战，就去蝰蜳工坊的势力舱商店找「三宗罪审判舱」！',
       },
     ],
     victoryCutscene: [

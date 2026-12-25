@@ -25,19 +25,29 @@ import {
   useArtifactAction,
   useCreatureAction,
 } from '../assets/game/battle-engine.ts';
-import { getCardByNumber, PRESET_DECKS, validateHousePod, type ArchonDeck } from '../assets/game/decks.ts';
+import {
+  canAddPodCard, editPodCard, generateRandomHousePod, getCardByNumber,
+  PRESET_DECKS, validateHousePod, type ArchonDeck,
+} from '../assets/game/decks.ts';
+import { getAllDecks, getPlayableDecks, saveOrUpdateDeck } from '../assets/game/deck-storage.ts';
+import { bundleError, CARD_BUNDLES, DIS_SIN_LORDS_BUNDLE } from '../assets/shared/card-bundles.ts';
 import {
   isCreatureHiddenByFog,
   maskLogTextForFog,
   shouldMaskVisualCardEvent,
 } from '../assets/ui/fog-mask.ts';
+import { UNLOCK_TOUR_SCRIPTS } from '../assets/ui/overworld-unlock-tour.ts';
+import { cardTier, rarityLabel } from '../assets/shared/card-rarity.ts';
 import {
   ALL_CAMPAIGN_STAGES,
   CAMPAIGN_PODS,
   CAMPAIGN_RELICS,
+  CHAPTER_META,
+  DIS_LEGENDARY_POD_ID,
   MASTER_TRIAL_STAGES,
   STAGE_DIALOGUES,
   VAULT_CRATE_PRICE,
+  VAULT_ODDS,
   advanceTutorialOnAction,
   buildPlayerArchonDeckForStage,
   buyPod,
@@ -45,31 +55,39 @@ import {
   buyVaultCrate,
   claimChapterStarChest,
   claimStarMilestone,
+  claimVaultCard,
   crackVaultCrate,
   createDefaultCampaignSave,
   createEmptyMatchStats,
   deployImpOffer,
   dismissTutorialBanner,
+  drawRandomVaultCardsForSave,
   ensureCampaignHooksRegistered,
   evaluateStageObjectives,
   finishLastStandPrep,
   getActiveTutorialStep,
   getAwakenedRelicIds,
+  getDiscoveredCards,
   getMaxAwakenedRelics,
   getMaxRelicSlots,
+  getPodById,
   getPuzzleHint,
   getStageById,
   getStageStarRewards,
   getStagesByChapter,
   getStageUnlockStatus,
   getTotalCampaignStars,
+  getTunerAvailableCardCaps,
   getTutorialSteps,
+  getVaultHouses,
   isStageUnlocked,
   isTutorialActionAllowed,
   loadCampaignSave,
   pushMinecart,
+  recordSeenCards,
   recordStageClear,
   resetCampaignSave,
+  revealVaultCard,
   resolveDevilBargain,
   saveCampaignSave,
   saveCustomPodCards,
@@ -110,6 +128,32 @@ function createStageBattle(stageId: string, overrideMatchConfig?: Partial<StageC
  * ============================================================================ */
 
 describe('Gate B · Campaign Pods & 52-Stage Structural Integrity', () => {
+  it('keeps all special groups indivisible in both editors and in random pods', () => {
+    for (const bundle of CARD_BUNDLES) {
+      const { house, cards } = bundle;
+      const filled = generateRandomHousePod(house, () => 0);
+      expect(validateHousePod(house, filled).ok).toBe(true);
+      expect(filled.filter((n) => cards.includes(n))).toEqual(cards);
+      expect(generateRandomHousePod(house, () => 0.99).some((n) => cards.includes(n))).toBe(false);
+      for (const number of cards) {
+        const draft = [...filled];
+        editPodCard(draft, number, 'remove');
+        expect(draft.length).toBe(12 - cards.length);
+        expect(bundleError(draft)).toBeUndefined();
+        expect(canAddPodCard([...draft, draft[0]!], number)).toBe(false);
+        editPodCard(draft, number, 'add');
+        expect(draft).toEqual(filled);
+        draft.pop();
+        expect(canAddPodCard(draft, number)).toBe(false);
+        expect(bundleError([...filled, number])).toContain(bundle.name);
+        expect(bundleError(filled.filter((n) => n !== number))).toContain(bundle.name);
+      }
+    }
+    for (const stage of [...ALL_CAMPAIGN_STAGES, ...MASTER_TRIAL_STAGES]) {
+      expect(bundleError(stage.enemyCards), stage.id).toBeUndefined();
+    }
+  });
+
   it('validates all 23 CAMPAIGN_PODS with 0 rule errors', () => {
     expect(CAMPAIGN_PODS).toHaveLength(23);
     const seenIds = new Set<string>();
@@ -368,7 +412,7 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     expect(buyPodRes.ok).toBe(true);
     expect(buyPodRes.save.unlockedPodIds).toContain('pod-brobnar-dragon');
 
-    // 4-3: Unlocks pod-tuner + Vault Crate (60 amber -> 3 bonus cards) & custom pod tuning
+    // 4-3: Unlocks pod-tuner + Vault Crate (60 amber -> pick one of three)
     const c43 = recordStageClear(getStageById('4-3'), 6, 3, 1);
     expect(c43.newlyUnlockedSystem).toBe('pod-tuner');
     const amberBeforeCrate = loadCampaignSave().crystalAmber;
@@ -376,9 +420,14 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     expect(crateRes.ok).toBe(true);
     expect(crateRes.cards).toHaveLength(3);
     expect(crateRes.save.crystalAmber).toBe(amberBeforeCrate - VAULT_CRATE_PRICE);
+    expect(crateRes.save.ownedBonusCards).toEqual(c43.save.ownedBonusCards);
+    for (const number of crateRes.cards) expect(revealVaultCard(number).ok).toBe(true);
+    expect(claimVaultCard(crateRes.cards[1]!).save.ownedBonusCards).toEqual([...c43.save.ownedBonusCards, crateRes.cards[1]]);
 
-    // Custom pod tuning validation & persistence
+    // Custom pod tuning strictly requires owning each copy used
     const tunedCards = ['110', '114', '124', '124', '129', '129', '136', '139', '139', '144', '144', '145'];
+    expect(saveCustomPodCards('pod-logos-scout', tunedCards).ok).toBe(false);
+    recordStageClear(getStageById('4-1'), 6, 3, 1); // Unlocks pod-logos-archive containing '114'
     const tuneRes = saveCustomPodCards('pod-logos-scout', tunedCards);
     expect(tuneRes.ok).toBe(true);
     const tunedDeck = buildPlayerArchonDeckForStage(tuneRes.save, getStageById('4-2'));
@@ -389,6 +438,211 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     const awakenRes = setAwakenedRelic('relic-first-spark');
     expect(awakenRes.ok).toBe(true);
     expect(awakenRes.save.awakenedRelicId).toBe('relic-first-spark');
+  });
+
+  it('only adds a house to the vault after its own boss, regardless of starter or purchased pods', () => {
+    const save = createDefaultCampaignSave();
+    save.unlockedPodIds = CAMPAIGN_PODS.map((pod) => pod.id);
+    const clear = { stars: 1, bestTurns: 8, clears: 1 } as const;
+    expect(getVaultHouses(save)).toEqual([]);
+    const eligible: HouseId[] = [];
+    for (const { id, houseId } of CHAPTER_META) {
+      save.clearedStages[`${id}-3`] = clear;
+      expect(getVaultHouses(save)).toEqual(eligible);
+      if (houseId === 'spire') break;
+      save.clearedStages[`${id}-7`] = clear;
+      eligible.push(houseId);
+      expect(getVaultHouses(save)).toEqual(eligible);
+      const cards = drawRandomVaultCardsForSave(save, 3, () => 0.99999);
+      expect(new Set(cards).size).toBe(3);
+      for (const n of cards) {
+        expect(eligible).toContain(getCardByNumber(n).houseId);
+        expect(CARD_BUNDLES.flatMap((b) => b.cards)).not.toContain(n);
+      }
+    }
+  });
+
+  it('uses the printed diamond and star tiers and the same 70/25/5 odds before and after Dis', () => {
+    const save = recordStageClear(getStageById('1-7'), 6, 3, 0).save;
+    expect(rarityLabel(getCardByNumber('345'))).toBe('● 普通');
+    expect(rarityLabel(getCardByNumber('307'))).toBe('◆ 稀有');
+    expect(rarityLabel(getCardByNumber('037'))).toBe('★ 史诗');
+    expect(VAULT_ODDS).toEqual({ 普通: 70, 稀有: 25, 史诗: 5 });
+    const tier = (roll: number) => cardTier(getCardByNumber(drawRandomVaultCardsForSave(save, 1, () => roll)[0]!));
+    for (const chapter of ['1-7', '6-7']) {
+      save.clearedStages[chapter] = save.clearedStages['1-7']!;
+      expect([0, 0.69999, 0.7, 0.94999, 0.95, 0.99999].map(tier))
+        .toEqual(['普通', '普通', '稀有', '稀有', '史诗', '史诗']);
+    }
+  });
+
+  it('keeps the first Sin Lord epic but excludes it from even an all-epic Dis draw', () => {
+    expect(rarityLabel(getCardByNumber('089'))).toBe('★ 史诗');
+    for (const n of ['090', '091', '111', '153', '246', '247', '248', '249']) {
+      expect(cardTier(getCardByNumber(n))).toBe('传说');
+    }
+    const save = createDefaultCampaignSave();
+    save.clearedStages['6-7'] = { stars: 1, bestTurns: 8, clears: 1 };
+    const epic = drawRandomVaultCardsForSave(save, 54, () => 0.99);
+    expect(epic.length).toBeGreaterThan(0);
+    expect(epic).not.toContain('089');
+  });
+
+  it('exhausts all three vault pools with all chapters cleared, excluding exactly nine bundled cards', () => {
+    const save = createDefaultCampaignSave();
+    for (let chapter = 1; chapter <= 7; chapter++) {
+      save.clearedStages[`${chapter}-7`] = { stars: 1, bestTurns: 8, clears: 1 };
+    }
+    const pool = [0.25, 0.8, 0.99].flatMap((roll) => drawRandomVaultCardsForSave(save, 370, () => roll));
+    expect(new Set(pool).size).toBe(361);
+    for (const n of ['089', '090', '091', '111', '153', '246', '247', '248', '249']) {
+      expect(pool).not.toContain(n);
+    }
+  });
+
+  it('refunds a legacy paid offer containing a special card once without granting it', () => {
+    const save = createDefaultCampaignSave();
+    save.pendingVaultCrate = { cards: ['090', '345', '307'], revealed: ['345'] };
+    saveCampaignSave(save);
+    const updated = loadCampaignSave();
+    expect(updated.pendingVaultCrate).toBeUndefined();
+    expect(updated.seenCardNumbers).toContain('345');
+    expect(updated.ownedBonusCards).toEqual([]);
+    saveCampaignSave(updated);
+    expect(loadCampaignSave().crystalAmber).toBe(VAULT_CRATE_PRICE);
+  });
+
+  it('shares the Sin Lords pod with 6-7 and sells it only after the clear', () => {
+    const boss = getStageById('6-7');
+    const pod = getPodById(DIS_LEGENDARY_POD_ID);
+    expect(boss.enemyCards).toHaveLength(44);
+    expect(boss.enemyCards.slice(0, 12)).toEqual(pod.cards);
+    expect(pod.tier).toBe('legendary');
+    for (const n of DIS_SIN_LORDS_BUNDLE) {
+      expect(boss.enemyCards.filter((c) => c === n)).toHaveLength(1);
+      const partial = pod.cards.map((c) => c === n ? '092' : c);
+      expect(validateHousePod('dis', partial).ok).toBe(false);
+      const duplicate = pod.cards.map((c) => c === '100' ? n : c);
+      expect(validateHousePod('dis', duplicate).ok).toBe(false);
+    }
+    const save = createDefaultCampaignSave();
+    save.crystalAmber = 900;
+    save.unlockedPodIds.push('pod-dis-reaper');
+    saveCampaignSave(save);
+    expect(buyPod(pod.id).ok).toBe(false);
+    expect(saveCustomPodCards('pod-dis-reaper', pod.cards).ok).toBe(false);
+    const clear = recordStageClear(boss, 8, 3, 1);
+    expect(clear.save.unlockedPodIds).not.toContain(pod.id);
+    const purchase = buyPod(pod.id);
+    expect(purchase.ok).toBe(true);
+    expect(purchase.save.crystalAmber).toBe(clear.save.crystalAmber - 440);
+    expect(buyPod(pod.id).ok).toBe(false);
+    expect(saveCustomPodCards('pod-dis-reaper', pod.cards).ok).toBe(true);
+    for (const n of DIS_SIN_LORDS_BUNDLE) expect(getDiscoveredCards(loadCampaignSave()).has(n)).toBe(true);
+  });
+
+  it('enforces owned single-card counts in the Pod Tuner (0 hidden/blocked, 1..3 capped by ownership & max 3)', () => {
+    const save = createDefaultCampaignSave();
+    // Initial save owns only pod-logos-scout: 110×2, 124×2, 129×2, 136×1, 139×2, 144×2, 145×1
+    const baseCaps = getTunerAvailableCardCaps(save, 'logos');
+    expect(baseCaps['110']).toBe(2);
+    expect(baseCaps['136']).toBe(1);
+    expect(baseCaps['114']).toBeUndefined();
+    expect(baseCaps['111']).toBeUndefined();
+
+    // Trying to slot a 3rd copy of '110' (only 2 owned) or unowned '114' must fail
+    const overOwned = ['110', '110', '110', '124', '129', '129', '136', '139', '139', '144', '144', '145'];
+    expect(saveCustomPodCards('pod-logos-scout', overOwned).ok).toBe(false);
+
+    // Gaining 2 extra bonus copies of '110' caps legal copies at 3 (not 4), and 1 copy of '114' unlocks cap 1
+    save.ownedBonusCards.push('110', '110', '114');
+    saveCampaignSave(save);
+    const nextCaps = getTunerAvailableCardCaps(loadCampaignSave(), 'logos');
+    expect(nextCaps['110']).toBe(3);
+    expect(nextCaps['114']).toBe(1);
+    expect(saveCustomPodCards('pod-logos-scout', overOwned).ok).toBe(true);
+
+    // Full Mastery sandbox (156★) unlocks all legal cards of the house at full legal cap
+    const s2 = loadCampaignSave();
+    s2.sandboxTunerUnlocked = true;
+    saveCampaignSave(s2);
+    const sbCaps = getTunerAvailableCardCaps(loadCampaignSave(), 'logos');
+    expect(sbCaps['115']).toBe(3);
+    expect(sbCaps['111']).toBe(1);
+  });
+
+  it('preserves legacy incomplete decks for repair but excludes them from match selection', () => {
+    const base = PRESET_DECKS.find((d) => d.houses.includes('dis'))!;
+    const deck = { ...base, id: 'old-dis', source: 'custom' as const, cards: base.cards.map((n) => n === '092' ? '089' : n) };
+    localStorage.setItem('crownforge:saved-decks:v1', JSON.stringify({ saved: [deck] }));
+    expect(getAllDecks().some((d) => d.id === deck.id)).toBe(true);
+    expect(getPlayableDecks().some((d) => d.id === deck.id)).toBe(false);
+    expect(() => saveOrUpdateDeck(deck)).toThrow('宗罪之主');
+  });
+
+  it('recovers known cards from old saves without treating presets or locked pods as owned', () => {
+    const save = createDefaultCampaignSave();
+    delete save.seenCardNumbers;
+    save.ownedBonusCards.push('037');
+    save.customPodCards['pod-logos-scout'] = ['114'];
+    save.customPodCards['pod-untamed-bear'] = ['345'];
+    save.pendingVaultCrate = { cards: ['300', '302', '307'], revealed: ['302'] };
+    saveCampaignSave(save);
+    const seen = getDiscoveredCards(loadCampaignSave(), [
+      ...PRESET_DECKS, { ...PRESET_DECKS[0]!, source: 'custom', cards: ['033'] },
+    ]);
+    for (const n of ['110', '114', '037', '302', '033']) expect(seen.has(n)).toBe(true);
+    for (const n of ['001', '345', '300', '307']) expect(seen.has(n)).toBe(false);
+    recordSeenCards(['002', '002', 'invalid']);
+    expect(loadCampaignSave().seenCardNumbers).toEqual(['002']);
+    expect(loadCampaignSave().ownedBonusCards).toEqual(['037']);
+    expect(loadCampaignSave().pendingVaultCrate).toEqual(save.pendingVaultCrate);
+  });
+
+  it('discovers only turned faces until the full offer is seen, then keeps unchosen cards discovered', () => {
+    const save = createDefaultCampaignSave();
+    const cards = ['345', '037', '307'];
+    save.pendingVaultCrate = { cards, revealed: [] };
+    saveCampaignSave(save);
+    expect(cards.some((n) => getDiscoveredCards(loadCampaignSave()).has(n))).toBe(false);
+    revealVaultCard('037');
+    expect(loadCampaignSave().seenCardNumbers).toEqual(['037']);
+    revealVaultCard('307');
+    revealVaultCard('345');
+    claimVaultCard('307');
+    expect(loadCampaignSave().ownedBonusCards).toEqual(['307']);
+    expect(loadCampaignSave().seenCardNumbers?.sort()).toEqual([...cards].sort());
+  });
+
+  it('persists a paid offer through reloads and rejects early, foreign or repeated rewards', () => {
+    const save = recordStageClear(getStageById('3-7'), 6, 3, 0).save;
+    save.crystalAmber = VAULT_CRATE_PRICE * 2;
+    saveCampaignSave(save);
+    expect(buyVaultCrate().ok).toBe(false);
+    save.unlockedSystems.push('pod-tuner');
+    saveCampaignSave(save);
+    const { cards } = buyVaultCrate();
+    const [a, b, c] = cards;
+    expect(cards.every((n) => getCardByNumber(n).houseId === 'shadows')).toBe(true);
+    expect(revealVaultCard('345').ok).toBe(false);
+    expect(revealVaultCard(b!).ok).toBe(true);
+    expect(revealVaultCard(b!).ok).toBe(false);
+    expect(buyVaultCrate().ok).toBe(false);
+    expect(loadCampaignSave().pendingVaultCrate).toEqual({ cards, revealed: [b] });
+    expect(loadCampaignSave().crystalAmber).toBe(VAULT_CRATE_PRICE);
+    expect(revealVaultCard(c!).ok).toBe(true);
+    expect(claimVaultCard(c!).ok).toBe(false);
+    expect(revealVaultCard(a!).ok).toBe(true);
+    expect(claimVaultCard('345').ok).toBe(false);
+    expect(claimVaultCard(b!).ok).toBe(true);
+    expect(claimVaultCard(a!).ok).toBe(false);
+    expect(loadCampaignSave().ownedBonusCards).toEqual([...save.ownedBonusCards, b]);
+    expect(loadCampaignSave().pendingVaultCrate).toBeUndefined();
+    expect(buyVaultCrate().ok).toBe(true);
+    for (const n of loadCampaignSave().pendingVaultCrate!.cards) revealVaultCard(n);
+    expect(claimVaultCard(loadCampaignSave().pendingVaultCrate!.cards[0]!).ok).toBe(true);
+    expect(buyVaultCrate().ok).toBe(false);
+    expect(loadCampaignSave().crystalAmber).toBe(0);
   });
 
   it('supports cumulative star objective completion, retro-diff payouts, Star Milestones, Chapter Chests & Dual Awakening', () => {
@@ -1781,5 +2035,24 @@ describe('Gate B · Live Deterministic Simulation of ALL 6 Puzzles', () => {
     state.customState!.lightningActive = true;
     expect(isCreatureHiddenByFog(state, 'ai', hiddenCr)).toBe(false);
     expect(maskLogTextForFog(state, '敌方「窃贼诺迪」收获并获得 1 琥珀！')).toContain('窃贼诺迪');
+  });
+
+  it('Every campaign stage that unlocks a system (1-3 through 8-3) has a complete multi-step guided unlock tour', () => {
+    const unlockStages = ALL_CAMPAIGN_STAGES.filter((s) => Boolean(s.unlockSystem));
+    expect(unlockStages.map((s) => s.id)).toEqual(['1-3', '2-3', '3-3', '4-3', '5-3', '6-3', '7-3', '8-3']);
+    for (const stage of unlockStages) {
+      const script = UNLOCK_TOUR_SCRIPTS[stage.unlockSystem!];
+      expect(script, `Missing unlock tour for ${stage.id} (${stage.unlockSystem})`).toBeDefined();
+      expect(script.steps.length, `Tour for ${stage.id} must have entry spotlight + inside-hub guide`).toBeGreaterThanOrEqual(2);
+      expect(script.steps[0]!.burst).toBe(true);
+      expect(script.steps[0]!.selector).toContain('ow-open-');
+      for (const step of script.steps.slice(1)) {
+        expect(step.beforeShow, `Inside-hub step "${step.title}" must open its target hub`).toBeTypeOf('function');
+        expect(step.desc.length).toBeGreaterThan(10);
+      }
+    }
+    // 4-3 Pod Tuner specifically guides both the Pod Tuner workspace AND the Vault Crate in Workshop
+    expect(UNLOCK_TOUR_SCRIPTS['pod-tuner'].steps.length).toBe(4);
+    expect(UNLOCK_TOUR_SCRIPTS['pod-tuner'].entryHub).toBe('pods');
   });
 });

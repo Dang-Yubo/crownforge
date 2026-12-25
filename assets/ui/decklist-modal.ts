@@ -1,4 +1,5 @@
 import type { UiInstance } from '@forgeax/engine/ui';
+import { cardTier, TIER_SYMBOL } from '../shared/card-rarity.ts';
 import { KEYFORGE_HOUSES, type HouseId, type KeyforgeCard } from '../shared/keyforge-cards.ts';
 import { getDeckCardsByHouse, type ArchonDeck } from '../game/decks.ts';
 import { HOUSE_NAMES_ZH } from '../game/battle-engine.ts';
@@ -6,13 +7,6 @@ import { HOUSE_NAMES_ZH } from '../game/battle-engine.ts';
 const HOUSE_ICON: Record<HouseId, string> = Object.fromEntries(
   KEYFORGE_HOUSES.map((h) => [h.id, h.icon]),
 ) as Record<HouseId, string>;
-
-function rarityBadgeInfo(rarity: KeyforgeCard['rarity']): { sym: string; cls: string; label: string } {
-  if (rarity === '普通') return { sym: '●', cls: 'rarity-common', label: '普通' };
-  if (rarity === '罕见') return { sym: '◆', cls: 'rarity-uncommon', label: '高级' };
-  if (rarity === '稀有') return { sym: '★', cls: 'rarity-rare', label: '稀有' };
-  return { sym: '✧', cls: 'rarity-special', label: '特殊' };
-}
 
 export interface DecklistModalController {
   open(deck: ArchonDeck, badgeText?: string): void;
@@ -96,12 +90,13 @@ export function installDecklistModal(
         row.className = 'dl-row';
         row.setAttribute('data-dl-card', card.number);
 
-        const rb = rarityBadgeInfo(card.rarity);
+        const tier = cardTier(card);
         const dot = doc.createElement('span');
-        dot.className = `dl-row-rarity ${rb.cls}`;
-        dot.textContent = rb.sym;
-        dot.title = rb.label;
-        dot.setAttribute('aria-label', rb.label);
+        dot.className = 'dl-row-rarity';
+        dot.dataset.rarity = tier;
+        dot.textContent = TIER_SYMBOL[tier];
+        dot.title = tier;
+        dot.setAttribute('aria-label', tier);
 
         const nameSpan = doc.createElement('span');
         nameSpan.className = 'dl-row-name';

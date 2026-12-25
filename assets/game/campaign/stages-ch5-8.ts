@@ -1,11 +1,12 @@
 import type { StageConfig } from '../../shared/campaign-contracts.ts';
+import { DIS_LEGENDARY_POD_ID, getPodById } from './campaign-pods.ts';
 
 /* ============================================================================
  * Curated 12-Card Enemy House Pods (Ch5–Ch8)
  * Every pod strictly satisfies CrownForge deck legality:
  *  - Exact 12 cards belonging to the pod's HouseId
  *  - 4..8 creatures per 12-card pod, max 3 copies per card
- *  - Special bundles intact: Logos 111+153 paired; Sanctum 246..249 all 4 together
+ *  - Special bundles intact: Time Travelers, Sin Lords and Four Horsemen
  * ============================================================================ */
 
 // --- Mars Enemy Pods (160–211) ---
@@ -700,7 +701,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
     chapter: 6,
     indexInChapter: 7,
     name: '深渊领主 · 裂隙狱长',
-    subtitle: '冥府三阶段首领 · 碎梦鞭梢与碎钥铁锤',
+    subtitle: '冥府三阶段首领 · 三宗罪审判',
     kind: 'boss',
     difficulty: 9,
     playerDeckMode: 'pod-assembly',
@@ -709,7 +710,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
     enemyPortraitCard: '093',
     enemyBustId: 'bust-pitlord',
     enemyHouses: ['dis', 'shadows', 'mars'],
-    enemyCards: [...DIS_PITLORD_BOSS, ...SHADOWS_RAID, ...MARS_ZORG_BOSS, ...BOSS_REINFORCE_CH6],
+    enemyCards: [...getPodById(DIS_LEGENDARY_POD_ID).cards, ...SHADOWS_RAID, ...MARS_ZORG_BOSS, ...BOSS_REINFORCE_CH6],
     firstRewardAmber: 105,
     repeatRewardAmber: 30,
     star2RewardAmber: 50,
@@ -738,7 +739,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
         title: '冥府深渊最高狱长',
         portraitCard: '093',
         bustId: 'bust-pitlord',
-        passiveDesc: '深渊领主坐镇 44 张深渊牌库、7 牌上限、每回合王座共鸣 +1 珀与霸体结界，借碎梦鞭梢与碎钥铁锤重锤压迫！',
+        passiveDesc: '深渊领主坐镇 44 张牌库，手牌上限 7，每回合 +1 琥珀。三位罪主收获时可分别摧毁力量为 1、2、3 的生物。',
         phases: [
           {
             phase: 1,
@@ -773,8 +774,8 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
         ],
       },
     },
-    summary: '击败坐镇9攻嘲讽的深渊领主，登上天穹空贼的飞艇冲出冥府、直上第7章浮空圣堂！',
-    ruleFocusTag: '三阶段首领：深渊领主',
+    summary: '阻止三位罪主收获，击败深渊领主后即可在蝰蜳工坊购买传说势力舱「冥府 · 三宗罪审判舱」。',
+    ruleFocusTag: '深渊领主 · 三宗罪审判',
     prereqStageId: '6-6',
   },
 

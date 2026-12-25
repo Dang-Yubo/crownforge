@@ -4,8 +4,12 @@
   "importer": "ui",
   "source": "guide.ui.html",
   "importSettings": {
+    "browserExtensions": ["css"],
     "resources": [
       "images/fx-sunburst.svg",
+      "images/codex-lock.svg",
+      "images/vault-sky.svg",
+      "images/vault-back.svg",
       "images/shard-center.svg",
       "images/shard-right.svg",
       "images/shard-left.svg",

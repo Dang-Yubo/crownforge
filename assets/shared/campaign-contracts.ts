@@ -673,6 +673,12 @@ export interface StageClearRecord {
   readonly clears: number;
 }
 
+/** Already paid for, but not yet added to the collection. */
+export interface PendingVaultCrate {
+  readonly cards: readonly string[];
+  readonly revealed: string[];
+}
+
 export interface CampaignSaveState {
   readonly version: 1;
   crystalAmber: number;
@@ -682,6 +688,9 @@ export interface CampaignSaveState {
   customPodCards: Record<string, string[]>;
   /** Extra single cards drawn from Vault Crates or earned via 3★ Mastery / Star Milestones. */
   ownedBonusCards: string[];
+  /** A discovered face is not a grant: all three revealed vault cards can be known. */
+  seenCardNumbers?: string[];
+  pendingVaultCrate?: PendingVaultCrate;
   ownedRelicIds: string[];
   equippedRelicIds: string[];
   awakenedRelicId: string | null;

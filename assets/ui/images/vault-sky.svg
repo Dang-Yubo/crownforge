@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="600" viewBox="0 0 1100 600" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="sky" r=".66">
+      <stop stop-color="#395389"/><stop offset=".36" stop-color="#262e60"/>
+      <stop offset=".7" stop-color="#191832"/><stop offset="1" stop-color="#09091c"/>
+    </radialGradient>
+    <radialGradient id="fire">
+      <stop stop-color="#ffc464" stop-opacity=".56"/><stop offset=".45" stop-color="#dc713b" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#ac322b" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="mist">
+      <stop stop-color="#60cfff" stop-opacity=".24"/><stop offset="1" stop-color="#268bff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="foil" x2="0" y2="1">
+      <stop stop-color="#a16b41" stop-opacity=".15"/><stop offset=".48" stop-color="#ffe998"/>
+      <stop offset="1" stop-color="#a96b35" stop-opacity=".15"/>
+    </linearGradient>
+    <pattern id="dust" width="243" height="157" patternUnits="userSpaceOnUse">
+      <g fill="#ffe0a8">
+        <circle cx="23" cy="19" r=".9"/><circle cx="109" cy="10" r=".8"/><circle cx="219" cy="71" r="1.2"/>
+        <circle cx="39" cy="118" r="1.4"/><circle cx="157" cy="75" r=".7"/><circle cx="133" cy="99" r="1.2"/>
+        <circle cx="233" cy="145" r=".7"/><circle cx="104" cy="56" r="1.1"/><circle cx="110" cy="64" r=".6"/>
+      </g>
+      <path d="M5 78h2m30 5h1m125-47h2m-12-6h1m-72 91h2m125-93h2m-9 94h2m-117 21h1m-15-99h2" stroke="#83e6ff" stroke-width="1.7"/>
+    </pattern>
+    <g id="star">
+      <circle r="22" fill="url(#fire)"/>
+      <path d="M0-13 2-2 10 0 2 2 0 13-2 2-10 0-2-2Z" fill="#ffdf8a"/>
+      <circle r="2" fill="#fff"/>
+    </g>
+    <g id="arc" stroke="url(#foil)" fill="none">
+      <path d="M39 300Q240-8 550 62Q860-8 1061 300Q860 608 550 538Q240 608 39 300Z"/>
+      <path d="M45 300Q249 4 550 72Q851 4 1055 300Q851 596 550 528Q249 596 45 300Z" stroke-dasharray="1 8" stroke-width="4"/>
+      <ellipse cx="550" cy="300" rx="483" ry="179" transform="rotate(-12 550 300)"/>
+    </g>
+    <g id="ornament">
+      <path d="M0 104 23 80V53L54 23H80L104 0M0 52 52 0M10 112V48L48 10H250" fill="none" stroke="#ce965c"/>
+      <path d="m12 40 27-27-6 19zM33 51l16-16 31-6-31 12-20 38z" fill="#f0c580"/>
+      <use href="#star" transform="translate(112 10) scale(.7)"/>
+    </g>
+    <g id="edge">
+      <use href="#ornament"/><use href="#ornament" transform="translate(0 600) scale(1 -1)"/>
+      <path d="M10 86V238L27 268V332L10 362V514M11 242V358" stroke="url(#foil)" fill="none"/>
+      <use href="#star" transform="translate(19 300) scale(1.35)"/>
+      <use href="#star" transform="translate(82 203) scale(.65)"/>
+      <use href="#star" transform="translate(211 423)"/>
+      <use href="#star" transform="translate(318 105) scale(.6)"/>
+      <use href="#star" transform="translate(126 381) scale(.45)"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H1100V600H0Z"/>
+  <ellipse fill="url(#mist)" cx="550" cy="300" rx="650" ry="95" transform="rotate(-10 550 300)"/>
+  <ellipse fill="url(#mist)" cx="550" cy="300" rx="720" ry="138" transform="rotate(12 550 300)"/>
+  <ellipse fill="url(#fire)" cx="550" cy="338" rx="576" ry="258"/>
+  <g stroke="url(#foil)" fill="none" opacity=".39">
+    <circle cx="550" cy="300" r="395"/>
+    <circle cx="550" cy="300" r="383" stroke-dasharray="1.5 8" stroke-width="12"/>
+    <circle cx="550" cy="300" r="373" stroke-width="2"/>
+    <circle cx="550" cy="300" r="333"/>
+    <circle cx="550" cy="300" r="249"/>
+    <circle cx="550" cy="300" r="240" stroke-dasharray="1.5 9" stroke-width="6"/>
+    <use href="#arc"/><use href="#arc" transform="translate(1100) scale(-1 1)"/>
+  </g>
+  <path d="M0 0H1100V600H0Z" fill="url(#dust)" opacity=".67"/>
+  <use href="#edge"/><use href="#edge" transform="translate(1100 600) scale(-1)"/>
+  <use href="#star" transform="translate(151 300)"/><use href="#star" transform="translate(949 300)"/>
+</svg>
