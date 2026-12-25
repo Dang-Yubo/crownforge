@@ -5,6 +5,7 @@ import {
   canCreatureReapOrAction,
   canDiscardHandCard,
   canPlayHandCard,
+  canSatisfyRuleOfSix,
   canUseArtifact,
   canUseCreature,
   chooseHouse,
@@ -1224,6 +1225,8 @@ export function performOneAiStep(state: BattleState): boolean {
       .filter((c) => {
         if (!canDiscardHandCard(state, 'ai', c)) return false;
         if (canPlayHandCard(state, 'ai', c)) return false;
+        // Never waste turns discarding cards that only paused due to Rule of Six (6/6)
+        if (!canSatisfyRuleOfSix(state, c.card.name)) return false;
         // Don't throw away key-cheats we're saving unless hand is clogged
         if (KEY_CHEAT_CARDS.has(c.card.number) && ai.hand.length < 5) return false;
         return true;

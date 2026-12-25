@@ -2365,8 +2365,8 @@ function commitPlayHandCard(
     const blLimit = getBattlelineLimit(state, side);
     if (state.matchConfig?.overflowBounceFlank && p.battleline.length >= blLimit && p.battleline.length > 0) {
       const opposite = flank === 'left' ? p.battleline[p.battleline.length - 1]! : p.battleline[0]!;
-      addLog(state, side, `战线已达上限（${blLimit}），对侧侧翼「${opposite.card.name}」被挤回所有者手牌！`, 'info');
-      removeCreatureFromPlay(state, side, opposite, 'hand');
+      addLog(state, side, `战线已达上限（${blLimit}），对侧侧翼「${opposite.card.name}」被引力弹射进归档区！`, 'info');
+      removeCreatureFromPlay(state, side, opposite, 'archive');
     }
 
     const readyByMars = card.houseId === 'mars' && consumeTurnEffect(p, 'next-mars-ready');
@@ -2778,6 +2778,10 @@ export function fightWithCreature(state: BattleState, side: PlayerSide, attacker
 }
 
 function resolveFight(state: BattleState, attackerSide: PlayerSide, attacker: CreatureInPlay, defender: CreatureInPlay): void {
+  if (!canSatisfyRuleOfSix(state, attacker.card.name)) {
+    addLog(state, attackerSide, `受「六次规则」限制，本回合无法第 7 次使用「${attacker.card.name}」！`, 'info');
+    return;
+  }
   const defSide = otherSide(attackerSide);
   const p = state.players[attackerSide];
 
@@ -3554,8 +3558,8 @@ const engineApi: CardEngineApi = {
     if (p.battleline.length >= limit) {
       if (!state.matchConfig?.overflowBounceFlank || p.battleline.length === 0) return null;
       const opposite = flank === 'left' ? p.battleline[p.battleline.length - 1]! : p.battleline[0]!;
-      addLog(state, side, `战线已达上限（${limit}），对侧侧翼「${opposite.card.name}」被挤回所有者手牌！`, 'info');
-      removeCreatureFromPlay(state, side, opposite, 'hand');
+      addLog(state, side, `战线已达上限（${limit}），对侧侧翼「${opposite.card.name}」被引力弹射进归档区！`, 'info');
+      removeCreatureFromPlay(state, side, opposite, 'archive');
     }
     const enterReady = Boolean(options?.ready || state.matchConfig?.creaturesEnterReady);
     const cr: CreatureInPlay = {

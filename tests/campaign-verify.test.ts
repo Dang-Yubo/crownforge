@@ -2290,4 +2290,81 @@ describe('Gate B · Live Deterministic Simulation of ALL 6 Puzzles', () => {
     expect(state2.players.player.discard.some((c) => c.card.number === '345')).toBe(true);
     expect(state2.pending).toBeNull(); // Must NOT repeat after Shark left play!
   });
+
+  it('strictly enforces Rule of Six across copies, plays, reaps, fights, forceFightTarget, and bounds 4-7 Library Access + overflowBounceFlank', () => {
+    const pDeck = PRESET_DECKS[0]!;
+    const aDeck = PRESET_DECKS[1]!;
+    const state = createBattleState(pDeck, aDeck, 'player', 'pve', {
+      skipMulligan: true,
+      disableFirstTurnRule: true,
+      initialSetup: {
+        startPhase: 'main',
+        activeHouse: 'untamed',
+        player: {
+          hand: ['345', '345'],
+          battleline: [{ cardNumber: '345', exhausted: false }],
+        },
+        ai: {
+          battleline: [{ cardNumber: '037', exhausted: true }], // 12-power dragon survives fights
+        },
+      },
+    });
+    const api = getEngineApi();
+    const bearOnBoard = state.players.player.battleline[0]!;
+    const dragon = state.players.ai.battleline[0]!;
+
+    // 1. Play 2 other copies of 远古巨熊 (counts 1, 2)
+    expect(playHandCard(state, 'player', state.players.player.hand[0]!.uid, 'right')).toBe(true);
+    expect(playHandCard(state, 'player', state.players.player.hand[0]!.uid, 'right')).toBe(true);
+    expect(state.ruleOfSixCounts['远古巨熊']).toBe(2);
+
+    // 2. Reap with first copy 3 times (readying between uses -> counts 3, 4, 5)
+    for (let i = 0; i < 3; i++) {
+      bearOnBoard.exhausted = false;
+      expect(reapWithCreature(state, 'player', bearOnBoard.uid)).toBe(true);
+    }
+    expect(state.ruleOfSixCounts['远古巨熊']).toBe(5);
+
+    // 3. 6th use via forceFightTarget succeeds (count -> 6)
+    bearOnBoard.exhausted = false;
+    api.forceFightTarget(state, 'player', bearOnBoard, dragon);
+    expect(state.ruleOfSixCounts['远古巨熊']).toBe(6);
+
+    // 4. 7th attempt by ANY copy or action (reap, fight, forceFightTarget, playHandCard) is strictly blocked!
+    const otherBear = state.players.player.battleline.find((c) => c.card.number === '345')!;
+    otherBear.exhausted = false;
+    expect(reapWithCreature(state, 'player', otherBear.uid)).toBe(false);
+    expect(fightWithCreature(state, 'player', otherBear.uid, dragon.uid)).toBe(false);
+    const dmgBefore = dragon.damage;
+    api.forceFightTarget(state, 'player', otherBear, dragon);
+    expect(dragon.damage).toBe(dmgBefore);
+    expect(state.ruleOfSixCounts['远古巨熊']).toBe(6);
+
+    state.players.player.hand.push({ uid: 'bear-7th', card: getCardByNumber('345'), owner: 'player' });
+    expect(playHandCard(state, 'player', 'bear-7th', 'right')).toBe(false);
+
+    // 5. Stage 4-7 twin-gravity overflowBounceFlank sends the opposite flank to Archive (not Hand),
+    // preventing infinite hand-bounce loops with Library Access (#115)
+    const twin = createStageBattle('4-7', {
+      skipMulligan: true,
+      initialSetup: {
+        startPhase: 'main',
+        activeHouse: 'logos',
+        player: {
+          hand: ['139'],
+          battleline: [
+            { cardNumber: '142', exhausted: false },
+            { cardNumber: '144', exhausted: false },
+            { cardNumber: '145', exhausted: false },
+            { cardNumber: '150', exhausted: false },
+            { cardNumber: '154', exhausted: false },
+          ],
+        },
+      },
+    });
+    expect(playHandCard(twin, 'player', twin.players.player.hand[0]!.uid, 'left')).toBe(true);
+    expect(twin.players.player.battleline).toHaveLength(5);
+    expect(twin.players.player.hand).toHaveLength(0); // NOT bounced back to hand!
+    expect(twin.players.player.archive.map((c) => c.card.number)).toEqual(['154']); // Ejected to Archive!
+  });
 });

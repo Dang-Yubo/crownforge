@@ -3466,7 +3466,7 @@ export function installBattleUi(
       items.push({
         text: '⚡ 双势超载',
         tag: '特殊规则',
-        tip: '每回合可同时宣言 2 个势力 · 生物重整入场 · 战线上限 5 槽（满槽侧翼挤出弹射）！',
+        tip: '每回合可同时宣言 2 个势力 · 生物重整入场 · 战线上限 5 槽（满槽将对侧侧翼弹射进归档区）！',
         isEnv: true,
       });
     } else if (mg === 'conveyor-blitz') {
