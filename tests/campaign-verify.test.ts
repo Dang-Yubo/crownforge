@@ -77,6 +77,8 @@ import {
   getOwnedCardCounts,
   getPodById,
   getPuzzleHint,
+  getRelicAwakenPrice,
+  getRelicById,
   getRelicHudStatus,
   getStageById,
   getStageStarRewards,
@@ -89,6 +91,7 @@ import {
   getVaultHouses,
   getVaultPoolStats,
   isStageUnlocked,
+  isRelicAwakeningUnlocked,
   isTutorialActionAllowed,
   loadCampaignSave,
   pushMinecart,
@@ -834,6 +837,49 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     setAwakenedRelic('relic-first-spark');
     const aw2 = setAwakenedRelic('relic-bear-flute-charm');
     expect(getAwakenedRelicIds(aw2.save)).toEqual(['relic-first-spark', 'relic-bear-flute-charm']);
+  });
+
+  it('charges half of base price to permanently unlock a Relic Awakening, then allows free toggling', () => {
+    const drum = getRelicById('relic-volcanic-drum'); // price 200 -> awaken 100
+    expect(getRelicAwakenPrice(drum)).toBe(100);
+    for (const r of CAMPAIGN_RELICS) {
+      expect(getRelicAwakenPrice(r)).toBe(Math.round(r.price / 2));
+    }
+
+    const save = createDefaultCampaignSave();
+    save.unlockedSystems.push('relic-awaken');
+    save.ownedRelicIds.push('relic-volcanic-drum');
+    save.crystalAmber = 99;
+    saveCampaignSave(save);
+
+    // Insufficient amber (<100) must fail cleanly without deducting amber
+    const failRes = setAwakenedRelic('relic-volcanic-drum');
+    expect(failRes.ok).toBe(false);
+    expect(failRes.reason).toContain('100');
+    expect(loadCampaignSave().crystalAmber).toBe(99);
+    expect(isRelicAwakeningUnlocked(loadCampaignSave(), 'relic-volcanic-drum')).toBe(false);
+
+    // With 150 amber, first awakening deducts 100 -> 50 remaining and permanently unlocks
+    save.crystalAmber = 150;
+    saveCampaignSave(save);
+    const okRes = setAwakenedRelic('relic-volcanic-drum');
+    expect(okRes.ok).toBe(true);
+    expect(okRes.paidAmber).toBe(100);
+    expect(okRes.save.crystalAmber).toBe(50);
+    expect(isRelicAwakeningUnlocked(okRes.save, 'relic-volcanic-drum')).toBe(true);
+    expect(getAwakenedRelicIds(okRes.save)).toEqual(['relic-volcanic-drum']);
+
+    // Deactivating and re-activating an already-unlocked Awakening costs 0 amber!
+    const offRes = setAwakenedRelic('relic-volcanic-drum');
+    expect(offRes.ok).toBe(true);
+    expect(offRes.paidAmber).toBe(0);
+    expect(getAwakenedRelicIds(offRes.save)).toEqual([]);
+
+    const onAgain = setAwakenedRelic('relic-volcanic-drum');
+    expect(onAgain.ok).toBe(true);
+    expect(onAgain.paidAmber).toBe(0);
+    expect(onAgain.save.crystalAmber).toBe(50);
+    expect(getAwakenedRelicIds(onAgain.save)).toEqual(['relic-volcanic-drum']);
   });
 });
 

@@ -19,7 +19,7 @@ import type {
 } from '../../shared/campaign-contracts.ts';
 import { PLAYABLE_HOUSE_POOL, validateHousePod, type ArchonDeck } from '../decks.ts';
 import { CAMPAIGN_PODS, getPodById } from './campaign-pods.ts';
-import { getRelicById } from './campaign-relics.ts';
+import { getRelicAwakenPrice, getRelicById } from './campaign-relics.ts';
 
 const STORAGE_KEY = 'crownforge:campaign:v1';
 
@@ -313,6 +313,7 @@ export function createDefaultCampaignSave(): CampaignSaveState {
     equippedRelicIds: [],
     awakenedRelicId: null,
     awakenedRelicIds: [],
+    unlockedAwakenedRelicIds: [],
     unlockedSystems: [],
     activeLoadoutPodIds: ['pod-logos-scout'],
     loreStamps: [],
@@ -402,6 +403,10 @@ export function loadCampaignSave(): CampaignSaveState {
       rawAwakenedList.unshift(parsed.awakenedRelicId);
     }
     const awakenedRelicIds = [...new Set(rawAwakenedList)];
+    const rawUnlockedAwakened = isStringArray(parsed.unlockedAwakenedRelicIds)
+      ? parsed.unlockedAwakenedRelicIds.filter((id) => ownedRelicIds.includes(id))
+      : [];
+    const unlockedAwakenedRelicIds = [...new Set([...rawUnlockedAwakened, ...awakenedRelicIds])];
 
     const claimedChapterChestIds = Array.isArray(parsed.claimedChapterChestIds)
       ? ([...new Set(parsed.claimedChapterChestIds.filter((n) => typeof n === 'number' && n >= 1 && n <= 8))] as CampaignChapterId[])
@@ -425,6 +430,7 @@ export function loadCampaignSave(): CampaignSaveState {
       equippedRelicIds: isStringArray(parsed.equippedRelicIds) ? [...new Set(parsed.equippedRelicIds)] : [],
       awakenedRelicId: awakenedRelicIds[0] ?? null,
       awakenedRelicIds,
+      unlockedAwakenedRelicIds,
       unlockedSystems: isStringArray(parsed.unlockedSystems)
         ? ([...new Set(parsed.unlockedSystems)] as SystemUnlockId[])
         : [],
@@ -1532,7 +1538,15 @@ export function toggleEquipRelic(relicId: string): ToggleRelicResult {
 export interface AwakenRelicResult {
   readonly ok: boolean;
   readonly reason?: string;
+  readonly paidAmber?: number;
   readonly save: CampaignSaveState;
+}
+
+export function isRelicAwakeningUnlocked(save: CampaignSaveState, relicId: string): boolean {
+  return (
+    Boolean(save.unlockedAwakenedRelicIds?.includes(relicId)) ||
+    getAwakenedRelicIds(save).includes(relicId)
+  );
 }
 
 export function setAwakenedRelic(relicId: string | null): AwakenRelicResult {
@@ -1541,7 +1555,7 @@ export function setAwakenedRelic(relicId: string | null): AwakenRelicResult {
     save.awakenedRelicId = null;
     save.awakenedRelicIds = [];
     saveCampaignSave(save);
-    return { ok: true, save };
+    return { ok: true, paidAmber: 0, save };
   }
   const maxAwakened = getMaxAwakenedRelics(save);
   if (maxAwakened <= 0) {
@@ -1550,20 +1564,49 @@ export function setAwakenedRelic(relicId: string | null): AwakenRelicResult {
   if (!save.ownedRelicIds.includes(relicId)) {
     return { ok: false, reason: '尚未拥有该圣物', save };
   }
+  let relic: RelicDef;
+  try {
+    relic = getRelicById(relicId);
+  } catch {
+    return { ok: false, reason: '未找到指定圣物', save };
+  }
   const cur = getAwakenedRelicIds(save);
   const existingIdx = cur.indexOf(relicId);
   if (existingIdx >= 0) {
     cur.splice(existingIdx, 1);
-  } else if (cur.length < maxAwakened) {
+    save.awakenedRelicIds = cur;
+    save.awakenedRelicId = cur[0] ?? null;
+    saveCampaignSave(save);
+    return { ok: true, paidAmber: 0, save };
+  }
+
+  let paidAmber = 0;
+  const unlockedList = [...new Set([...(save.unlockedAwakenedRelicIds ?? []), ...cur])];
+  if (!unlockedList.includes(relicId)) {
+    const cost = getRelicAwakenPrice(relic);
+    if (save.crystalAmber < cost) {
+      return {
+        ok: false,
+        reason: `晶珀不足（铭刻觉醒需要 ${cost} 晶珀，当前 ${save.crystalAmber}）`,
+        save,
+      };
+    }
+    save.crystalAmber -= cost;
+    paidAmber = cost;
+    unlockedList.push(relicId);
+  }
+
+  if (cur.length < maxAwakened) {
     cur.push(relicId);
   } else {
     // Replace oldest awakened slot when at cap (1 by default, 2 at 125★)
     cur[maxAwakened - 1] = relicId;
   }
+  save.unlockedAwakenedRelicIds = unlockedList;
   save.awakenedRelicIds = cur;
   save.awakenedRelicId = cur[0] ?? null;
   saveCampaignSave(save);
-  return { ok: true, save };
+  return { ok: true, paidAmber, save };
 }
 
 export interface SetLoadoutResult {

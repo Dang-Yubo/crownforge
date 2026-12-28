@@ -221,9 +221,9 @@ export const UNLOCK_TOUR_SCRIPTS: Readonly<Record<SystemUnlockId, UnlockTourScri
       {
         selector: '[data-awaken-relic]',
         fallbackSelector: '[data-ui-part="ow-shop-relic-slots"]',
-        title: '铭刻觉醒 · 随时免费切换',
+        title: '铭刻觉醒 · 半价永久解锁',
         badge: '1 / 1',
-        desc: '点击任意已拥有圣物上的「铭刻觉醒」，即可点亮该圣物独有的金色觉醒强化效果，且可随时免费改铭给其它圣物。',
+        desc: '点击任意已拥有圣物上的「铭刻觉醒」，消耗原价一半的晶化琥珀即可永久解锁该圣物的金色觉醒强化；已解锁觉醒的圣物可在觉醒槽位间随时免费切换。',
         cta: '我知道了 ▸',
         beforeShow: (cbs) => cbs.openWorkshopTab('relics'),
       },

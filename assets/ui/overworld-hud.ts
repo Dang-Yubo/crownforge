@@ -37,6 +37,7 @@ import {
   getMaxRelicSlots,
   getNextStageId,
   getPodById,
+  getRelicAwakenPrice,
   getRelicById,
   getStageById,
   getStageLoadoutMode,
@@ -47,6 +48,7 @@ import {
   getTotalCampaignStars,
   getTunerAvailableCardCaps,
   isPodUnlockedForShop,
+  isRelicAwakeningUnlocked,
   isRelicUnlockedForShop,
   isStageUnlocked,
   loadCampaignSave,
@@ -2235,11 +2237,20 @@ export function installOverworldHud(
           acts.append(eqBtn);
 
           if (hasAwaken) {
+            const awUnlocked = isRelicAwakeningUnlocked(save, r.id);
+            const awCost = getRelicAwakenPrice(r);
             const awBtn = doc.createElement('button');
             awBtn.type = 'button';
             awBtn.className = awakened ? 'mini-ctrl-btn is-fast' : 'mini-ctrl-btn';
             awBtn.setAttribute('data-awaken-relic', r.id);
-            awBtn.textContent = awakened ? '✦ 已觉醒' : '铭刻觉醒';
+            if (awakened) {
+              awBtn.textContent = '✦ 已觉醒';
+            } else if (awUnlocked) {
+              awBtn.textContent = '启用觉醒';
+            } else {
+              awBtn.textContent = `铭刻觉醒 (${awCost} 晶珀)`;
+              awBtn.disabled = save.crystalAmber < awCost;
+            }
             acts.append(awBtn);
           }
         }
@@ -3605,10 +3616,13 @@ export function installOverworldHud(
       if (!res.ok && res.reason) {
         showToast(res.reason);
       } else {
+        const rName = getRelicById(rid).name;
         showToast(
           wasAwakened
-            ? `已解除「${getRelicById(rid).name}」的圣物觉醒铭刻`
-            : `✦ 已为「${getRelicById(rid).name}」铭刻觉醒之力！`,
+            ? `已暂时卸下「${rName}」的觉醒槽位（下次启用免费）`
+            : res.paidAmber && res.paidAmber > 0
+            ? `✦ 消耗 ${res.paidAmber} 晶珀，已永久解锁并铭刻「${rName}」觉醒之力！`
+            : `✦ 已为「${rName}」启用觉醒之力！`,
         );
       }
       renderAllOverworld();

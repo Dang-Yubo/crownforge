@@ -700,6 +700,8 @@ export interface CampaignSaveState {
   awakenedRelicId: string | null;
   /** Supports Dual Awakened Relics once the 125★ Star Milestone is claimed. */
   awakenedRelicIds?: string[];
+  /** Relics whose Awakening inscription has been permanently paid for (half of base price). */
+  unlockedAwakenedRelicIds?: string[];
   unlockedSystems: SystemUnlockId[];
   /** Currently selected 3 pod IDs for standard 3-house battles. */
   activeLoadoutPodIds: string[];

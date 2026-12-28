@@ -184,3 +184,8 @@ export function getRelicById(id: string): RelicDef {
   }
   return found;
 }
+
+/** Awakening a Relic permanently costs half of its base shop price in Crystal Æmber. */
+export function getRelicAwakenPrice(relic: RelicDef): number {
+  return Math.round(relic.price / 2);
+}
