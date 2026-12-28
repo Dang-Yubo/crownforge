@@ -408,9 +408,9 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
           api.emitDeckTopFx(state, side, top.card, 'play');
           api.addLog(state, side, `「狂野虫洞」直接打出了牌库顶的「${top.card.name}」！`, 'info');
         } else {
-          // Official Rule of Six / cannot-play FAQ: card remains on top of deck if it cannot be played
+          // Official Cannot > Must/Permission & Rule of Six FAQ: card remains on top of deck if it cannot be played
           p.deck.push(top);
-          api.emitDeckTopFx(state, side, top.card, 'reveal');
+          api.emitDeckTopFx(state, side, top.card, 'reveal', '无法打出 · 留于牌库顶');
         }
       }
     },
@@ -455,7 +455,7 @@ export const LOGOS_HANDLERS: Record<string, CardHandler> = {
           api.addLog(state, side, `「混乱传送门」命中「${top.card.name}」，立即打出！`, 'info');
         } else {
           p.deck.push(top);
-          api.emitDeckTopFx(state, side, top.card, 'reveal');
+          api.emitDeckTopFx(state, side, top.card, 'reveal', '无法打出 · 留于牌库顶');
         }
       } else {
         api.emitDeckTopFx(state, side, top.card, 'reveal');

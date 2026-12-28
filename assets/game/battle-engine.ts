@@ -1377,18 +1377,74 @@ export function isBlockedByFirstTurnRule(state: BattleState): boolean {
   return state.turn === 1 && state.activeSide === state.firstPlayer && state.turn1CardsPlayedOrDiscarded >= 1;
 }
 
+/**
+ * Single authoritative "Cannot > Must / May / Permission" (无法优先于必须/可以/许可权)
+ * play-restriction guard shared by BOTH normal hand plays (`canPlayHandCard`) and
+ * direct/effect-driven plays (`commitPlayHandCard` / `playCardDirectly`: e.g. Wild Wormhole,
+ * Chaos Portal, Sacrificial Altar, Masterplan).
+ *
+ * Returns a Chinese reason string when a "Cannot" rule forbids playing `cardInst`, or `null` if allowed.
+ */
+export function getCannotPlayCardReason(
+  state: BattleState,
+  side: PlayerSide,
+  cardInst: CardInstance,
+): string | null {
+  const p = state.players[side];
+  const opp = state.players[otherSide(side)];
+
+  if (!canSatisfyRuleOfSix(state, cardInst.card.name)) {
+    return `受「六次规则」限制，本回合无法第 7 次打出「${cardInst.card.name}」！`;
+  }
+  if (p.cantPlayMoreCardsThisTurn) {
+    return `受「藏宝地图」限制，本回合无法再打出「${cardInst.card.name}」！`;
+  }
+  // 085 余烬小鬼 on opponent's board: opponent cannot play more than 2 cards per turn
+  if (opp.battleline.some((c) => c.card.number === '085') && p.cardsPlayedThisTurn >= 2) {
+    return `受敌方「余烬小鬼」限制（无法优先于许可），本回合无法打出第 3 张牌「${cardInst.card.name}」！`;
+  }
+  if (cardInst.card.type === '行动' && p.cantPlayActionsThisTurn) {
+    return `受「扰频风暴」限制，本回合无法打出行动牌「${cardInst.card.name}」！`;
+  }
+  if (cardInst.card.type === '生物') {
+    if (p.cantPlayCreaturesThisTurn) {
+      return `受「生灵结界」限制，本回合无法打出生物牌「${cardInst.card.name}」！`;
+    }
+    if (p.battleline.some((c) => c.card.number === '194')) {
+      return `受「格罗米德」限制，无法打出生物牌「${cardInst.card.name}」！`;
+    }
+    const blLimit = getBattlelineLimit(state, side);
+    if (blLimit <= 0 || (p.battleline.length >= blLimit && !state.matchConfig?.overflowBounceFlank)) {
+      return `战线已达上限，无法打出生物牌「${cardInst.card.name}」！`;
+    }
+  }
+  if (cardInst.card.type === '神器') {
+    // 285 海关 on opponent's board: must pay 1 Æmber to play an artifact
+    if (opp.artifacts.some((a) => a.card.number === '285') && p.amber < 1) {
+      return `受敌方「海关」限制，琥珀不足无法打出神器「${cardInst.card.name}」！`;
+    }
+  }
+  if (cardInst.card.type === '升级') {
+    const anyCreature = state.players.player.battleline.length + state.players.ai.battleline.length > 0;
+    if (!anyCreature) {
+      return `场上没有生物，无法打出升级牌「${cardInst.card.name}」！`;
+    }
+  }
+  // Per-card canPlay check (037 凯里菲巨龙 >=7 Æmber, 104 真祖魔 >=3 Æmber)
+  const h = getCardHandler(cardInst.card.number);
+  if (h?.canPlay && !h.canPlay(engineApi, state, side, cardInst)) {
+    return `未满足「${cardInst.card.name}」的打出条件，无法打出！`;
+  }
+  return null;
+}
+
 /** Can `side` currently play this hand card? Enforces ALL KeyForge & 370-card play restrictions + off-house exceptions! */
 export function canPlayHandCard(state: BattleState, side: PlayerSide, cardInst: CardInstance): boolean {
   if (state.phase !== 'main' || state.activeSide !== side || state.pending !== null) return false;
   const p = state.players[side];
-  const opp = state.players[otherSide(side)];
 
-  if (p.cantPlayMoreCardsThisTurn) return false; // 284 藏宝地图
   if (isBlockedByFirstTurnRule(state)) return false;
-  if (!canSatisfyRuleOfSix(state, cardInst.card.name)) return false;
-
-  // 085 余烬小鬼 on opponent's board: cannot play > 2 cards per turn
-  if (opp.battleline.some((c) => c.card.number === '085') && p.cardsPlayedThisTurn >= 2) return false;
+  if (getCannotPlayCardReason(state, side, cardInst) !== null) return false;
 
   // House check (including ignoreHouseRestriction, dualHousePerTurn, 117 相位变换 & 347 荒野森巫 off-house exceptions!)
   const matchesHouse = Boolean(state.matchConfig?.ignoreHouseRestriction) || isHouseActive(state, cardInst.card.houseId);
@@ -1399,27 +1455,6 @@ export function canPlayHandCard(state: BattleState, side: PlayerSide, cardInst: 
     !p.witchOfWildsUsedThisTurn &&
     p.battleline.some((c) => c.card.number === '347');
   if (!matchesHouse && !canPhaseShift && !canWildsWitch) return false;
-
-  if (cardInst.card.type === '行动' && p.cantPlayActionsThisTurn) return false; // 122 扰频风暴
-  if (cardInst.card.type === '生物') {
-    if (p.cantPlayCreaturesThisTurn) return false; // 077 生灵结界
-    if (p.battleline.some((c) => c.card.number === '194')) return false; // 194 格罗米德
-    const blLimit = getBattlelineLimit(state, side);
-    if (blLimit <= 0) return false;
-    if (p.battleline.length >= blLimit && !state.matchConfig?.overflowBounceFlank) return false;
-  }
-  if (cardInst.card.type === '神器') {
-    // 285 海关 on opponent's board: must pay 1 Æmber to play an artifact
-    if (opp.artifacts.some((a) => a.card.number === '285') && p.amber < 1) return false;
-  }
-  if (cardInst.card.type === '升级') {
-    const anyCreature = state.players.player.battleline.length + state.players.ai.battleline.length > 0;
-    if (!anyCreature) return false;
-  }
-
-  // Per-card canPlay check (037 凯里菲巨龙 >=7 Æmber, 104 真祖魔 >=3 Æmber)
-  const h = getCardHandler(cardInst.card.number);
-  if (h?.canPlay && !h.canPlay(engineApi, state, side, cardInst)) return false;
 
   return true;
 }
@@ -2294,16 +2329,14 @@ function commitPlayHandCard(
   const oppSide = otherSide(side);
   const opp = state.players[oppSide];
 
-  // Rule of Six applies to EVERY card play — including direct/free plays from deck, archive, or discard!
-  if (!canSatisfyRuleOfSix(state, inst.card.name)) {
-    addLog(state, side, `受「六次规则」限制，本回合无法第 7 次打出「${inst.card.name}」！`, 'info');
+  // Official KeyForge "Cannot > Must / May / Permission" rule:
+  // ALL cannot-play restrictions (Ember Imp, Rule of Six, Treasure Map, Scrambler Storm,
+  // Lifeward, Grommid, Customs Office, per-card canPlay, etc.) apply to EVERY card play,
+  // including direct/free plays from deck, archive, or discard!
+  const cannotReason = getCannotPlayCardReason(state, side, inst);
+  if (cannotReason !== null) {
+    addLog(state, side, cannotReason, 'info');
     return false;
-  }
-
-  if (inst.card.type === '生物') {
-    const blLimit = getBattlelineLimit(state, side);
-    if (blLimit <= 0) return false;
-    if (p.battleline.length >= blLimit && !state.matchConfig?.overflowBounceFlank) return false;
   }
 
   if (!freePlay) {
@@ -2781,12 +2814,20 @@ export function fightWithCreature(state: BattleState, side: PlayerSide, attacker
 }
 
 function resolveFight(state: BattleState, attackerSide: PlayerSide, attacker: CreatureInPlay, defender: CreatureInPlay): void {
+  const p = state.players[attackerSide];
+  if (p.cantUseCardsThisTurn) {
+    addLog(state, attackerSide, `受「时间跃迁猪」限制（无法优先于许可），本回合无法使用「${attacker.card.name}」！`, 'info');
+    return;
+  }
+  if (p.cantFightThisTurn) {
+    addLog(state, attackerSide, `受不可战斗效果限制（无法优先于许可），本回合无法使用「${attacker.card.name}」发起战斗！`, 'info');
+    return;
+  }
   if (!canSatisfyRuleOfSix(state, attacker.card.name)) {
     addLog(state, attackerSide, `受「六次规则」限制，本回合无法第 7 次使用「${attacker.card.name}」！`, 'info');
     return;
   }
   const defSide = otherSide(attackerSide);
-  const p = state.players[attackerSide];
 
   // 286 闪避法印 (on EITHER board): before a creature fights, discard top of its deck; if active house, exhaust with no effect!
   const hasEvasionSigil =
@@ -3587,6 +3628,10 @@ const engineApi: CardEngineApi = {
     return cr;
   },
   useArtifactAsController(state, actorSide, _artSide, art) {
+    if (state.players[actorSide].cantUseCardsThisTurn) {
+      addLog(state, actorSide, `受「时间跃迁猪」限制（无法优先于许可），本回合无法借用神器「${art.card.name}」！`, 'info');
+      return;
+    }
     if (!canSatisfyRuleOfSix(state, art.card.name)) {
       addLog(state, actorSide, `受「六次规则」限制，本回合无法再次借用「${art.card.name}」！`, 'info');
       return;

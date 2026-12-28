@@ -76,6 +76,7 @@ import {
   getOwnedCardCounts,
   getPodById,
   getPuzzleHint,
+  getRelicHudStatus,
   getStageById,
   getStageStarRewards,
   getStagesByChapter,
@@ -2408,5 +2409,98 @@ describe('Gate B · Live Deterministic Simulation of ALL 6 Puzzles', () => {
     const api = getEngineApi();
     const spawned = api.putCreatureIntoPlay(s54, 'ai', { uid: 'ai-saucer-test', card: getCardByNumber('195'), owner: 'ai' });
     expect(spawned?.exhausted).toBe(true);
+  });
+
+  it('relic-mars-stabilizer skips already-ready creatures (Silvertooth) and reports live remaining/spent HUD status', () => {
+    const pDeck = PRESET_DECKS[0]!;
+    const aDeck = PRESET_DECKS[1]!;
+    const state = createBattleState(pDeck, aDeck, 'player', 'pve', {
+      skipMulligan: true,
+      disableFirstTurnRule: true,
+      ignoreHouseRestriction: true,
+      playerRelics: ['relic-mars-stabilizer'],
+      initialSetup: {
+        startPhase: 'main',
+        activeHouse: 'shadows',
+        player: { hand: ['311', '137', '139'] }, // 311 银齿 (naturally ready), 137 食脑兽, 139 书顿博士
+      },
+    });
+    expect(getRelicHudStatus(state, 'relic-mars-stabilizer')).toMatchObject({ badge: '1/1', spent: false });
+
+    // Playing Silvertooth (#311, enters ready on its own) must NOT waste Mars Stabilizer's 1/1 charge!
+    expect(playHandCard(state, 'player', state.players.player.hand[0]!.uid, 'right')).toBe(true);
+    expect(state.players.player.battleline[0]!.exhausted).toBe(false);
+    expect(getRelicHudStatus(state, 'relic-mars-stabilizer')).toMatchObject({ badge: '1/1', spent: false });
+
+    // Next normally-exhausted creature (食脑兽) consumes Mars Stabilizer -> enters READY and marks pill spent!
+    expect(playHandCard(state, 'player', state.players.player.hand[0]!.uid, 'right')).toBe(true);
+    expect(state.players.player.battleline[1]!.exhausted).toBe(false);
+    expect(getRelicHudStatus(state, 'relic-mars-stabilizer')).toMatchObject({ badge: '本局已用', spent: true });
+
+    // Subsequent creature (书顿博士) enters normally EXHAUSTED
+    expect(playHandCard(state, 'player', state.players.player.hand[0]!.uid, 'right')).toBe(true);
+    expect(state.players.player.battleline[2]!.exhausted).toBe(true);
+  });
+
+  it('enforces Cannot > Must/Permission: Ember Imp (#085) blocks Wild Wormhole (#125) from playing a 3rd card and leaves deck-top intact', () => {
+    const pDeck = PRESET_DECKS[0]!;
+    const aDeck = PRESET_DECKS[1]!;
+    const state = createBattleState(pDeck, aDeck, 'player', 'pve', {
+      skipMulligan: true,
+      disableFirstTurnRule: true,
+      preserveDeckOrder: { player: true, ai: true },
+      initialSetup: {
+        startPhase: 'main',
+        activeHouse: 'logos',
+        player: {
+          hand: ['137', '125'], // 1st: 食脑兽, 2nd: 狂野虫洞
+          deckOrder: ['153', '114'], // top of deck: 时间旅行者
+        },
+        ai: {
+          battleline: [{ cardNumber: '085', exhausted: true }], // 余烬小鬼: opponent cannot play >2 cards/turn
+        },
+      },
+    });
+
+    // Play 1st card: 食脑兽
+    expect(playHandCard(state, 'player', state.players.player.hand[0]!.uid, 'right')).toBe(true);
+    expect(state.players.player.cardsPlayedThisTurn).toBe(1);
+
+    // Play 2nd card: 狂野虫洞 -> attempts to play 3rd card (#153) from deck top, MUST be blocked by Ember Imp!
+    expect(playHandCard(state, 'player', state.players.player.hand[0]!.uid)).toBe(true);
+    expect(state.players.player.cardsPlayedThisTurn).toBe(2);
+    expect(state.players.player.battleline.map((c) => c.card.number)).toEqual(['137']);
+    expect(state.players.player.deck[state.players.player.deck.length - 1]!.card.number).toBe('153');
+
+    // Also verify Lifeward (cantPlayCreaturesThisTurn) blocks Wild Wormhole from playing a creature on card #1
+    const s2 = createBattleState(pDeck, aDeck, 'player', 'pve', {
+      skipMulligan: true,
+      disableFirstTurnRule: true,
+      preserveDeckOrder: { player: true, ai: true },
+      initialSetup: {
+        startPhase: 'main',
+        activeHouse: 'logos',
+        player: { hand: ['125'], deckOrder: ['153'] },
+      },
+    });
+    s2.players.player.cantPlayCreaturesThisTurn = true;
+    expect(playHandCard(s2, 'player', s2.players.player.hand[0]!.uid)).toBe(true);
+    expect(s2.players.player.battleline).toHaveLength(0);
+    expect(s2.players.player.deck[s2.players.player.deck.length - 1]!.card.number).toBe('153');
+
+    // Also verify cantFightThisTurn blocks forceFightTarget ("Cannot > Must/Permission")
+    const s3 = createBattleState(pDeck, aDeck, 'player', 'pve', {
+      skipMulligan: true,
+      disableFirstTurnRule: true,
+      initialSetup: {
+        startPhase: 'main',
+        activeHouse: 'logos',
+        player: { battleline: [{ cardNumber: '139', exhausted: false }] },
+        ai: { battleline: [{ cardNumber: '037', exhausted: true }] },
+      },
+    });
+    s3.players.player.cantFightThisTurn = true;
+    getEngineApi().forceFightTarget(s3, 'player', s3.players.player.battleline[0]!, s3.players.ai.battleline[0]!);
+    expect(s3.players.ai.battleline[0]!.damage).toBe(0);
   });
 });

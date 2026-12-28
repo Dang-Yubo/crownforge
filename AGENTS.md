@@ -23,6 +23,11 @@ Do this once per game, before the first edit under `assets/` (a page, minutes no
 
 ## Rules
 
+- **Feature Decoupling & Isolation (Core Engineering Principle / 编码解耦总纲)**:
+  - Keep every game feature, mechanic, relic, card handler, minigame, and UI module **maximally decoupled, self-contained, and independently testable**.
+  - Changing or fixing one feature MUST NOT alter, regress, or introduce hidden side-effects into unrelated features (e.g. a stage/minigame flag must not leak into unaffected stages or sides; UI components must read through clean typed read-only helpers/projections instead of reaching into another module's private internal state).
+  - Prefer narrow, explicit contracts (`assets/shared/*`, pure helpers, scoped registries/hooks) over shared global flags, implicit coupling, or monolithic branching.
+  - Every bug fix or feature change must verify both its own behavior and existing regression tests so unrelated systems remain intact.
 - `forge.json#roots` selects the plugin roots (`engine` runs the game, `frontend` owns DOM/UI);
   stable GUIDs own asset identity. In a `game-3d` project start from its content: edit or
   replace `assets/player`, `assets/ui` (HUD: `ui/player-hud.ts` shows engine state received over

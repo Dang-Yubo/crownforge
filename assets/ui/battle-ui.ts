@@ -71,6 +71,7 @@ import {
   getPodById,
   getPuzzleHint,
   getRelicById,
+  getRelicHudStatus,
   getStageStarRewards,
   getTutorialSteps,
   isTutorialActionAllowed,
@@ -3562,7 +3563,7 @@ export function installBattleUi(
       playerBuffsRowEl.replaceChildren();
       return;
     }
-    const items: Array<{ text: string; tag: string; tip: string; isRelic?: boolean; isShield?: boolean }> = [];
+    const items: Array<{ text: string; tag: string; tip: string; isRelic?: boolean; isShield?: boolean; isSpent?: boolean }> = [];
     if (state.players.player.shieldOfJusticeActive) {
       items.push({
         text: '🛡 正义护盾',
@@ -3603,11 +3604,14 @@ export function installBattleUi(
       try {
         const r = getRelicById(rid);
         const aw = awakenedSet.has(rid);
+        const status = getRelicHudStatus(state, rid);
+        const baseDesc = aw ? r.awakenedDescription : r.description;
         items.push({
-          text: `${r.iconGlyph} ${r.name}${aw ? '✦' : ''}`,
+          text: `${r.iconGlyph} ${r.name}${aw ? '✦' : ''}${status.badge ? ` · ${status.badge}` : ''}`,
           tag: aw ? '远古圣物 · 觉醒' : '远古圣物',
-          tip: aw ? r.awakenedDescription : r.description,
+          tip: status.statusNote ? `${baseDesc}\n${status.statusNote}` : baseDesc,
           isRelic: true,
+          isSpent: status.spent,
         });
       } catch {
         // ignore
@@ -3618,9 +3622,9 @@ export function installBattleUi(
       playerBuffsRowEl.replaceChildren();
       return;
     }
-    const pills = items.map(({ text, tag, tip, isRelic, isShield }) => {
+    const pills = items.map(({ text, tag, tip, isRelic, isShield, isSpent }) => {
       const pill = doc.createElement('span');
-      pill.className = 'player-buff-pill' + (isRelic ? ' is-relic' : '') + (isShield ? ' is-shield' : '');
+      pill.className = 'player-buff-pill' + (isRelic ? ' is-relic' : '') + (isShield ? ' is-shield' : '') + (isSpent ? ' is-spent' : '');
       pill.textContent = text;
       pill.setAttribute('data-hud-tip-title', text);
       pill.setAttribute('data-hud-tip-tag', tag);

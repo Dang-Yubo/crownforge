@@ -316,6 +316,85 @@ function isRelicAwakened(state: BattleState, relicId: string): boolean {
   );
 }
 
+export interface RelicHudStatus {
+  /** Compact inline counter/badge shown on the HUD pill (e.g. `1/1`, `2/3`, `本局已用`). */
+  readonly badge?: string;
+  /** True when this relic has no remaining charges (for the match or for the current turn). */
+  readonly spent: boolean;
+  /** Extra status sentence appended to the hover tooltip. */
+  readonly statusNote?: string;
+}
+
+/**
+ * Decoupled read-only HUD status projector for equipped campaign relics.
+ * UI consumes this contract without coupling to internal `customState.relicState` fields.
+ */
+export function getRelicHudStatus(state: BattleState, relicId: string): RelicHudStatus {
+  const raw = (state.customState as { relicState?: Partial<RelicRuntimeState> } | undefined)?.relicState;
+  const aw = isRelicAwakened(state, relicId);
+  switch (relicId) {
+    case 'relic-mars-stabilizer': {
+      const cap = aw ? 2 : 1;
+      const used = raw?.marsReadyUsedCount ?? 0;
+      const left = Math.max(0, cap - used);
+      return left > 0
+        ? { badge: `${left}/${cap}`, spent: false, statusNote: `本局剩余 ${left}/${cap} 次（每局触发，非每回合）。` }
+        : { badge: '本局已用', spent: true, statusNote: `本局已触发 ${cap}/${cap} 次（本局不再触发）。` };
+    }
+    case 'relic-first-spark': {
+      const used = Boolean(raw?.firstSparkUsed);
+      return used
+        ? { badge: '本局已用', spent: true, statusNote: '本局首次熔铸减费已触发。' }
+        : { badge: '待触发', spent: false, statusNote: '本局首次熔铸王冠碎片时自动生效。' };
+    }
+    case 'relic-bear-flute-charm': {
+      const maxUses = aw ? 5 : 3;
+      const total = raw?.bearCharmTotalUses ?? 0;
+      const left = Math.max(0, maxUses - total);
+      if (left === 0) return { badge: '本局已用', spent: true, statusNote: `本局已触发上限 ${maxUses}/${maxUses} 次。` };
+      if (raw?.bearCharmUsedThisTurn) {
+        return { badge: `${left}/${maxUses}`, spent: true, statusNote: `本回合已触发，本局仍余 ${left}/${maxUses} 次。` };
+      }
+      return { badge: `${left}/${maxUses}`, spent: false, statusNote: `本局剩余 ${left}/${maxUses} 次（每回合至多 1 次）。` };
+    }
+    case 'relic-volcanic-drum':
+      return raw?.volcanicDrumUsedThisTurn
+        ? { badge: '本回合已用', spent: true, statusNote: '本回合战斗击杀悬赏已触发，下回合重置。' }
+        : { spent: false };
+    case 'relic-smuggler-ledger': {
+      const cap = aw ? 2 : 1;
+      const used = raw?.smugglerStealsThisTurn ?? 0;
+      const left = Math.max(0, cap - used);
+      return left === 0
+        ? { badge: '本回合已用', spent: true, statusNote: `本回合已触发 ${cap}/${cap} 次，下回合重置。` }
+        : cap > 1
+        ? { badge: `${left}/${cap}`, spent: false, statusNote: `本回合剩余 ${left}/${cap} 次。` }
+        : { spent: false };
+    }
+    case 'relic-babble-bookmark':
+      return { badge: '开局已生效', spent: true, statusNote: '已在第 1 回合开局自动归档牌库顶卡牌。' };
+    case 'relic-quantum-lens':
+      if (aw) return { spent: false };
+      return state.turn > 6
+        ? { badge: '已结束', spent: true, statusNote: '前 3 轮手牌扩容效果已结束。' }
+        : { badge: '前3轮', spent: false };
+    case 'relic-chain-breaker':
+      return raw?.chainBreakerUsed
+        ? { badge: '本局已用', spent: true, statusNote: '本局枷锁抵消已触发。' }
+        : { badge: '待触发', spent: false };
+    case 'relic-soul-lantern':
+      return raw?.soulLanternUsedThisTurn
+        ? { badge: '本回合已用', spent: true, statusNote: '本回合亡语续牌已触发，下回合重置。' }
+        : { spent: false };
+    case 'relic-sovereign-seal':
+      return raw?.sovereignForgeUsed
+        ? { badge: '本局已用', spent: true, statusNote: '开局归档与首次熔铸减费均已触发。' }
+        : { badge: '减费待用', spent: false, statusNote: '本局首次熔铸减费 -1 琥珀尚未触发。' };
+    default:
+      return { spent: false };
+  }
+}
+
 function syncRelicFx(state: BattleState): void {
   const relics = state.matchConfig?.playerRelics;
   if (!relics || relics.length === 0) return;
@@ -507,11 +586,12 @@ function buildRelicsHook(state: BattleState): ScenarioHook | null {
       const rs = getRelicState(st);
 
       // 9. relic-mars-stabilizer: first 1 (awakened: 2) creatures played enter ready
+      // Do not consume charge if the creature already entered ready from its own/other effect!
       if (hasRelic(st, 'relic-mars-stabilizer') && inst.card.type === '生物') {
         const cap = isRelicAwakened(st, 'relic-mars-stabilizer') ? 2 : 1;
         if (rs.marsReadyUsedCount < cap) {
           const found = api.findCreature(st, inst.uid);
-          if (found && found.side === 'player') {
+          if (found && found.side === 'player' && found.creature.exhausted) {
             found.creature.exhausted = false;
             rs.marsReadyUsedCount += 1;
             addLog(

@@ -12233,6 +12233,13 @@
   color: #ffe8a6;
 }
 
+.player-buff-pill.is-spent {
+  opacity: 0.56;
+  border-color: rgb(168 144 110 / 42%);
+  background: rgb(32 22 16 / 86%);
+  color: #bfb095;
+}
+
 /* Inline Golden Amber Icon (unified everywhere, zero blue diamonds) */
 .ow-amber-inline-ico {
   width: 14px;

@@ -2,7 +2,11 @@
 
 > **★ Narrative & World Map v2.0 Master Harness**: See [`docs/narrative-harness/00-INDEX-HARNESS.md`](narrative-harness/00-INDEX-HARNESS.md) for the complete v2.0 World Map Topography Blueprint (`01-world-map-blueprint.md` + rendered PNG sketches), Millennium Worldview & Faction Web (`02-worldview-and-factions.md`), Full Literary Script (`03-literary-script-full.md`), and 52-Stage Story-to-Level Mapping (`04-stage-level-mapping.md`).
 
-## 1. Architecture & Context Discipline
+## 1. Architecture, Decoupling Principle & Context Discipline
+- **Core Coding Principle — Feature Decoupling & Isolation（功能解耦与独立性总纲）**:
+  - **高内聚、低耦合**：每个功能模块（规则引擎、六次规则、回合叠加效果、卡牌处理器、远古圣物、环境法则、小游戏模式、UI 面板与动画）必须保持相对独立与边界清晰，通过显式窄接口（`assets/shared/*`、`CardEngineApi`、`ScenarioHook`、只读投影函数）协作，禁止跨模块直接耦合内部私有状态。
+  - **修改隔离（零波及原则）**：修复 Bug 或新增功能时，严禁通过宽泛的全局开关或顺手改动牵连无关功能；任何参数、钩子或样式作用域都必须精确限定在所属功能边界内，确保「改一处、不伤他处」。
+  - **灵活可扩展**：新增圣物、关卡机制、卡牌规则或 UI 区块时，应优先通过注册表/独立策略扩展而非在主循环堆砌耦合分支，并配合独立单元测试验证自身行为与回归安全。
 - **Single Source of Truth**: `assets/shared/campaign-contracts.ts` (all cross-module types, 52-stage schema, 12 minigame IDs, `BattleMatchConfig`, `OverworldPortMessage`).
 - **Rule**: Subagents read `campaign-contracts.ts` + their assigned files ONLY, fix all errors inside their own context via Gate A/B/C, and return <= 30-line summaries to the orchestrator.
 - **Campaign Structure**: `7 Houses × 7 Stages (49) + Chapter 8 Forgespire (3) = 52 Stages`.
