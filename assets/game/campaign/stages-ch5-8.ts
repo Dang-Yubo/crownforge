@@ -154,7 +154,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
     star3RewardAmber: 40,
     starObjectives: [
       { star: 1, label: '突破轨道扫描火控区获胜', rule: { kind: 'win' } },
-      { star: 2, label: '触发至少 3 次「轨道扫描」生物重整入场', rule: { kind: 'env-orbital-scan-at-least', target: 3 } },
+      { star: 2, label: '触发至少 2 次「轨道扫描」生物重整入场', rule: { kind: 'env-orbital-scan-at-least', target: 2 } },
       { star: 3, label: '本局使用生物执行至少 6 次【收获】', rule: { kind: 'reap-at-least', target: 6 } },
     ],
     matchConfig: {
@@ -163,7 +163,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
       environmentId: 'orbital-scan',
       aiProfile: { tier: 'adept', archetype: 'swarm', mistakeRate: 0.1 },
     },
-    summary: '轨道扫描启动：若你手牌持有至少2张同势力牌，本回合首个入场生物将以重整状态降临！',
+    summary: '轨道扫描启动：若你手牌持有至少 4 张同势力牌，本回合首个入场生物将以重整状态降临！',
     ruleFocusTag: '环境：轨道扫描',
     prereqStageId: '5-1',
   },
@@ -231,7 +231,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
       skipMulligan: true,
       disableFirstTurnRule: true,
       ignoreHouseRestriction: true,
-      creaturesEnterReady: true,
+      creaturesEnterReady: 'player',
       minigameParams: {
         saucerWaveTurns: 4,
         saucerCards: ['195', '201', '204', '193'],
@@ -579,7 +579,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
       skipMulligan: true,
       disableFirstTurnRule: true,
       ignoreHouseRestriction: true,
-      creaturesEnterReady: true,
+      creaturesEnterReady: 'player',
       minigameParams: {
         essenceBudget: 10,
         staticAiDefense: true,

@@ -751,7 +751,7 @@ function buildEnvironmentHook(state: BattleState): ScenarioHook | null {
         }
       }
 
-      // 4. orbital-scan: first creature played enters ready if controller held >=2 cards of same house
+      // 4. orbital-scan: first creature played enters ready if controller held >=4 cards of same house
       if (envId === 'orbital-scan' && !env.orbitalScanUsedThisTurn && inst.card.type === '生物') {
         env.orbitalScanUsedThisTurn = true;
         const counts = new Map<HouseId, number>();
@@ -759,7 +759,7 @@ function buildEnvironmentHook(state: BattleState): ScenarioHook | null {
           counts.set(c.card.houseId, (counts.get(c.card.houseId) ?? 0) + 1);
         }
         counts.set(inst.card.houseId, (counts.get(inst.card.houseId) ?? 0) + 1);
-        const qualifies = [...counts.values()].some((n) => n >= 2);
+        const qualifies = [...counts.values()].some((n) => n >= 4);
         if (qualifies) {
           const found = api.findCreature(st, inst.uid);
           if (found && found.side === side) {

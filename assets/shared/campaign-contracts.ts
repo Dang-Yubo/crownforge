@@ -58,7 +58,7 @@ export type EnvironmentId =
   | 'volcanic-rockfall' // 2-2: Every 3rd turn non-flank creatures take 1 dmg
   | 'blackmarket-tax'   // 3-2: End of turn >=8 Æmber leaks 1 to opponent
   | 'quantum-surge'     // 4-2: First Action played each turn draws 1 card
-  | 'orbital-scan'      // 5-2: First creature enters ready if >=2 same-house cards in hand
+  | 'orbital-scan'      // 5-2: First creature enters ready if >=4 same-house cards in hand
   | 'soul-tax'          // 6-2: First creature destroyed each turn loses controller 1 Æmber, opp +1
   | 'holy-blessing'     // 7-2: First heal each turn gains +1 Æmber
   | 'spire-allies';     // 8-1: Seven faction allies bestow rotating turn-start blessings
@@ -385,7 +385,7 @@ export interface BattleMatchConfig {
   readonly autoChooseSingleHouse?: boolean;
   readonly ignoreHouseRestriction?: boolean;
   readonly dualHousePerTurn?: boolean;
-  readonly creaturesEnterReady?: boolean;
+  readonly creaturesEnterReady?: boolean | 'player';
   readonly overflowBounceFlank?: boolean;
   readonly preserveDeckOrder?: { readonly player?: boolean; readonly ai?: boolean };
   readonly initialSetup?: ScenarioSetup;

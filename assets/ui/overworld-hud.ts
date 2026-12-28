@@ -2673,7 +2673,7 @@ export function installOverworldHud(
     'volcanic-rockfall': { title: '🌋 熔岩落石', desc: '每第 3 回合开始，所有非侧翼生物受到 1 点伤害' },
     'blackmarket-tax': { title: '💰 黑市暗税', desc: '回合结束时持有 ≥8 琥珀将向对手渗漏 1 琥珀' },
     'quantum-surge': { title: '⚡ 量子涌动', desc: '每回合双方打出的第 1 张行动牌额外抽 1 牌' },
-    'orbital-scan': { title: '🛰 轨道扫描', desc: '手牌含 ≥2 张同势力牌时，本回合首个登场生物重整入场' },
+    'orbital-scan': { title: '🛰 轨道扫描', desc: '手牌含 ≥4 张同势力牌时，本回合首个登场生物重整入场' },
     'soul-tax': { title: '💀 灵魂税', desc: '每回合首个被摧毁生物的操控者失 1 琥珀、对手 +1 琥珀' },
     'holy-blessing': { title: '✨ 圣光赐福', desc: '每回合首次治疗受伤生物额外 +1 琥珀' },
     'spire-allies': { title: '✦ 锻塔盟友', desc: '七族友军每回合轮替为你降下专属赐福' },

@@ -2367,4 +2367,46 @@ describe('Gate B · Live Deterministic Simulation of ALL 6 Puzzles', () => {
     expect(twin.players.player.hand).toHaveLength(0); // NOT bounced back to hand!
     expect(twin.players.player.archive.map((c) => c.card.number)).toEqual(['154']); // Ejected to Archive!
   });
+
+  it('5-2 orbital-scan readies the first creature played only when holding >=4 same-house cards', () => {
+    // 3 same-house cards in hand -> does NOT trigger ready entry
+    const s3 = createStageBattle('5-2', {
+      skipMulligan: true,
+      disableFirstTurnRule: true,
+      initialSetup: {
+        startPhase: 'main',
+        activeHouse: 'logos',
+        player: { hand: ['139', '114', '124', '345', '350'] }, // 3 Logos, 2 Untamed
+      },
+    });
+    expect(playHandCard(s3, 'player', s3.players.player.hand[0]!.uid, 'right')).toBe(true);
+    expect(s3.players.player.battleline[0]!.exhausted).toBe(true);
+
+    // 4 same-house cards in hand -> triggers orbital-scan ready entry!
+    const s4 = createStageBattle('5-2', {
+      skipMulligan: true,
+      disableFirstTurnRule: true,
+      initialSetup: {
+        startPhase: 'main',
+        activeHouse: 'logos',
+        player: { hand: ['139', '114', '124', '144', '345'] }, // 4 Logos, 1 Untamed
+      },
+    });
+    expect(playHandCard(s4, 'player', s4.players.player.hand[0]!.uid, 'right')).toBe(true);
+    expect(s4.players.player.battleline[0]!.exhausted).toBe(false);
+    expect(getBattleMatchStats(s4).orbitalScanReadies).toBe(1);
+  });
+
+  it('5-4 saucer-whack only grants ready entry to player creatures, not enemy saucers or AI creatures', () => {
+    const s54 = createStageBattle('5-4');
+    // Player creature enters ready
+    const tiger = s54.players.player.hand.find((c) => c.card.number === '360')!;
+    expect(playHandCard(s54, 'player', tiger.uid, 'right')).toBe(true);
+    expect(s54.players.player.battleline[0]!.exhausted).toBe(false);
+
+    // AI spawned saucer via putCreatureIntoPlay enters exhausted
+    const api = getEngineApi();
+    const spawned = api.putCreatureIntoPlay(s54, 'ai', { uid: 'ai-saucer-test', card: getCardByNumber('195'), owner: 'ai' });
+    expect(spawned?.exhausted).toBe(true);
+  });
 });

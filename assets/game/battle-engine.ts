@@ -2374,8 +2374,11 @@ function commitPlayHandCard(
     const readyBySpeedSigil =
       p.creaturesPlayedThisTurn === 0 &&
       (p.artifacts.some((a) => a.card.number === '293') || opp.artifacts.some((a) => a.card.number === '293'));
+    const cfgEnterReady =
+      state.matchConfig?.creaturesEnterReady === true ||
+      (state.matchConfig?.creaturesEnterReady === 'player' && side === 'player');
     const enterReady =
-      Boolean(state.matchConfig?.creaturesEnterReady) ||
+      cfgEnterReady ||
       readyBySoftLanding ||
       readyByMars ||
       readyBySpeedSigil ||
@@ -3561,7 +3564,10 @@ const engineApi: CardEngineApi = {
       addLog(state, side, `战线已达上限（${limit}），对侧侧翼「${opposite.card.name}」被引力弹射进归档区！`, 'info');
       removeCreatureFromPlay(state, side, opposite, 'archive');
     }
-    const enterReady = Boolean(options?.ready || state.matchConfig?.creaturesEnterReady);
+    const cfgEnterReady =
+      state.matchConfig?.creaturesEnterReady === true ||
+      (state.matchConfig?.creaturesEnterReady === 'player' && side === 'player');
+    const enterReady = Boolean(options?.ready || cfgEnterReady);
     const cr: CreatureInPlay = {
       uid: inst.uid,
       card: inst.card,

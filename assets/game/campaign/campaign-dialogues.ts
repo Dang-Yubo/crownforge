@@ -1317,7 +1317,7 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         side: 'right',
         portraitCard: '202',
         house: 'mars',
-        text: '母舰轨道扫描已锁定该扇区！手牌持有至少 2 张同势力卡牌者，首个登场的生物可直接重整突击！',
+        text: '母舰轨道扫描已锁定该扇区！手牌持有至少 4 张同势力卡牌者，首个登场的生物可直接重整突击！',
       },
       {
         speaker: '书顿博士',
