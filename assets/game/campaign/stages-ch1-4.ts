@@ -389,7 +389,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
     starObjectives: [
       { star: 1, label: '在 1 回合内解开满月秘锁锻冠', rule: { kind: 'win' } },
       { star: 2, label: '触发至少 2 次生物入场额外得珀（满月/猎手森巫）', rule: { kind: 'creature-bonus-amber-at-least', target: 2 } },
-      { star: 3, label: '未点击【查看提示】独立破解残局', rule: { kind: 'puzzle-no-hint' } },
+      { star: 3, label: '单回合累计获得至少 7 颗琥珀', rule: { kind: 'max-amber-in-turn-at-least', target: 7 } },
     ],
     matchConfig: {
       stageId: '1-6',
@@ -762,7 +762,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
     starObjectives: [
       { star: 1, label: '在 1 回合内敲响龙巢战鼓锻冠', rule: { kind: 'win' } },
       { star: 2, label: '单回合内发起至少 3 次连续战斗', rule: { kind: 'fight-at-least', target: 3 } },
-      { star: 3, label: '未点击【查看提示】独立破解残局', rule: { kind: 'puzzle-no-hint' } },
+      { star: 3, label: '单回合内战斗击杀至少 3 名敌人', rule: { kind: 'destroy-enemies-in-fight-at-least', target: 3 } },
     ],
     matchConfig: {
       stageId: '2-6',
@@ -1131,7 +1131,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
     starObjectives: [
       { star: 1, label: '在 1 回合内破解黑市金库秘锁', rule: { kind: 'win' } },
       { star: 2, label: '将对手琥珀池彻底抽干至 0 颗', rule: { kind: 'ai-amber-at-most', target: 0 } },
-      { star: 3, label: '未点击【查看提示】独立破解残局', rule: { kind: 'puzzle-no-hint' } },
+      { star: 3, label: '单回合累计窃取至少 5 颗琥珀', rule: { kind: 'steal-amber-at-least', target: 5 } },
     ],
     matchConfig: {
       stageId: '3-6',
@@ -1496,7 +1496,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
     starObjectives: [
       { star: 1, label: '在 1 回合内破解主脑防火墙秘锁', rule: { kind: 'win' } },
       { star: 2, label: '发动『易位便鞋』主动异能完成侧翼换位降费', rule: { kind: 'use-abilities-at-least', target: 1 } },
-      { star: 3, label: '未点击【查看提示】独立破解残局', rule: { kind: 'puzzle-no-hint' } },
+      { star: 3, label: '单回合内打出至少 3 张关键牌', rule: { kind: 'max-cards-in-turn-at-least', target: 3 } },
     ],
     matchConfig: {
       stageId: '4-6',

@@ -319,8 +319,8 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
     requiredStars: 62,
     starObjectives: [
       { star: 1, label: '在 1 回合内启动牵引光束锻冠登舰', rule: { kind: 'win' } },
-      { star: 2, label: '借『水晶蜂城』在单回合内收获至少 3 次', rule: { kind: 'reap-at-least', target: 3 } },
-      { star: 3, label: '未点击【查看提示】独立破解残局', rule: { kind: 'puzzle-no-hint' } },
+      { star: 2, label: '借『水晶蜂城』在单回合内收获至少 5 次', rule: { kind: 'reap-at-least', target: 5 } },
+      { star: 3, label: '单回合累计获得至少 11 颗琥珀', rule: { kind: 'max-amber-in-turn-at-least', target: 11 } },
     ],
     matchConfig: {
       stageId: '5-6',
@@ -334,11 +334,11 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
         activeHouse: 'mars',
         turnLimit: 1,
         puzzleHint:
-          '先发动神器「水晶蜂城」令每次收获额外+1琥珀，再依次用「“约翰·史密斯”」「比利匹普」「扣击者」收获(+6珀→9珀)，最后打出「定向诱拐」(+1珀→10珀，弹回全部火星生物令手牌达7张且弹走敌方干扰机，锻冠费降为 6+9-7=8 ≤ 10)，立刻熔铸第3枚王冠碎片！',
+          '从 0 琥珀起步：先发动神器「水晶蜂城」令每次收获额外+1琥珀 → 用「比利匹普」收获(+2珀，令下个火星生物重整入场) → 用「扣击者」收获(+2珀→4珀) → 用「“约翰·史密斯”」收获(+2珀→6珀，重整「扣击者」) → 「扣击者」再次收获(+2珀→8珀) → 打出「伊兹罗激进者」重整入场并收获(+2珀→10珀) → 最后「定向诱拐」(+1珀→11珀，弹回全部 4 名己方火星生物及敌方干扰机，费用 6+9-4=11 恰好斩杀！)',
         player: {
           crowns: 2,
-          amber: 3,
-          hand: ['166', '139', '144', '345', '350'],
+          amber: 0,
+          hand: ['166', '204'],
           artifacts: [{ cardNumber: '182', exhausted: false }],
           battleline: [
             { cardNumber: '195', exhausted: false },
@@ -360,7 +360,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
       },
       aiProfile: { tier: 'adept', archetype: 'control' },
     },
-    summary: '一回合必胜残局：善用「水晶蜂城」叠加收获收益，再以「定向诱拐」回手减费一击锻冠！',
+    summary: '零琥珀起步的一回合纯火星斩杀残局：精确衔接「水晶蜂城」「比利匹普」「“约翰·史密斯”」与「伊兹罗激进者」连环重整收获，恰好凑足 11 琥珀触发「定向诱拐」绝杀！',
     ruleFocusTag: '残局秘锁：水晶蜂城 + 定向诱拐',
     prereqStageId: '5-5',
   },
@@ -1018,7 +1018,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
     starObjectives: [
       { star: 1, label: '在 1 回合内破除 12 费封锁打开圣堂大门', rule: { kind: 'win' } },
       { star: 2, label: '单回合连打 7 张圣堂牌激活『史诗任务』', rule: { kind: 'max-cards-in-turn-at-least', target: 7 } },
-      { star: 3, label: '未点击【查看提示】独立破解残局', rule: { kind: 'puzzle-no-hint' } },
+      { star: 3, label: '单回合内打出至少 7 张关键牌', rule: { kind: 'max-cards-in-turn-at-least', target: 7 } },
     ],
     matchConfig: {
       stageId: '7-6',

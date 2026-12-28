@@ -1663,8 +1663,6 @@ describe('Gate B · Live Deterministic Simulation of ALL 6 Puzzles', () => {
     expect(state.winner).toBe('player');
     expect(state.players.player.crowns).toBe(3);
     expect(evaluateStageObjectives(getStageById('1-6'), getBattleMatchStats(state), true).map((o) => o.met)).toEqual([true, true, true]);
-    markPuzzleHintUsed(state);
-    expect(evaluateStageObjectives(getStageById('1-6'), getBattleMatchStats(state), true).map((o) => o.met)).toEqual([true, true, false]);
   });
 
   it('Puzzle 2-6 (战歌残局): solves in 1 turn via Warsong -> 3x Headhunter fights (Gauntlet + Anger) -> Witch off-house Key Charge', () => {
@@ -1759,31 +1757,43 @@ describe('Gate B · Live Deterministic Simulation of ALL 6 Puzzles', () => {
     expect(evaluateStageObjectives(getStageById('4-6'), getBattleMatchStats(state), true).map((o) => o.met)).toEqual([true, true, true]);
   });
 
-  it('Puzzle 5-6 (定向诱拐斩): solves in 1 turn via Crystal Hive -> 3x Mars Reap -> Key Abduction (bounce Jammer & hand=7, cost 8 <= 10)', () => {
+  it('Puzzle 5-6 (定向诱拐斩): solves in 1 turn from 0 amber with pure-Mars hand via Crystal Hive -> Blypyp -> Tunk -> John Smyth -> Tunk -> Yxilo -> Key Abduction (exact 11/11)', () => {
     const state = createStageBattle('5-6');
-    expect(getPuzzleHint(state)).toBeTruthy();
+    expect(state.players.player.amber).toBe(0);
+    expect(state.players.player.hand.every((c) => c.card.houseId === 'mars')).toBe(true);
 
     // 1. Activate Crystal Hive (#182)
     const hive = state.players.player.artifacts.find((a) => a.card.number === '182')!;
     expect(useArtifactAction(state, 'player', hive.uid)).toBe(true);
 
-    // 2. Reap John Smyth (#195), Blypyp (#190), Tunk (#199) (+2 each => 3 + 6 = 9)
     const smyth = state.players.player.battleline.find((c) => c.card.number === '195')!;
     const blypyp = state.players.player.battleline.find((c) => c.card.number === '190')!;
     const tunk = state.players.player.battleline.find((c) => c.card.number === '199')!;
 
-    expect(reapWithCreature(state, 'player', smyth.uid)).toBe(true);
+    // 2. Reap Blypyp (+2 -> 2, grants next-mars-ready), Tunk (+2 -> 4), John Smyth (+2 -> 6, readies Tunk)
     expect(reapWithCreature(state, 'player', blypyp.uid)).toBe(true);
     expect(reapWithCreature(state, 'player', tunk.uid)).toBe(true);
-    expect(state.players.player.amber).toBe(9);
+    expect(reapWithCreature(state, 'player', smyth.uid)).toBe(true);
+    resolvePendingChoice(state, tunk.uid);
 
-    // 3. Play Key Abduction (#166: +1 => 10, bounces 3 friendly Mars + AI Grabber Jammer -> cost 6+9-7 = 8 <= 10!)
+    // 3. Reap readied Tunk (+2 -> 8), play Yxilo Bolter (#204 enters ready!) and reap (+2 -> 10)
+    expect(reapWithCreature(state, 'player', tunk.uid)).toBe(true);
+    const yxiloUid = findHandUid(state, '204');
+    expect(playHandCard(state, 'player', yxiloUid, 'right')).toBe(true);
+    const yxilo = state.players.player.battleline.find((c) => c.uid === yxiloUid)!;
+    expect(yxilo.exhausted).toBe(false);
+    expect(reapWithCreature(state, 'player', yxilo.uid)).toBe(true);
+    if (state.pending) resolvePendingChoice(state, state.players.ai.battleline[0]!.uid);
+    expect(state.players.player.amber).toBe(10);
+
+    // 4. Play Key Abduction (#166: +1 -> 11, bounces 4 friendly Mars + AI Jammer -> cost 6+9-4 = 11 == 11!)
     expect(playHandCard(state, 'player', findHandUid(state, '166'))).toBe(true);
     expect(state.pending?.kind).toBe('choice-binary');
     resolvePendingChoice(state, '0');
 
     expect(state.winner).toBe('player');
     expect(state.players.player.crowns).toBe(3);
+    expect(state.players.player.amber).toBe(0); // Exact 11/11 lethal with 0 spare amber!
     expect(evaluateStageObjectives(getStageById('5-6'), getBattleMatchStats(state), true).map((o) => o.met)).toEqual([true, true, true]);
   });
 

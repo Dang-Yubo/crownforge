@@ -1461,7 +1461,7 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         side: 'right',
         portraitCard: '166',
         house: 'mars',
-        text: '第五道秘锁已封死舰桥通道！敌阵既有干扰机加费，你池中又仅余 3 琥珀——想在一回合内锻出第 3 冠？痴人说梦！',
+        text: '第五道秘锁已封死舰桥通道！敌阵有干扰机加费，你池中连 1 颗琥珀都没有、手牌更只剩两张火星牌——想在一回合内锻出第 3 冠？痴人说梦！',
       },
       {
         speaker: '书顿博士',
@@ -1469,7 +1469,7 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         side: 'left',
         portraitCard: '139',
         house: 'logos',
-        text: '未必！先开神器「水晶蜂城」令每次收获变双倍，再全军收获攒足琥珀，最后「定向诱拐」全员回手拉满手牌减费，顺便把敌方干扰机也弹走！',
+        text: '顺序分毫不差就能破局！先开「水晶蜂城」，再巧用「比利匹普」与「“约翰·史密斯”」连环重整火星干员刷满五次收获，最后「定向诱拐」全员回手顺带弹走干扰机，正好 11 琥珀斩杀！',
       },
     ],
     postVictory: [
@@ -1479,7 +1479,7 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         side: 'left',
         portraitCard: '144',
         house: 'logos',
-        text: '10 琥珀减费到 8 琥珀当场斩杀！连干扰机都被一块儿吹回手牌，简直帅呆了！',
+        text: '从 0 琥珀一口气刷到 11 琥珀丝毫不差当场斩杀！连干扰机都被一块儿吹回手牌，简直帅呆了！',
       },
     ],
   },

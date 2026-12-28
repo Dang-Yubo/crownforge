@@ -10719,18 +10719,6 @@
   cursor: crosshair;
 }
 
-/* Puzzle Hint Callout */
-.mg-puzzle-hint {
-  width: 100%;
-  padding: 6px 10px;
-  border-radius: 7px;
-  border: 1px solid #ffe284;
-  background: rgb(62 28 10 / 92%);
-  color: #fff4cc;
-  font-size: 12px;
-  line-height: 1.45;
-}
-
 /* I-Imp Offer Pills */
 .mg-imp-offer {
   display: inline-flex;

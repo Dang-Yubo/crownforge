@@ -543,7 +543,7 @@ export function getStageStarObjectives(
     return [
       { star: 1, label: '在限定回合内破解秘锁获胜', rule: { kind: 'win' } },
       { star: 2, label: '单回合打出至少 3 张关键牌', rule: { kind: 'max-cards-in-turn-at-least', target: 3 } },
-      { star: 3, label: '未查看残局提示独立破解', rule: { kind: 'puzzle-no-hint' } },
+      { star: 3, label: '在限定回合内完美破解秘锁', rule: { kind: 'win-within-turns', target: 1 } },
     ];
   }
   return [

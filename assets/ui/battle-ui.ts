@@ -47,7 +47,6 @@ import {
   isBattlelineFull,
   isHouseActive,
   isInCheck,
-  markPuzzleHintUsed,
   MAX_BATTLELINE_CREATURES,
   playHandCard,
   reapWithCreature,
@@ -70,7 +69,6 @@ import {
   getActiveTutorialStep,
   getAwakenedRelicIds,
   getPodById,
-  getPuzzleHint,
   getRelicById,
   getRelicHudStatus,
   getStageStarRewards,
@@ -457,8 +455,6 @@ export function installBattleUi(
     playerDeck: ArchonDeck;
     onExit: (result: CampaignBattleResult) => void;
     lastShownBossKey: string;
-    puzzleHintVisible: boolean;
-    hintUsedInSession: boolean;
     savedMask: readonly [boolean, boolean, boolean];
     selectedBowlingThrow: BoulderThrowKind | null;
     bowlingTourStep: number | null;
@@ -4891,24 +4887,11 @@ export function installBattleUi(
       }
     } else if (mg === 'puzzle-lethal') {
       const limit = Number(state.matchConfig?.initialSetup?.turnLimit ?? 1);
-      const hint = getPuzzleHint(state);
       const lbl = doc.createElement('span');
       lbl.className = 'mg-label';
       lbl.textContent = `🧩 残局秘锁 · 限 ${limit} 回合锻冠斩杀`;
       const ctrls = doc.createElement('div');
       ctrls.className = 'mg-controls';
-      if (hint) {
-        const hintBtn = doc.createElement('button');
-        hintBtn.type = 'button';
-        hintBtn.className = 'mg-btn';
-        hintBtn.setAttribute('data-ui-action', 'mg-puzzle-hint');
-        hintBtn.textContent = activeCampaign?.puzzleHintVisible
-          ? '隐藏提示'
-          : activeCampaign?.hintUsedInSession || activeCampaign?.savedMask[2]
-          ? '查看提示'
-          : '查看提示（本局弃★3）';
-        ctrls.append(hintBtn);
-      }
       const resetBtn = doc.createElement('button');
       resetBtn.type = 'button';
       resetBtn.className = 'mg-btn primary';
@@ -4916,12 +4899,6 @@ export function installBattleUi(
       resetBtn.textContent = '⚡ 一键重置残局';
       ctrls.append(resetBtn);
       children.push(lbl, ctrls);
-      if (hint && activeCampaign?.puzzleHintVisible) {
-        const hintBox = doc.createElement('div');
-        hintBox.className = 'mg-puzzle-hint';
-        hintBox.textContent = `💡 破局思路：${hint}`;
-        children.push(hintBox);
-      }
     }
 
     // Passive environments & special stage rules (量子涌动 / 双势超载 / 全能传送带 / 暗影迷雾 / 时间悖论 / 飞碟打地鼠 等)
@@ -5405,7 +5382,6 @@ export function installBattleUi(
     const savedMask: readonly [boolean, boolean, boolean] = rec?.objectiveMask ?? (
       rec?.stars === 3 ? [true, true, true] : rec?.stars === 2 ? [true, true, false] : rec ? [true, false, false] : [false, false, false]
     );
-    const prevHintUsed = preserveHintUsed && Boolean(activeCampaign?.hintUsedInSession);
     const applyRelics = stage.kind !== 'puzzle' && stage.playerDeckMode !== 'fixed-1-house';
     const awakenedList = applyRelics ? getAwakenedRelicIds(save) : [];
     const matchConfig: BattleMatchConfig = {
@@ -5429,8 +5405,6 @@ export function installBattleUi(
       playerDeck,
       onExit,
       lastShownBossKey: '',
-      puzzleHintVisible: prevHintUsed && Boolean(activeCampaign?.puzzleHintVisible),
-      hintUsedInSession: prevHintUsed,
       savedMask,
       selectedBowlingThrow: null,
       bowlingTourStep: stage.matchConfig.minigameId === 'boulder-bowling' ? 0 : null,
@@ -5440,7 +5414,6 @@ export function installBattleUi(
     };
 
     state = createBattleState(playerDeck, enemyDeck, 'player', 'pve', matchConfig);
-    if (prevHintUsed) markPuzzleHintUsed(state);
     acknowledgedTutorialModalKeys.clear();
     activeTutorialModalKey = null;
     activeTutorialModalIsManual = false;
@@ -6131,18 +6104,8 @@ export function installBattleUi(
       scheduleAiIfNeeded();
       return;
     }
-    if (uiAction === 'mg-puzzle-hint' && activeCampaign) {
-      activeCampaign.puzzleHintVisible = !activeCampaign.puzzleHintVisible;
-      if (activeCampaign.puzzleHintVisible) {
-        activeCampaign.hintUsedInSession = true;
-        markPuzzleHintUsed(state);
-      }
-      renderMinigameStrip();
-      renderBattleStarGoals();
-      return;
-    }
     if (uiAction === 'mg-puzzle-reset' && activeCampaign) {
-      launchCampaignStage(activeCampaign.stage, activeCampaign.playerDeck, activeCampaign.onExit, true);
+      launchCampaignStage(activeCampaign.stage, activeCampaign.playerDeck, activeCampaign.onExit);
       showToast('⚡ 残局已瞬间重置！');
       return;
     }
