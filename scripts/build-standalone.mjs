@@ -29,27 +29,49 @@ async function resolveEsbuild() {
   return null;
 }
 
-function copyDir(src, dest) {
+function syncDir(src, dest) {
   fs.mkdirSync(dest, { recursive: true });
-  for (const ent of fs.readdirSync(src, { withFileTypes: true })) {
+  const srcEntries = fs.readdirSync(src, { withFileTypes: true });
+  const keepNames = new Set(srcEntries.map((e) => e.name));
+  for (const ent of srcEntries) {
     const s = path.join(src, ent.name);
     const d = path.join(dest, ent.name);
-    if (ent.isDirectory()) copyDir(s, d);
-    else fs.copyFileSync(s, d);
+    if (ent.isDirectory()) {
+      syncDir(s, d);
+    } else {
+      const st = fs.statSync(s);
+      const dt = fs.existsSync(d) ? fs.statSync(d) : null;
+      if (!dt || dt.size !== st.size || dt.mtimeMs < st.mtimeMs) {
+        const tmp = `${d}.tmp`;
+        fs.copyFileSync(s, tmp);
+        fs.renameSync(tmp, d);
+      }
+    }
   }
+  for (const ent of fs.readdirSync(dest, { withFileTypes: true })) {
+    if (!keepNames.has(ent.name) && !ent.name.endsWith('.tmp')) {
+      fs.rmSync(path.join(dest, ent.name), { recursive: true, force: true });
+    }
+  }
+}
+
+function writeAtomic(filePath, content) {
+  const tmp = `${filePath}.tmp`;
+  fs.writeFileSync(tmp, content);
+  fs.renameSync(tmp, filePath);
 }
 
 async function main() {
   const t0 = Date.now();
-  fs.rmSync(OUT_DIR, { recursive: true, force: true });
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
   const outJs = path.join(OUT_DIR, 'app.js');
+  const tmpJs = `${outJs}.tmp`;
   const esbuild = await resolveEsbuild();
   if (esbuild) {
     await esbuild.build({
       entryPoints: [ENTRY],
-      outfile: outJs,
+      outfile: tmpJs,
       bundle: true,
       format: 'esm',
       target: ['es2022'],
@@ -60,16 +82,17 @@ async function main() {
   } else {
     execFileSync(
       'npx',
-      ['--yes', 'esbuild', ENTRY, '--bundle', '--format=esm', '--target=es2022', '--minify', `--outfile=${outJs}`],
+      ['--yes', 'esbuild', ENTRY, '--bundle', '--format=esm', '--target=es2022', '--minify', `--outfile=${tmpJs}`],
       { stdio: 'inherit' },
     );
   }
+  fs.renameSync(tmpJs, outJs);
 
-  // Copy CSS & images
+  // Sync CSS & images atomically in-place (never delete live images while preview server is running!)
   const cssPath = path.join(UI_DIR, 'guide.ui.css');
   const outCss = path.join(OUT_DIR, 'guide.ui.css');
-  fs.copyFileSync(cssPath, outCss);
-  copyDir(path.join(UI_DIR, 'images'), path.join(OUT_DIR, 'images'));
+  writeAtomic(outCss, fs.readFileSync(cssPath));
+  syncDir(path.join(UI_DIR, 'images'), path.join(OUT_DIR, 'images'));
 
   // Build index.html embedding guide.ui.html cleanly inside <template> with cache-busting build version!
   const jsBuf = fs.readFileSync(outJs);
@@ -111,7 +134,7 @@ ${uiHtml}
 </html>
 `;
   const outHtml = path.join(OUT_DIR, 'index.html');
-  fs.writeFileSync(outHtml, indexHtml, 'utf8');
+  writeAtomic(outHtml, indexHtml);
 
   // Report exact initial payload sizes
   const htmlBuf = fs.readFileSync(outHtml);

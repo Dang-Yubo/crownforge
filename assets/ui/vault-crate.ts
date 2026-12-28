@@ -133,9 +133,20 @@ export function installVaultCrate(view: HTMLElement, signal: AbortSignal, ui: Va
 
   const showFace = (button: HTMLButtonElement, card: KeyforgeCard, owned: number) => {
     const art = doc.createElement('img');
-    art.src = ui.cardArtUrl(card.number);
+    const url = ui.cardArtUrl(card.number);
+    art.src = url;
     art.alt = card.name;
     art.draggable = false;
+    let retried = false;
+    art.addEventListener('error', () => {
+      if (retried || signal.aborted) return;
+      retried = true;
+      setTimeout(() => {
+        if (!signal.aborted && art.isConnected) {
+          art.src = `${url}${url.includes('?') ? '&' : '?'}r=${Date.now()}`;
+        }
+      }, 220);
+    }, { signal });
     button.querySelector('.vault-front')!.replaceChildren(art);
     button.classList.add('is-revealed');
     const ownText = owned >= MAX_OWNED_CARD_COPIES

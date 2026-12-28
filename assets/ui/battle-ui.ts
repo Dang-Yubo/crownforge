@@ -16,6 +16,7 @@ import {
 } from '../shared/keyforge-cards.ts';
 import { cardTier } from '../shared/card-rarity.ts';
 import { performOneAiStep } from '../game/ai-player.ts';
+import { getTemporaryStatuses } from '../game/temp-status-projector.ts';
 import {
   canCreatureEnterMiddle,
   canCreatureFight,
@@ -260,6 +261,8 @@ export function installBattleUi(
   const aiArchiveTextEl = part<HTMLElement>('ai-archive-text');
   const aiArtifactsEl = part<HTMLElement>('ai-artifacts');
   const aiBattlelineEl = part<HTMLElement>('ai-battleline');
+  const aiTempStatusEl = part<HTMLElement>('ai-temp-status');
+  const playerTempStatusEl = part<HTMLElement>('player-temp-status');
   const speedToggleBtn = part<HTMLButtonElement>('battle-speed-btn');
   const sfxToggleBtn = part<HTMLButtonElement>('battle-sfx-btn');
   const syncSfxLabel = () => {
@@ -3564,14 +3567,6 @@ export function installBattleUi(
       return;
     }
     const items: Array<{ text: string; tag: string; tip: string; isRelic?: boolean; isShield?: boolean; isSpent?: boolean }> = [];
-    if (state.players.player.shieldOfJusticeActive) {
-      items.push({
-        text: '🛡 正义护盾',
-        tag: '本回合增益',
-        tip: '本回合剩余时间内，所有友方生物免疫一切伤害（回合结束后失效）。',
-        isShield: true,
-      });
-    }
     const mc = state.matchConfig;
     const boons = mc?.playerBoons;
     if (boons?.bonusFightPower) {
@@ -3633,6 +3628,38 @@ export function installBattleUi(
     });
     playerBuffsRowEl.replaceChildren(...pills);
     playerBuffsRowEl.hidden = false;
+  };
+
+  const renderTempStatusDock = (el: HTMLElement, side: PlayerSide) => {
+    if (!state) {
+      el.hidden = true;
+      el.replaceChildren();
+      return;
+    }
+    const badges = getTemporaryStatuses(state, side);
+    if (badges.length === 0) {
+      el.hidden = true;
+      el.replaceChildren();
+      return;
+    }
+    const nodes = badges.map((b) => {
+      const pill = doc.createElement('span');
+      pill.className = `temp-status-pill is-${b.tone}`;
+      pill.setAttribute('data-status-id', b.id);
+      pill.setAttribute('data-status-side', side);
+      pill.setAttribute('data-hud-tip-title', b.label);
+      pill.setAttribute('data-hud-tip-tag', b.tag);
+      pill.setAttribute('data-hud-tip-desc', b.desc);
+      pill.textContent = b.label;
+      return pill;
+    });
+    el.replaceChildren(...nodes);
+    el.hidden = false;
+  };
+
+  const renderTemporaryStatusDocks = () => {
+    renderTempStatusDock(aiTempStatusEl, 'ai');
+    renderTempStatusDock(playerTempStatusEl, 'player');
   };
 
   let lastPointerClientX = 0;
@@ -5020,6 +5047,7 @@ export function installBattleUi(
     renderTurnStrip();
     renderTutorialCoach();
     renderPlayerBuffs();
+    renderTemporaryStatusDocks();
     renderMinigameStrip();
     renderBattleStarGoals();
     renderTargetingOverlay();
@@ -6466,6 +6494,12 @@ export function installBattleUi(
     const goalsEl = t.closest<HTMLElement>('[data-ui-part="battle-star-goals"]');
     if (goalsEl && !goalsEl.hidden) {
       showBattleStarGoalsTip(goalsEl);
+      return;
+    }
+    const tempPill = t.closest<HTMLElement>('.temp-status-pill[data-hud-tip-title]');
+    if (tempPill) {
+      const isPlayer = tempPill.getAttribute('data-status-side') === 'player';
+      showBattleBuffTip(tempPill, isPlayer ? 'above' : 'below');
       return;
     }
     const playerPill = t.closest<HTMLElement>('.player-buff-pill[data-hud-tip-title]');

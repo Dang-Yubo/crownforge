@@ -38,6 +38,7 @@ import {
 } from '../assets/ui/fog-mask.ts';
 import { UNLOCK_TOUR_SCRIPTS } from '../assets/ui/overworld-unlock-tour.ts';
 import { cardTier, rarityLabel } from '../assets/shared/card-rarity.ts';
+import { getTemporaryStatuses } from '../assets/game/temp-status-projector.ts';
 import {
   ALL_CAMPAIGN_STAGES,
   CAMPAIGN_PODS,
@@ -2502,5 +2503,50 @@ describe('Gate B · Live Deterministic Simulation of ALL 6 Puzzles', () => {
     s3.players.player.cantFightThisTurn = true;
     getEngineApi().forceFightTarget(s3, 'player', s3.players.player.battleline[0]!, s3.players.ai.battleline[0]!);
     expect(s3.players.ai.battleline[0]!.damage).toBe(0);
+  });
+
+  it('projects real-time temporary buffs, debuffs, next-turn locks, and live board auras accurately for both sides and clears them when turn ends', () => {
+    const pDeck = PRESET_DECKS[0]!;
+    const aDeck = PRESET_DECKS[1]!;
+    const state = createBattleState(pDeck, aDeck, 'player', 'pve', {
+      skipMulligan: true,
+      disableFirstTurnRule: true,
+      ignoreHouseRestriction: true,
+      initialSetup: {
+        startPhase: 'main',
+        activeHouse: 'logos',
+        player: {
+          hand: ['115', '117', '152', '275'], // 图书馆通行证, 相位变换, 时间跃迁猪, 瘴气
+        },
+        ai: {
+          battleline: [{ cardNumber: '085', exhausted: true }], // 余烬小鬼
+        },
+      },
+    });
+
+    // Initially player sees Ember Imp aura (0/2), AI has no temp statuses
+    expect(getTemporaryStatuses(state, 'player').map((b) => b.id)).toEqual(['aura-ember-imp']);
+    expect(getTemporaryStatuses(state, 'player')[0]!.label).toContain('0/2');
+    expect(getTemporaryStatuses(state, 'ai')).toEqual([]);
+
+    // Play Library Access (#115) -> player gains 通行证 buff, Ember Imp counter updates to 1/2
+    expect(playHandCard(state, 'player', state.players.player.hand[0]!.uid)).toBe(true);
+    const p1 = getTemporaryStatuses(state, 'player');
+    expect(p1.some((b) => b.id === 'te-library-access' && b.tone === 'buff')).toBe(true);
+    expect(p1.find((b) => b.id === 'aura-ember-imp')?.label).toContain('1/2');
+
+    // Play Time-Skip Pig (#152) -> AI immediately shows 下回合禁用牌 debuff
+    const pig = state.players.player.hand.find((c) => c.card.number === '152')!;
+    expect(playHandCard(state, 'player', pig.uid, 'right')).toBe(true);
+    expect(getTemporaryStatuses(state, 'ai').some((b) => b.id === 'nt-cant-use' && b.tone === 'debuff')).toBe(true);
+
+    // End player turn -> player's per-turn buff disappears; AI's next-turn lock promotes to active-turn debuff!
+    endTurn(state);
+    expect(getTemporaryStatuses(state, 'player').some((b) => b.id === 'te-library-access')).toBe(false);
+    expect(getTemporaryStatuses(state, 'ai').some((b) => b.id === 'db-cant-use' && b.tone === 'debuff')).toBe(true);
+
+    // Destroying AI's Ember Imp removes player's aura-ember-imp immediately
+    getEngineApi().removeCreature(state, 'ai', state.players.ai.battleline[0]!, 'discard');
+    expect(getTemporaryStatuses(state, 'player').some((b) => b.id === 'aura-ember-imp')).toBe(false);
   });
 });

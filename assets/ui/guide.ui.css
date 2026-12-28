@@ -12240,6 +12240,71 @@
   color: #bfb095;
 }
 
+/* Live Per-Side Temporary Buff / Debuff Status Docks */
+.temp-status-dock {
+  position: absolute;
+  left: 12px;
+  z-index: 18;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  max-width: min(44%, 460px);
+  pointer-events: none;
+}
+
+.temp-status-dock[hidden] {
+  display: none;
+}
+
+.temp-status-dock.is-ai {
+  top: 8px;
+}
+
+.battlefield:has(.minigame-strip:not([hidden])) .temp-status-dock.is-ai {
+  top: 46px;
+}
+
+.temp-status-dock.is-player {
+  bottom: 8px;
+}
+
+.temp-status-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: help;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 55%);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.temp-status-pill:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.16);
+}
+
+.temp-status-pill.is-buff {
+  border: 1px solid rgb(98 232 176 / 78%);
+  background: linear-gradient(180deg, rgb(12 58 46 / 94%) 0%, rgb(6 30 24 / 96%) 100%);
+  color: #ccfced;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 55%), 0 0 10px rgb(72 224 164 / 24%);
+}
+
+.temp-status-pill.is-debuff {
+  border: 1px solid rgb(255 122 106 / 82%);
+  background: linear-gradient(180deg, rgb(76 18 18 / 95%) 0%, rgb(40 8 10 / 96%) 100%);
+  color: #ffd9d2;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 55%), 0 0 10px rgb(255 92 78 / 26%);
+}
+
 /* Inline Golden Amber Icon (unified everywhere, zero blue diamonds) */
 .ow-amber-inline-ico {
   width: 14px;
