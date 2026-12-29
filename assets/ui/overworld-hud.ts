@@ -2164,12 +2164,7 @@ export function installOverworldHud(
       const maxAwakened = getMaxAwakenedRelics(save);
       const awakenedIds = getAwakenedRelicIds(save);
       const hasAwaken = maxAwakened > 0;
-      const awakenedLabel =
-        awakenedIds.length > 0
-          ? `${awakenedIds.map((id) => getRelicById(id).name).join(' + ')} (${awakenedIds.length}/${maxAwakened})`
-          : `未铭刻 (0/${maxAwakened})`;
-      shopRelicSlotsEl.textContent =
-        `圣物槽位：${save.equippedRelicIds.length} / ${maxSlots}（2-3/5-3/7-3 各启 1 槽）  ｜  圣物觉醒：${hasAwaken ? awakenedLabel : '通关 6-3 解锁（125★可同时觉醒2件）'}`;
+      shopRelicSlotsEl.textContent = `圣物槽位：${save.equippedRelicIds.length} / ${maxSlots}`;
 
       const nodes = CAMPAIGN_RELICS.map((r) => {
         const owned = save.ownedRelicIds.includes(r.id);
