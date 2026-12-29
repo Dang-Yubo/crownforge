@@ -222,6 +222,17 @@ describe('Gate B · Campaign Pods & 52-Stage Structural Integrity', () => {
       expect(dlg, `Missing dialogue for stage ${stage.id}`).toBeDefined();
       expect(dlg!.preBattle.length, `Empty preBattle dialogue for ${stage.id}`).toBeGreaterThanOrEqual(2);
       expect(dlg!.postVictory?.length ?? 0, `Empty postVictory dialogue for ${stage.id}`).toBeGreaterThanOrEqual(1);
+      const spoken = [
+        ...dlg!.preBattle,
+        ...(dlg!.postVictory ?? []),
+      ];
+      for (const line of spoken) {
+        expect(line.text.startsWith('（'), `${stage.id} dialogue should be spoken, not a stage direction: ${line.text}`).toBe(false);
+      }
+      for (const slide of [...(dlg!.openingCutscene ?? []), ...(dlg!.victoryCutscene ?? [])]) {
+        expect(slide.caption, `${stage.id} cutscene caption`).not.toMatch(/反转|悬念|闭环/);
+        expect(slide.subcaption ?? '', `${stage.id} cutscene subcaption`).not.toMatch(/反转|闭环/);
+      }
 
       // Normal stages strictly compose legal 12-card House pods; Ch1 Boss is a balanced 2-house 24-card deck, Ch2–Ch8 Bosses expand to 40..48 cards
       if (stage.kind === 'boss') {

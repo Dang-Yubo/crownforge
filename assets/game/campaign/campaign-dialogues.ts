@@ -161,7 +161,17 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         bustId: 'bust-bear',
         emotion: 'laugh',
         house: 'untamed',
-        text: '呜噜噜！（它用毛茸茸的大脑袋轻蹭了你的掌心，指向前方石碑。）',
+        text: '呜噜噜！',
+      },
+      {
+        speaker: '荒野森巫',
+        role: '林海祭司',
+        side: 'left',
+        portraitCard: '347',
+        bustId: 'bust-witch',
+        emotion: 'normal',
+        house: 'untamed',
+        text: '它在蹭你的掌心，又把鼻子指向前方那座石碑。跟上它，林海会给你指路。',
       },
     ],
   },
@@ -667,13 +677,13 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         bustId: 'bust-bookton',
         emotion: 'idea',
         house: 'logos',
-        text: '（低声记录）世界树古灵、千年古龙……都说他只是“一半”。若他真是沉睡千年的高危存在，带他回逻机城究竟是救赎还是灾难……',
+        text: '我记下了。世界树古灵、千年古龙……都说他只是“一半”。若他真是沉睡千年的高危存在，带他回逻机城究竟是救赎还是灾难……',
       },
     ],
     victoryCutscene: [
       {
         image: 'images/story/cutscene-ch2-dragon-forge.webp',
-        caption: '苍穹火山口 · 龙焰淬骨与断剑悬念',
+        caption: '苍穹火山口 · 龙焰重锻',
         subcaption: '凯里菲巨龙在凑近你胸口底座时骤然退步低吼：“你只剩剑柄了，锋刃锁在北方的白塔里！”——一道金红龙焰精准愈合底座冷裂，【蛮族碎片】入手，目标直指尖塔阴影下的暮影黑港！',
         speaker: '凯里菲巨龙',
         bustId: 'bust-dragon',
@@ -1127,7 +1137,7 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         bustId: 'bust-archon',
         emotion: 'exclaim',
         house: 'neutral',
-        text: '（母机反物质炮轰穿穹顶，你本能扑身推开他硬撞向白光！）管他什么纯白秩序——没有谁有资格替世界决定明天！！',
+        text: '炮口对准他了！我把他推开——管他什么纯白秩序，没有谁有资格替世界决定明天！！',
       },
       {
         speaker: '时间旅行者',
@@ -1137,7 +1147,7 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         bustId: 'bust-timetraveller',
         emotion: 'laugh',
         house: 'logos',
-        text: '（拍下「穿越自助机」召唤三秒未来全盛自己劈开光束，随后力竭大笑捶了你一拳）咳咳……蠢货！过了一千年，这副爱替人挡刀的臭毛病和怼天启的歪理倒一点没改！拿着【逻机碎片】吧，老朋友！',
+        text: '咳咳……蠢货！过了一千年，这副爱替人挡刀的臭毛病和怼天启的歪理倒一点没改！拿着【逻机碎片】吧，老朋友！',
       },
       {
         speaker: '时间旅行者',
@@ -1515,7 +1525,7 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         bustId: 'bust-zorg',
         emotion: 'shock',
         house: 'mars',
-        text: '（听完录音呆立当场，颤抖着拔下主炮核心的【火星碎片】抛来）……连我们拼死守卫的尊严，在圣堂眼里都只是弃子吗？拿着它——去轰碎那座云端浮岛！',
+        text: '……连我们拼死守卫的尊严，在圣堂眼里都只是弃子吗？拿着这块【火星碎片】——去轰碎那座云端浮岛！',
       },
       {
         speaker: '“冒险家”吉诃',
@@ -2090,6 +2100,16 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
     ],
     postVictory: [
       {
+        speaker: '书顿博士',
+        role: '逻机首席学者',
+        side: 'left',
+        portraitCard: '139',
+        bustId: 'bust-bookton',
+        emotion: 'shock',
+        house: 'logos',
+        text: '等等——天启的胸甲碎了，里面空无一物！他嘴角溢着血，居然还在狂笑？！【圣堂碎片】根本不在这具肉身里！',
+      },
+      {
         speaker: '天启',
         role: '圣堂至高教主',
         side: 'right',
@@ -2097,7 +2117,7 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         bustId: 'bust-horsemen',
         emotion: 'laugh',
         house: 'sanctum',
-        text: '（胸甲碎裂却空无一物，嘴角溢血发出凄厉狂笑）【暗影碎片】还你了……可你以为杀了我这具肉身就赢了吗？！我耗费整整一千年，把最后的【圣堂碎片】连同我自己的执念，一寸一寸渗进了尖塔顶上『你自己的纯白位格』里！',
+        text: '【暗影碎片】还你了……可你以为杀了我这具肉身就赢了吗？！我耗费整整一千年，把最后的【圣堂碎片】连同我自己的执念，一寸一寸渗进了尖塔顶上『你自己的纯白位格』里！',
       },
       {
         speaker: '天启',
@@ -2113,10 +2133,10 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
     victoryCutscene: [
       {
         image: 'images/story/cutscene-ch7-horsemen-twist.webp',
-        caption: '第二次重大反转 · 空壳胸甲与千年渗透！',
-        subcaption: '击败天启四骑士夺回第六枚【暗影碎片】，可天启碎裂的胸甲之下竟空无一物！最后的【圣堂碎片】早已被他耗费千年渗入海拔八千八百米的熔炉尖塔之巅——你的「纯白秩序镜像」之中！',
-        speaker: '天启',
-        bustId: 'bust-horsemen',
+        caption: '睁目大圣堂 · 碎裂的空壳胸甲',
+        subcaption: '书顿博士盯着碎裂的金甲失声喊道：「里面空无一物！最后的【圣堂碎片】不在这儿！」天启嘴角溢血，抬手指着天穹光桥尽头的熔炉尖塔，狂笑着说他把执念渗进了塔顶那尊纯白位格。',
+        speaker: '书顿博士',
+        bustId: 'bust-bookton',
         fx: 'divine-rays',
       },
     ],
@@ -2127,8 +2147,8 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
     openingCutscene: [
       {
         image: 'images/story/cutscene-ch8-seven-allies.webp',
-        caption: '天穹光桥 · 「穿越自助机」闭环竣工！',
-        subcaption: '纯白哨兵矩阵倾泻而下之际，逻机喋语高塔爆发出震彻大陆的蔚蓝辉光——靠火星跃迁电容与冥府凝时黑砂竣工的「穿越自助机」彻底闭环！全盛时间旅行者撕裂时空踏出并肩而立，七大势力盟友全员集结星环！',
+        caption: '天穹光桥 · 七族盟友集结',
+        subcaption: '纯白哨兵矩阵倾泻而下之际，逻机喋语高塔爆发出震彻大陆的蔚蓝辉光——时间旅行者踏出裂隙，与七大势力盟友并肩立于星环！',
         speaker: '时间旅行者',
         bustId: 'bust-timetraveller',
         fx: 'divine-rays',
@@ -2143,7 +2163,7 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         bustId: 'bust-timetraveller',
         emotion: 'laugh',
         house: 'logos',
-        text: '（啪哒一声合拢完好如初的黄铜怀表）抱歉来晚了一千年，老朋友！这次可不是借三秒钟的虚影了——未来的我，把全部力气都准时寄回来了！',
+        text: '抱歉来晚了一千年，老朋友！这次可不是借三秒钟的虚影了——未来的我，把全部力气都准时寄回来了！',
       },
       {
         speaker: '荒野森巫',
@@ -2245,7 +2265,7 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         bustId: 'bust-archon',
         emotion: 'normal',
         house: 'neutral',
-        text: '（七枚势力碎片合一重铸为原初冠冕，你却轻轻笑了）天启，或许千年前高坐塔顶的我确实错了——错在把力量攥在自己头顶。只要王冠还在某个人头上，一千年后就一定还会诞生下一个天启。把这份力量，彻底还给大陆上的每一个生灵吧！',
+        text: '天启，或许千年前高坐塔顶的我确实错了——错在把力量攥在自己头顶。只要王冠还在某个人头上，一千年后就一定还会诞生下一个天启。把这份力量，彻底还给大陆上的每一个生灵吧！',
       },
       {
         speaker: '时间旅行者',
@@ -2255,7 +2275,7 @@ export const STAGE_DIALOGUES: Readonly<Record<string, StageDialogue>> = {
         bustId: 'bust-timetraveller',
         emotion: 'laugh',
         house: 'logos',
-        text: '（在尖塔脚下拎起一壶热腾腾的苦茶，扬了扬严丝合缝的黄铜怀表）喂，无名氏——没了王冠，肩膀是不是轻快多了？别发呆了，茶快凉了！下一局三势力切磋，你可不许再偷偷塞两张『满月』阴我！',
+        text: '喂，无名氏——没了王冠，肩膀是不是轻快多了？别发呆了，茶快凉了！下一局三势力切磋，你可不许再偷偷塞两张『满月』阴我！',
       },
     ],
     victoryCutscene: [
