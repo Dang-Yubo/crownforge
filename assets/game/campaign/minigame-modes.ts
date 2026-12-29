@@ -2276,6 +2276,19 @@ function buildMinigameHook(state: BattleState): ScenarioHook | null {
       }
     },
 
+    onActionAttempt(st, side, cmd) {
+      if (minigameId === 'chains-auction' && side === 'player' && cmd !== 'mulligan') {
+        const offer = st.customState?.auctionOffer as DevilBargainOffer | undefined;
+        if (offer && !offer.resolved) {
+          return {
+            blocked: true,
+            reason: '请先向占星魔拍卖官表态（签订或拒绝恶魔契约），再选择本回合激活势力！',
+          };
+        }
+      }
+      return undefined;
+    },
+
     checkCustomOutcome(st) {
       syncFogFx(st);
       syncMinecartFx(st);

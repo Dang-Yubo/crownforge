@@ -5752,13 +5752,24 @@
 
 .ow-frontier-pennant {
   position: absolute;
-  left: 67%;
-  bottom: 54%;
-  width: 37px;
+  left: 50%;
+  bottom: 42%;
+  width: 30px;
   height: auto;
-  transform: scale(var(--ow-inscription-scale, 1));
-  transform-origin: 14% 100%;
+  transform: translateX(-16%) scale(var(--ow-inscription-scale, 1));
+  transform-origin: 16% 100%;
   pointer-events: auto;
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 78%));
+}
+
+.ow-map-node[data-label-side="above"] .ow-frontier-pennant {
+  left: 84%;
+  bottom: 24%;
+}
+
+.ow-map-node[data-label-side="right"] .ow-frontier-pennant {
+  left: 28%;
+  bottom: 42%;
 }
 
 .ow-node-label {
@@ -12291,6 +12302,113 @@
   background: linear-gradient(180deg, rgb(76 18 18 / 95%) 0%, rgb(40 8 10 / 96%) 100%);
   color: #ffd9d2;
   box-shadow: 0 3px 10px rgb(0 0 0 / 55%), 0 0 10px rgb(255 92 78 / 26%);
+}
+
+/* Stage 6-6 Center-Screen Devil's Bargain Showcase */
+.bargain-modal-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: min(560px, 100%);
+}
+
+.bargain-demon-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.bargain-demon-ring {
+  width: 118px;
+  height: 118px;
+  border-radius: 50%;
+  padding: 4px;
+  border: 2.5px solid #ffd56b;
+  background: radial-gradient(circle, rgb(124 26 78 / 90%) 0%, rgb(24 8 28 / 98%) 74%);
+  box-shadow: 0 0 28px rgb(214 58 134 / 62%), 0 8px 22px rgb(0 0 0 / 78%);
+  overflow: hidden;
+}
+
+.bargain-demon-portrait {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+}
+
+.bargain-demon-quote {
+  margin: 0;
+  max-width: 460px;
+  font-size: 13px;
+  font-style: italic;
+  color: #f4d6b8;
+  text-align: center;
+  line-height: 1.45;
+}
+
+.bargain-choice-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+
+.bargain-choice-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 13px 14px;
+  border-radius: 12px;
+  cursor: pointer;
+  text-align: center;
+  font-family: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+}
+
+.bargain-choice-card:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.1);
+}
+
+.bargain-choice-card.is-accept {
+  border: 2px solid #ffd86f;
+  background: linear-gradient(180deg, rgb(118 28 54 / 94%) 0%, rgb(52 12 28 / 96%) 100%);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 60%), 0 0 18px rgb(255 184 68 / 26%);
+}
+
+.bargain-choice-card.is-refuse {
+  border: 1.5px solid rgb(188 164 136 / 58%);
+  background: linear-gradient(180deg, rgb(42 26 24 / 94%) 0%, rgb(22 14 14 / 96%) 100%);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 54%);
+}
+
+.bargain-choice-title {
+  font-size: 15px;
+  font-weight: 900;
+  color: #fff3d1;
+}
+
+.bargain-choice-gain {
+  font-size: 13px;
+  font-weight: 800;
+  color: #82f5c0;
+}
+
+.bargain-choice-safe {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #d8d0c0;
+}
+
+.bargain-choice-cost {
+  font-size: 12px;
+  font-weight: 700;
+  color: #ff9c8e;
 }
 
 /* Inline Golden Amber Icon (unified everywhere, zero blue diamonds) */

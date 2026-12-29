@@ -1279,13 +1279,17 @@ describe('Gate B · Minigames, Relics, Environments & Boss Phases', () => {
     expect(state.players.player.battleline.find((c) => c.uid === demonUid)!.exhausted).toBe(true);
   });
 
-  it('chains-auction generates a Devil Bargain and resolves accept (boon+chains) vs refuse (AI half boon)', () => {
-    const stateAccept = createStageBattle('6-6', {
-      initialSetup: { startPhase: 'main', activeHouse: 'dis' },
-    });
+  it('chains-auction generates a Devil Bargain, blocks chooseHouse until resolved, and resolves accept (boon+chains) vs refuse (AI half boon)', () => {
+    const stateAccept = createStageBattle('6-6');
     const offerA = stateAccept.customState?.auctionOffer as DevilBargainOffer;
     expect(offerA).toBeDefined();
     expect(offerA.resolved).toBe(false);
+    expect(stateAccept.phase).toBe('choose-house');
+
+    // Trying to choose a house before deciding on the Devil's Bargain must be blocked!
+    chooseHouse(stateAccept, stateAccept.players.player.houses[0]!);
+    expect(stateAccept.phase).toBe('choose-house');
+    expect(stateAccept.activeHouse).toBeNull();
 
     const pAmber0 = stateAccept.players.player.amber;
     const resAccept = resolveDevilBargain(stateAccept, true);
@@ -1293,9 +1297,11 @@ describe('Gate B · Minigames, Relics, Environments & Boss Phases', () => {
     expect(stateAccept.players.player.amber).toBe(pAmber0 + offerA.playerAmber);
     expect(stateAccept.players.player.chains).toBe(offerA.playerChains);
 
-    const stateRefuse = createStageBattle('6-6', {
-      initialSetup: { startPhase: 'main', activeHouse: 'dis' },
-    });
+    // Once resolved, choosing a house proceeds normally!
+    chooseHouse(stateAccept, stateAccept.players.player.houses[0]!);
+    expect(stateAccept.activeHouse).toBe(stateAccept.players.player.houses[0]!);
+
+    const stateRefuse = createStageBattle('6-6');
     const offerR = stateRefuse.customState?.auctionOffer as DevilBargainOffer;
     const aiAmber0 = stateRefuse.players.ai.amber;
     const resRefuse = resolveDevilBargain(stateRefuse, false);

@@ -2458,6 +2458,13 @@ export function installBattleUi(
     }
 
     const needsMyMulligan = state.phase === 'mulligan' && !state.mulliganDone.player;
+    const pendingBargain =
+      state.activeSide === 'player' &&
+      state.matchConfig?.minigameId === 'chains-auction' &&
+      state.phase !== 'mulligan'
+        ? (state.customState?.auctionOffer as DevilBargainOffer | undefined)
+        : undefined;
+    const needsDevilBargain = Boolean(pendingBargain && !pendingBargain.resolved);
     const needsMyForgeSplit = state.activeSide === 'player' && state.pending?.kind === 'forge-split';
     const eligibleSecondary =
       state.activeSide === 'player' &&
@@ -2471,6 +2478,7 @@ export function installBattleUi(
     const needsSecondaryHouse = eligibleSecondary.length > 0;
     const needsMyDecision =
       needsMyMulligan ||
+      needsDevilBargain ||
       needsMyForgeSplit ||
       needsSecondaryHouse ||
       (state.activeSide === 'player' &&
@@ -2486,7 +2494,7 @@ export function installBattleUi(
     }
 
     decisionSubEl.hidden = false;
-    const phaseKey = `${state.turn}:${state.phase}:${state.pending?.kind ?? ''}:${needsSecondaryHouse ? 'sec' : ''}`;
+    const phaseKey = `${state.turn}:${state.phase}:${state.pending?.kind ?? ''}:${needsSecondaryHouse ? 'sec' : ''}:${needsDevilBargain ? pendingBargain?.id ?? 'bargain' : ''}`;
     if (phaseKey !== lastDecisionPhase) {
       lastDecisionPhase = phaseKey;
       decisionHidden = false;
@@ -2495,7 +2503,9 @@ export function installBattleUi(
     if (decisionHidden) {
       centerDecisionEl.hidden = true;
       decisionRestorePill.hidden = false;
-      decisionRestorePill.textContent = needsMyForgeSplit
+      decisionRestorePill.textContent = needsDevilBargain
+        ? '返回恶魔契约抉择'
+        : needsMyForgeSplit
         ? '返回选择熔铸琥珀来源'
         : needsSecondaryHouse
         ? '返回选择第二激活势力'
@@ -2509,6 +2519,76 @@ export function installBattleUi(
 
     decisionRestorePill.hidden = true;
     const p = state.players.player;
+
+    if (needsDevilBargain && pendingBargain) {
+      decisionPeekBtn?.classList.remove('tutorial-locked');
+      decisionTitleEl.textContent = `⚖ ${pendingBargain.title}`;
+      decisionSubEl.textContent = `占星魔拍卖官向你递出本回合契约（当前我方枷锁：${p.chains} 层）——抉择后进入选势力阶段`;
+
+      const wrap = doc.createElement('div');
+      wrap.className = 'bargain-modal-wrap';
+
+      const hero = doc.createElement('div');
+      hero.className = 'bargain-demon-hero';
+      const ring = doc.createElement('div');
+      ring.className = 'bargain-demon-ring';
+      const portrait = doc.createElement('img');
+      portrait.className = 'bargain-demon-portrait';
+      portrait.src = resolveAsset('images/story/portrait-104.webp');
+      portrait.alt = '占星魔拍卖官';
+      portrait.draggable = false;
+      ring.append(portrait);
+
+      const quote = doc.createElement('p');
+      quote.className = 'bargain-demon-quote';
+      quote.textContent = '“签下这份冥府契约拿走巨额先手红利，还是拒绝交易、坐看对手分走一半好处？”';
+      hero.append(ring, quote);
+
+      const choices = doc.createElement('div');
+      choices.className = 'bargain-choice-row';
+
+      const acceptBtn = doc.createElement('button');
+      acceptBtn.type = 'button';
+      acceptBtn.className = 'bargain-choice-card is-accept';
+      acceptBtn.setAttribute('data-bargain-accept', 'true');
+      const accHead = doc.createElement('strong');
+      accHead.className = 'bargain-choice-title';
+      accHead.textContent = '📜 签下恶魔契约';
+      const accGain = doc.createElement('span');
+      accGain.className = 'bargain-choice-gain';
+      const gainParts: string[] = [];
+      if (pendingBargain.playerAmber > 0) gainParts.push(`+${pendingBargain.playerAmber} 琥珀`);
+      if (pendingBargain.playerDraw > 0) gainParts.push(`抽 ${pendingBargain.playerDraw} 张牌`);
+      accGain.textContent = `立即获得：${gainParts.join(' · ')}`;
+      const accCost = doc.createElement('span');
+      accCost.className = 'bargain-choice-cost';
+      accCost.textContent = `代价：背负 +${pendingBargain.playerChains} 层枷锁`;
+      acceptBtn.append(accHead, accGain, accCost);
+
+      const refuseBtn = doc.createElement('button');
+      refuseBtn.type = 'button';
+      refuseBtn.className = 'bargain-choice-card is-refuse';
+      refuseBtn.setAttribute('data-bargain-accept', 'false');
+      const refHead = doc.createElement('strong');
+      refHead.className = 'bargain-choice-title';
+      refHead.textContent = '✋ 拒绝契约交易';
+      const refSafe = doc.createElement('span');
+      refSafe.className = 'bargain-choice-safe';
+      refSafe.textContent = '我方不受枷锁惩罚（0 枷锁）';
+      const refLoss = doc.createElement('span');
+      refLoss.className = 'bargain-choice-cost';
+      const aiParts: string[] = [];
+      if (pendingBargain.aiHalfAmber > 0) aiParts.push(`+${pendingBargain.aiHalfAmber} 琥珀`);
+      if (pendingBargain.aiHalfDraw > 0) aiParts.push(`抽 ${pendingBargain.aiHalfDraw} 牌`);
+      refLoss.textContent = `敌方分润：${aiParts.join(' · ')}`;
+      refuseBtn.append(refHead, refSafe, refLoss);
+
+      choices.append(acceptBtn, refuseBtn);
+      wrap.append(hero, choices);
+      decisionBodyEl.replaceChildren(wrap);
+      centerDecisionEl.hidden = false;
+      return;
+    }
     const activeTutStep = getActiveTutorialStep(state);
     const lockPeekDuringChooseHouse = Boolean(
       state.phase === 'choose-house' &&
@@ -3506,6 +3586,18 @@ export function installBattleUi(
         text: `🛸 飞碟 ${destroyed}架 · 槽[${slotStr}]`,
         tag: '特殊规则',
         tip: `绿光牵引槽位 [${slotStr}]：敌回合初将绑架该位生物，放置诱饵可反爆 +2 琥珀！`,
+        isEnv: true,
+      });
+    } else if (mg === 'chains-auction') {
+      const offer = bag.auctionOffer as DevilBargainOffer | undefined;
+      items.push({
+        text: offer?.resolved
+          ? (offer.accepted ? '⚖ 本回合已签契约' : '⚖ 本回合已拒签')
+          : '⚖ 恶魔契约拍卖',
+        tag: '特殊规则',
+        tip: offer
+          ? `每回合选势力前由占星魔亮出恶魔契约。当前「${offer.title}」：${offer.description}`
+          : '每回合选势力前由占星魔拍卖官亮出恶魔契约，抉择是否背负枷锁换取巨额红利！',
         isEnv: true,
       });
     } else if (mg === 'i-imp') {
@@ -4815,40 +4907,6 @@ export function installBattleUi(
       brakesBox.append(aiBrake, playerBrake, helpBtn);
       widget.append(aiEnd, trackWrap, playerEnd, brakesBox);
       children.push(widget);
-    } else if (mg === 'chains-auction') {
-      const offer = bag.auctionOffer as DevilBargainOffer | undefined;
-      const lbl = doc.createElement('span');
-      lbl.className = 'mg-label';
-      lbl.textContent = offer ? `⚖ ${offer.title}` : '⚖ 枷锁拍卖 · 恶魔契约';
-      children.push(lbl);
-      if (offer && !offer.resolved && state.phase !== 'game-over') {
-        const sub = doc.createElement('span');
-        sub.className = 'mg-sub';
-        sub.textContent = offer.description;
-        const ctrls = doc.createElement('div');
-        ctrls.className = 'mg-controls';
-        const accBtn = doc.createElement('button');
-        accBtn.type = 'button';
-        accBtn.className = 'mg-btn primary';
-        accBtn.setAttribute('data-bargain-accept', 'true');
-        accBtn.textContent = `接受 (+${offer.playerAmber}珀 / +${offer.playerChains}枷锁)`;
-        const refBtn = doc.createElement('button');
-        refBtn.type = 'button';
-        refBtn.className = 'mg-btn';
-        refBtn.setAttribute('data-bargain-accept', 'false');
-        refBtn.textContent = '拒绝 (敌获半利)';
-        ctrls.append(accBtn, refBtn);
-        children.push(sub, ctrls);
-      } else {
-        const sub = doc.createElement('span');
-        sub.className = 'mg-sub';
-        sub.textContent = offer?.accepted
-          ? '本回合已签下恶魔契约！'
-          : offer
-          ? '本回合已拒绝恶魔契约。'
-          : '每回合初将亮出新的恶魔枷锁拍卖契约。';
-        children.push(sub);
-      }
     } else if (mg === 'last-stand') {
       const wave = Number(bag.wave ?? 1);
       const maxWaves = Number(bag.maxWaves ?? 3);
@@ -6005,6 +6063,7 @@ export function installBattleUi(
       captureBoardPositions();
       const res = resolveDevilBargain(state, accept);
       showToast(res.message, !res.ok);
+      decisionHidden = false;
       renderAll();
       scheduleAiIfNeeded();
       return;
