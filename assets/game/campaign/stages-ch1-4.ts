@@ -472,6 +472,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
         stunImmune: true,
         wipeDamageCap: 4,
         maxStealPerTurn: 3,
+        coreCreatureNumbers: ['362', '346'],
       },
       boss: {
         id: 'boss-ch1-grove',
@@ -845,6 +846,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
         stunImmune: true,
         wipeDamageCap: 4,
         maxStealPerTurn: 3,
+        coreCreatureNumbers: ['037', '038'],
       },
       boss: {
         id: 'boss-ch2-crag',
@@ -1209,6 +1211,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
         stunImmune: true,
         wipeDamageCap: 4,
         maxStealPerTurn: 2,
+        coreCreatureNumbers: ['307'],
       },
       boss: {
         id: 'boss-ch3-bruno',
@@ -1579,6 +1582,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
         stunImmune: true,
         wipeDamageCap: 4,
         maxStealPerTurn: 3,
+        coreCreatureNumbers: ['145', '146'],
       },
       boss: {
         id: 'boss-ch4-mother',

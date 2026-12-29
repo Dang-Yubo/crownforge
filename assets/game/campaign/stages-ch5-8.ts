@@ -1,4 +1,5 @@
 import type { StageConfig } from '../../shared/campaign-contracts.ts';
+import { DIS_SIN_LORDS_BUNDLE, SANCTUM_HORSEMEN_BUNDLE } from '../../shared/card-bundles.ts';
 import { DIS_LEGENDARY_POD_ID, getPodById } from './campaign-pods.ts';
 
 /* ============================================================================
@@ -401,6 +402,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
         wipeDamageCap: 4,
         maxStealPerTurn: 3,
         passiveAmberPerTurn: 1,
+        coreCreatureNumbers: ['206'],
       },
       aiProfile: { tier: 'boss', archetype: 'boss-custom', bossId: 'boss-zorg', mistakeRate: 0.02 },
       boss: {
@@ -722,6 +724,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
         wipeDamageCap: 4,
         maxStealPerTurn: 2,
         passiveAmberPerTurn: 1,
+        coreCreatureNumbers: ['093', ...DIS_SIN_LORDS_BUNDLE],
       },
       aiProfile: { tier: 'boss', archetype: 'boss-custom', bossId: 'boss-pitlord', mistakeRate: 0.02 },
       boss: {
@@ -1085,6 +1088,8 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
         wipeDamageCap: 4,
         maxStealPerTurn: 2,
         passiveAmberPerTurn: 1,
+        coreCreatureNumbers: [...SANCTUM_HORSEMEN_BUNDLE],
+        coreCreatureTraits: ['天启者'],
       },
       aiProfile: { tier: 'boss', archetype: 'horsemen-boss', bossId: 'boss-horsemen', mistakeRate: 0 },
       boss: {
@@ -1214,6 +1219,7 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
         wipeDamageCap: 4,
         maxStealPerTurn: 2,
         passiveAmberPerTurn: 1,
+        coreCreatureNumbers: ['150', '145', '153', '093'],
       },
       playerBoons: {
         extraHandSize: 1,
@@ -1306,6 +1312,8 @@ export const STAGES_CH5_8: readonly StageConfig[] = [
         wipeDamageCap: 4,
         maxStealPerTurn: 2,
         passiveAmberPerTurn: 1,
+        coreCreatureNumbers: [...SANCTUM_HORSEMEN_BUNDLE, '093', '206'],
+        coreCreatureTraits: ['天启者'],
       },
       playerBoons: {
         extraHandSize: 1,
@@ -1411,7 +1419,7 @@ export const MASTER_TRIAL_STAGES: readonly StageConfig[] = [
       stageName: '星冕初试 · 林海熔谷双霸悬赏',
       environmentId: 'volcanic-rockfall',
       playerBoons: { startAmber: 1 },
-      bossTraits: { stunImmune: true },
+      bossTraits: { stunImmune: true, coreCreatureNumbers: ['362'] },
       aiProfile: { tier: 'adept', archetype: 'aggro', mistakeRate: 0.08 },
     },
     summary: '3-3 启封即可挑战的专属悬赏战！在熔岩落石中正面迎战狂兽古林与蛮族火炮联军！',
@@ -1449,7 +1457,7 @@ export const MASTER_TRIAL_STAGES: readonly StageConfig[] = [
       stageId: 'trial-0b',
       stageName: '星冕进阶 · 雾港黑市暗影赌局',
       environmentId: 'blackmarket-tax',
-      bossTraits: { stunImmune: true, maxStealPerTurn: 3 },
+      bossTraits: { stunImmune: true, maxStealPerTurn: 3, coreCreatureNumbers: ['302'] },
       aiProfile: { tier: 'elite', archetype: 'steal', mistakeRate: 0.05 },
     },
     summary: '40 ★ 解封的高危黑市赌局！在黑市暗税压迫下与雾港刺客双煞正面周旋！',
@@ -1489,7 +1497,7 @@ export const MASTER_TRIAL_STAGES: readonly StageConfig[] = [
       dualHousePerTurn: true,
       environmentId: 'volcanic-rockfall',
       baseHandLimit: { player: 6, ai: 7 },
-      bossTraits: { stunImmune: true, wipeDamageCap: 4 },
+      bossTraits: { stunImmune: true, wipeDamageCap: 4, coreCreatureNumbers: ['037', '038', '346'] },
       aiProfile: { tier: 'elite', archetype: 'aggro', mistakeRate: 0.03 },
     },
     summary: '累计 60 ★ 开启的星冕宗师试炼！在每回合双势力超载与火山落石的轰鸣中正面迎战蛮族龙巢与狂兽古林的精锐联军！',
@@ -1529,7 +1537,7 @@ export const MASTER_TRIAL_STAGES: readonly StageConfig[] = [
       minigameId: 'minecart-tug',
       environmentId: 'quantum-surge',
       baseHandLimit: { player: 6, ai: 7 },
-      bossTraits: { stunImmune: true, wipeDamageCap: 4, maxStealPerTurn: 2 },
+      bossTraits: { stunImmune: true, wipeDamageCap: 4, maxStealPerTurn: 2, coreCreatureNumbers: ['307', '145', '153'] },
       aiProfile: { tier: 'boss', archetype: 'steal', mistakeRate: 0.02 },
     },
     summary: '累计 95 ★ 开启的复合机制大考！一边在量子涌动中高速滤牌，一边在地下轨道上与老布鲁诺和时空卫队争夺矿车控制权！',
@@ -1570,7 +1578,14 @@ export const MASTER_TRIAL_STAGES: readonly StageConfig[] = [
       environmentId: 'spire-allies',
       baseHandLimit: { player: 6, ai: 8 },
       playerBoons: { extraHandSize: 1, startAmber: 2 },
-      bossTraits: { stunImmune: true, wipeDamageCap: 4, maxStealPerTurn: 2, passiveAmberPerTurn: 1 },
+      bossTraits: {
+        stunImmune: true,
+        wipeDamageCap: 4,
+        maxStealPerTurn: 2,
+        passiveAmberPerTurn: 1,
+        coreCreatureNumbers: [...SANCTUM_HORSEMEN_BUNDLE, '093', '206'],
+        coreCreatureTraits: ['天启者'],
+      },
       aiProfile: { tier: 'boss', archetype: 'horsemen-boss', bossId: 'boss-horsemen', mistakeRate: 0 },
     },
     summary: '唯有集齐 130 ★ 的传奇统御者方可叩响的终极神座！携自选三舱编组、双势超载与七族轮替赐福，正面迎战四骑士、深渊领主与佐格的 48 张神级军团！',

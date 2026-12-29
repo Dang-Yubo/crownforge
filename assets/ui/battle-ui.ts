@@ -37,6 +37,7 @@ import {
   discardHandCard,
   endTurn,
   fightWithCreature,
+  describeBossCoreCreatures,
   getBattleMatchStats,
   getCreaturePower,
   getCrownsToWin,
@@ -3621,9 +3622,20 @@ export function installBattleUi(
         isEnv: true,
       });
     }
-    if (traits?.stunImmune) items.push({ text: '🛡️ 首领霸体', tag: '首领特质', tip: '敌方核心首领生物免疫一切击晕控制效果。' });
+    const coreNames = describeBossCoreCreatures(traits);
+    if (traits?.stunImmune) {
+      items.push({
+        text: '🛡️ 首领霸体',
+        tag: '首领特质',
+        tip: `仅敌方核心生物（${coreNames}）免疫一切击晕控制效果；其余敌军仍可被击晕。`,
+      });
+    }
     if (typeof traits?.wipeDamageCap === 'number') {
-      items.push({ text: `🔰 限伤 ${traits.wipeDamageCap}`, tag: '首领特质', tip: `全场清屏类摧毁牌作用于敌方核心首领生物时，改为至多造成 ${traits.wipeDamageCap} 点伤害。` });
+      items.push({
+        text: `🔰 核心限伤 ${traits.wipeDamageCap}`,
+        tag: '首领特质',
+        tip: `全场清屏类摧毁牌只会把敌方核心生物（${coreNames}）改为至多造成 ${traits.wipeDamageCap} 点伤害；其余敌方生物仍会被正常摧毁。`,
+      });
     }
     if (typeof traits?.maxStealPerTurn === 'number') {
       items.push({ text: `🔒 限窃 ${traits.maxStealPerTurn}/回合`, tag: '首领特质', tip: `每个回合最多只能从首领池中窃取 ${traits.maxStealPerTurn} 颗琥珀。` });

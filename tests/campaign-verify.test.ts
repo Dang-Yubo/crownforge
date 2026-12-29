@@ -17,6 +17,7 @@ import {
   getCreaturePower,
   getEngineApi,
   getForgeCost,
+  isBossCenterpieceCreature,
   grantTutorialCardsToHand,
   markPuzzleHintUsed,
   playHandCard,
@@ -166,6 +167,16 @@ describe('Gate B · Campaign Pods & 52-Stage Structural Integrity', () => {
     }
     for (const stage of [...ALL_CAMPAIGN_STAGES, ...MASTER_TRIAL_STAGES]) {
       expect(bundleError(stage.enemyCards), stage.id).toBeUndefined();
+      const traits = stage.matchConfig.bossTraits;
+      if (traits?.stunImmune || typeof traits?.wipeDamageCap === 'number') {
+        expect(
+          traits.coreCreatureNumbers?.length ?? 0,
+          `${stage.id} enables core-only boss traits without coreCreatureNumbers`,
+        ).toBeGreaterThan(0);
+        for (const num of traits.coreCreatureNumbers ?? []) {
+          expect(getCardByNumber(num).type, `${stage.id} core #${num} must be a creature`).toBe('生物');
+        }
+      }
     }
   });
 
@@ -219,6 +230,10 @@ describe('Gate B · Campaign Pods & 52-Stage Structural Integrity', () => {
         expect(stage.enemyCards.length, `Boss stage ${stage.id} deck cap`).toBeLessThanOrEqual(48);
         expect(stage.matchConfig.bossTraits, `Boss stage ${stage.id} missing bossTraits`).toBeDefined();
         expect(stage.matchConfig.bossTraits?.stunImmune).toBe(true);
+        expect(
+          stage.matchConfig.bossTraits?.coreCreatureNumbers?.length ?? 0,
+          `Boss stage ${stage.id} must declare coreCreatureNumbers`,
+        ).toBeGreaterThan(0);
         for (const num of stage.enemyCards) {
           const card = getCardByNumber(num);
           expect(
@@ -1613,6 +1628,8 @@ describe('Gate B · Minigames, Relics, Environments & Boss Phases', () => {
           battleline: [
             { cardNumber: '247', exhausted: true }, // Horseman of Famine (5 power, Boss centerpiece)
             { cardNumber: '083', exhausted: true }, // Dust Imp (2 power, regular minion)
+            { cardNumber: '239', exhausted: true }, // Champion Anaphiel (6 power, NOT a 7-7 core)
+            { cardNumber: '093', exhausted: true }, // Pitlord (9 power, core only on Dis/final stages)
           ],
         },
       },
@@ -1620,13 +1637,24 @@ describe('Gate B · Minigames, Relics, Environments & Boss Phases', () => {
 
     const famine = bossState.players.ai.battleline.find((c) => c.card.number === '247')!;
     const dustImp = bossState.players.ai.battleline.find((c) => c.card.number === '083')!;
+    const anaphiel = bossState.players.ai.battleline.find((c) => c.card.number === '239')!;
+    const pitlordOnHorsemen = bossState.players.ai.battleline.find((c) => c.card.number === '093')!;
 
-    // stunImmune: centerpiece ignores Stun (both direct stunCreature and card stun!), small minion can still be stunned!
+    expect(isBossCenterpieceCreature(bossState, 'ai', famine)).toBe(true);
+    expect(isBossCenterpieceCreature(bossState, 'ai', dustImp)).toBe(false);
+    expect(isBossCenterpieceCreature(bossState, 'ai', anaphiel)).toBe(false);
+    expect(isBossCenterpieceCreature(bossState, 'ai', pitlordOnHorsemen)).toBe(false);
+
+    // stunImmune: only declared cores ignore Stun; high-power non-cores can still be stunned!
     expect(stunCreature(bossState, 'ai', famine)).toBe(false);
     expect(famine.stunned).toBe(false);
     expect(bossState.log.some((l) => l.text.includes('首领霸体：免疫击晕！'))).toBe(true);
     expect(stunCreature(bossState, 'ai', dustImp)).toBe(true);
     expect(dustImp.stunned).toBe(true);
+    expect(stunCreature(bossState, 'ai', anaphiel)).toBe(true);
+    expect(anaphiel.stunned).toBe(true);
+    expect(stunCreature(bossState, 'ai', pitlordOnHorsemen)).toBe(true);
+    expect(pitlordOnHorsemen.stunned).toBe(true);
 
     // maxStealPerTurn: capped at 2 on 7-7 even when attempting to steal 5!
     const stolen1 = api.stealAmber(bossState, 'player', 3);
@@ -1636,12 +1664,14 @@ describe('Gate B · Minigames, Relics, Environments & Boss Phases', () => {
     expect(bossState.customState?.stolenFromBossThisTurn).toBe(2);
     expect(bossState.players.ai.amber).toBe(2);
 
-    // wipeDamageCap: Gateway to Dis (#059) deals 4 damage to Famine (5 power -> survives at 4 dmg) while wiping Dust Imp!
+    // wipeDamageCap: Gateway converts destroy into 4 damage only for declared cores.
     const gatewayUid = bossState.players.player.hand.find((c) => c.card.number === '059')!.uid;
     expect(playHandCard(bossState, 'player', gatewayUid)).toBe(true);
     expect(bossState.players.ai.battleline.some((c) => c.uid === famine.uid)).toBe(true);
     expect(famine.damage).toBe(4);
     expect(bossState.players.ai.battleline.some((c) => c.uid === dustImp.uid)).toBe(false);
+    expect(bossState.players.ai.battleline.some((c) => c.uid === anaphiel.uid)).toBe(false);
+    expect(bossState.players.ai.battleline.some((c) => c.uid === pitlordOnHorsemen.uid)).toBe(false);
     expect(bossState.log.some((l) => l.text.includes('首领结界抵御了毁灭冲击！'))).toBe(true);
 
     // Card-based stun (#356 Inka the Spider) also respects bossTraits.stunImmune!
@@ -1658,6 +1688,39 @@ describe('Gate B · Minigames, Relics, Environments & Boss Phases', () => {
     expect(bossState.customState?.stolenFromBossThisTurn).toBe(0);
     expect(bossState.players.ai.amber).toBe(aiAmberBeforeTurn + 1);
     expect(bossState.log.some((l) => l.text.includes('王座共鸣'))).toBe(true);
+
+    // 1b. Hades finale cores are Pitlord + Sin Lords; other high-power creatures are ordinary.
+    const hadesState = createStageBattle('6-7', {
+      skipMulligan: true,
+      disableFirstTurnRule: true,
+      initialSetup: {
+        startPhase: 'main',
+        activeHouse: 'dis',
+        player: { amber: 0, hand: ['059'] },
+        ai: {
+          amber: 3,
+          battleline: [
+            { cardNumber: '093', exhausted: true },
+            { cardNumber: '089', exhausted: true },
+            { cardNumber: '206', exhausted: true },
+          ],
+        },
+      },
+    });
+    const hadesPitlord = hadesState.players.ai.battleline.find((c) => c.card.number === '093')!;
+    const sinLord = hadesState.players.ai.battleline.find((c) => c.card.number === '089')!;
+    const zorg = hadesState.players.ai.battleline.find((c) => c.card.number === '206')!;
+    expect(isBossCenterpieceCreature(hadesState, 'ai', hadesPitlord)).toBe(true);
+    expect(isBossCenterpieceCreature(hadesState, 'ai', sinLord)).toBe(true);
+    expect(isBossCenterpieceCreature(hadesState, 'ai', zorg)).toBe(false);
+    expect(stunCreature(hadesState, 'ai', hadesPitlord)).toBe(false);
+    expect(stunCreature(hadesState, 'ai', sinLord)).toBe(false);
+    expect(stunCreature(hadesState, 'ai', zorg)).toBe(true);
+    const hadesGateway = hadesState.players.player.hand.find((c) => c.card.number === '059')!.uid;
+    expect(playHandCard(hadesState, 'player', hadesGateway)).toBe(true);
+    expect(hadesState.players.ai.battleline.some((c) => c.uid === hadesPitlord.uid)).toBe(true);
+    expect(hadesPitlord.damage).toBe(4);
+    expect(hadesState.players.ai.battleline.some((c) => c.uid === zorg.uid)).toBe(false);
 
     // 2. Player boons: startAmber, extraHandSize, bonusFightPower, knightsEnterArmored
     const boonState = createBattleState(PRESET_DECKS[0]!, PRESET_DECKS[1]!, 'player', 'pve', {

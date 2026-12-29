@@ -229,17 +229,6 @@ let aiPromptResolver: AiPromptResolver | null = null;
 let isCheckingCustomOutcome = false;
 let activeWipeEffectCard: string | null = null;
 
-/** Signature Boss centerpiece card numbers immune to Stun / protected by wipeDamageCap when configured. */
-const BOSS_CENTERPIECE_CARDS = new Set<string>([
-  '246', '247', '248', '249', // Four Horsemen
-  '362', // Mushroom Man
-  '037', // Kelifi Dragon
-  '206', // Zorg
-  '093', // Pitlord
-  '145', // Mother
-  '307', // Old Bruno
-]);
-
 /** Board-wide mass-destroy card numbers subject to `bossTraits.wipeDamageCap`. */
 const MASS_WIPE_CARD_NUMBERS = new Set<string>(['059', '007', '229', '074']);
 
@@ -633,11 +622,27 @@ export function getCreatureArmor(state: BattleState, side: PlayerSide, cr: Creat
   return Math.max(0, armor);
 }
 
-/** Whether `cr` qualifies as an AI Boss centerpiece creature (power >= 5 or iconic Boss identity). */
+/** Human-readable names of this match's declared core boss creatures. */
+export function describeBossCoreCreatures(
+  traits: BattleMatchConfig['bossTraits'] | undefined,
+): string {
+  const numbers = traits?.coreCreatureNumbers ?? [];
+  if (numbers.length === 0) return '本关指定的核心首领生物';
+  return [...new Set(numbers.map((n) => getCardByNumber(n).name))].join('、');
+}
+
+/**
+ * Whether `cr` is one of this stage's declared core boss creatures.
+ * Power is irrelevant: only `bossTraits.coreCreatureNumbers` / `coreCreatureTraits` count.
+ */
 export function isBossCenterpieceCreature(state: BattleState, side: PlayerSide, cr: CreatureInPlay): boolean {
   if (side !== 'ai') return false;
-  if (BOSS_CENTERPIECE_CARDS.has(cr.card.number)) return true;
-  return getCreaturePower(state, side, cr) >= 5;
+  const traits = state.matchConfig?.bossTraits;
+  if (!traits) return false;
+  if (traits.coreCreatureNumbers?.includes(cr.card.number)) return true;
+  const coreTraits = traits.coreCreatureTraits;
+  if (coreTraits && coreTraits.some((tag) => cr.card.traits.includes(tag))) return true;
+  return false;
 }
 
 /** Apply Stun to a creature, honoring `bossTraits.stunImmune` for AI Boss centerpiece creatures. */

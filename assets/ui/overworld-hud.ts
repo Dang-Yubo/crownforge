@@ -18,7 +18,7 @@ import {
 import { KEYFORGE_HOUSES, type CardTypeZh, type HouseId } from '../shared/keyforge-cards.ts';
 import { getCardBundle } from '../shared/card-bundles.ts';
 import { cardTier, rarityLabel, TIER_SYMBOL, type CardTier } from '../shared/card-rarity.ts';
-import { HOUSE_NAMES_ZH } from '../game/battle-engine.ts';
+import { describeBossCoreCreatures, HOUSE_NAMES_ZH } from '../game/battle-engine.ts';
 import {
   ALL_CAMPAIGN_STAGES,
   buildPlayerArchonDeckForStage,
@@ -2864,11 +2864,16 @@ export function installOverworldHud(
     };
 
     const traits = mc.bossTraits;
+    const coreNames = describeBossCoreCreatures(traits);
     if (traits?.stunImmune) {
-      addBuff('🛡 首领霸体', '首领特质', '敌方核心首领生物免疫一切击晕控制效果。');
+      addBuff('🛡 首领霸体', '首领特质', `仅敌方核心生物（${coreNames}）免疫一切击晕控制效果；其余敌军仍可被击晕。`);
     }
     if (traits?.wipeDamageCap) {
-      addBuff(`🧱 毁灭结界 ≤${traits.wipeDamageCap}伤`, '首领特质', `全场清场类摧毁效果作用于敌方核心首领生物时，改为至多造成 ${traits.wipeDamageCap} 点伤害。`);
+      addBuff(
+        `🧱 核心结界 ≤${traits.wipeDamageCap}伤`,
+        '首领特质',
+        `全场清场类摧毁效果只会把敌方核心生物（${coreNames}）改为至多造成 ${traits.wipeDamageCap} 点伤害；其余敌方生物仍会被正常摧毁。`,
+      );
     }
     if (traits?.passiveAmberPerTurn) {
       addBuff(`👑 王座共鸣 +${traits.passiveAmberPerTurn}珀`, '首领特质', `对手每回合开始时自动额外获得 ${traits.passiveAmberPerTurn} 枚琥珀。`);
