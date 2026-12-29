@@ -259,6 +259,9 @@ export function installOverworldHud(
   const drawerBountyTrackEl = part<HTMLElement>('ow-drawer-bounty-track');
   const drawerRewardsEl = part<HTMLElement>('ow-drawer-rewards');
   const drawerLoadoutEl = part<HTMLElement>('ow-drawer-loadout');
+  const drawerFixedDeckEl = part<HTMLElement>('ow-drawer-fixed-deck');
+  const drawerFixedHousesEl = part<HTMLElement>('ow-drawer-fixed-houses');
+  const drawerFixedNoteEl = part<HTMLElement>('ow-drawer-fixed-note');
   const drawerLoadoutLabelEl = part<HTMLElement>('ow-drawer-loadout-label');
   const drawerSyncBtnEl = part<HTMLButtonElement>('ow-drawer-sync-btn');
   const drawerSlotsEl = part<HTMLElement>('ow-drawer-slots');
@@ -1358,7 +1361,27 @@ export function installOverworldHud(
     const loadoutMode = getStageLoadoutMode(stage);
     const showLoadout = loadoutMode !== 'fixed';
     drawerLoadoutEl.hidden = !showLoadout;
-    if (!showLoadout) hidePodHoverPreviews();
+    drawerFixedDeckEl.hidden = showLoadout;
+    if (!showLoadout) {
+      hidePodHoverPreviews();
+      const fixedDeck = buildPlayerArchonDeckForStage(save, stage);
+      const fixedHouses = fixedDeck.houses.map((h) => {
+        const badge = doc.createElement('span');
+        badge.className = 'ow-fixed-house-pill';
+        const img = doc.createElement('img');
+        img.src = houseIconUrl(h);
+        img.alt = KEYFORGE_HOUSES.find((x) => x.id === h)?.name ?? h;
+        const txt = doc.createElement('span');
+        txt.textContent = KEYFORGE_HOUSES.find((x) => x.id === h)?.name ?? h;
+        badge.append(img, txt);
+        return badge;
+      });
+      drawerFixedHousesEl.replaceChildren(...fixedHouses);
+      drawerFixedNoteEl.textContent =
+        stage.kind === 'puzzle'
+          ? '本关为残局固定牌组与预设场面，无需自选势力舱。'
+          : '本关为特殊关卡专属固定牌组，无需自选势力舱。';
+    }
     if (showLoadout) {
       const slotCount = loadoutMode === '2-pod' ? 2 : 3;
       drawerLoadoutLabelEl.textContent =
@@ -2164,7 +2187,9 @@ export function installOverworldHud(
       const maxAwakened = getMaxAwakenedRelics(save);
       const awakenedIds = getAwakenedRelicIds(save);
       const hasAwaken = maxAwakened > 0;
-      shopRelicSlotsEl.textContent = `圣物槽位：${save.equippedRelicIds.length} / ${maxSlots}`;
+      const activeAwakenedCount = hasAwaken ? awakenedIds.length : 0;
+      shopRelicSlotsEl.textContent =
+        `圣物槽位：${save.equippedRelicIds.length} / ${maxSlots}  ｜  可启用觉醒：${activeAwakenedCount} / ${maxAwakened}`;
 
       const nodes = CAMPAIGN_RELICS.map((r) => {
         const owned = save.ownedRelicIds.includes(r.id);

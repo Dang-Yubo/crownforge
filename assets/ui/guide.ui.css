@@ -6579,8 +6579,67 @@
   background: rgb(20 8 5 / 72%);
 }
 
-.ow-loadout-box[hidden] {
+.ow-loadout-box[hidden],
+.ow-fixed-deck-banner[hidden] {
   display: none;
+}
+
+.ow-fixed-deck-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgb(235 190 100 / 44%);
+  background: linear-gradient(180deg, rgb(56 26 14 / 86%) 0%, rgb(24 10 6 / 92%) 100%);
+}
+
+.ow-fixed-deck-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ow-fixed-deck-tag {
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffe294;
+  letter-spacing: 0.03em;
+}
+
+.ow-fixed-deck-houses {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.ow-fixed-house-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgb(245 204 114 / 52%);
+  background: rgb(22 10 6 / 86%);
+  color: #fff2ce;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ow-fixed-house-pill img {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+}
+
+.ow-fixed-deck-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #dfc496;
 }
 
 /* Redesigned Forged-Gold Treasure Showcase (试炼战利品) */

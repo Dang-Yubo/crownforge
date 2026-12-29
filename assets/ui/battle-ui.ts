@@ -3611,13 +3611,13 @@ export function installBattleUi(
         tip: '本关统领纯冥府牌组，我方所有「小鬼」生物登场时均以重整状态入场！击破敌方两名「秘库护使」可夺回 6 颗被囚琥珀，率先熔铸 2 冠获胜！',
         isEnv: true,
       });
-    } else if (mg === 'last-stand' && bag.prepDone === true) {
+    } else if (mg === 'last-stand') {
       const wave = Number(bag.wave ?? 1);
       const maxWaves = Number(bag.maxWaves ?? 3);
       items.push({
         text: `🛡 孤城波次 ${wave}/${maxWaves}`,
         tag: '特殊规则',
-        tip: '铁壁阵地已就绪：守住全部 3 波圣骑攻势并熔铸 1 枚碎片即可大捷！',
+        tip: '光桥三波死守：敌方圣骑分 3 波增援猛攻，守住全部 3 波攻势并熔铸 1 枚王冠碎片即可大捷！',
         isEnv: true,
       });
     }
@@ -4911,24 +4911,6 @@ export function installBattleUi(
       brakesBox.append(aiBrake, playerBrake, helpBtn);
       widget.append(aiEnd, trackWrap, playerEnd, brakesBox);
       children.push(widget);
-    } else if (mg === 'last-stand') {
-      const wave = Number(bag.wave ?? 1);
-      const maxWaves = Number(bag.maxWaves ?? 3);
-      const prepDone = bag.prepDone === true;
-      if (!prepDone && state.phase !== 'game-over') {
-        const lbl = doc.createElement('span');
-        lbl.className = 'mg-label';
-        lbl.textContent = `🛡 孤城死守 · 波次 ${wave}/${maxWaves}`;
-        const ctrls = doc.createElement('div');
-        ctrls.className = 'mg-controls';
-        const readyBtn = doc.createElement('button');
-        readyBtn.type = 'button';
-        readyBtn.className = 'mg-btn primary';
-        readyBtn.setAttribute('data-ui-action', 'mg-last-stand-ready');
-        readyBtn.textContent = '完成布阵 · 迎战波次';
-        ctrls.append(readyBtn);
-        children.push(lbl, ctrls);
-      }
     } else if (mg === 'puzzle-lethal') {
       const limit = Number(state.matchConfig?.initialSetup?.turnLimit ?? 1);
       const lbl = doc.createElement('span');

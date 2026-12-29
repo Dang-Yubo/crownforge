@@ -1733,6 +1733,28 @@ function hydrateSideDeckAndZones(
     const openSize = matchConfig?.openingHandSize?.[side] ?? (side === firstPlayer ? 7 : 6);
     drawCards(state, side, openSize);
   }
+
+  // When a special stage defines an explicit fixed deckOrder, sync deckRecord & houses
+  // to the actual cards hydrated in the match so house indicators and decklist always match reality.
+  if (setup.deckOrder !== undefined) {
+    const actualCards: string[] = [
+      ...p.battleline.flatMap((cr) => [cr.card.number, ...cr.upgrades.map((u) => u.card.number)]),
+      ...p.artifacts.map((a) => a.card.number),
+      ...p.hand.map((c) => c.card.number),
+      ...p.archive.map((c) => c.card.number),
+      ...p.discard.map((c) => c.card.number),
+      ...p.deck.map((c) => c.card.number),
+    ];
+    const actualHouses = [...new Set(actualCards.map((n) => getCardByNumber(n).houseId))];
+    if (actualCards.length > 0 && actualHouses.length > 0) {
+      (p as { deckRecord: ArchonDeck }).deckRecord = {
+        ...preset,
+        cards: actualCards,
+        houses: actualHouses as unknown as ArchonDeck['houses'],
+      };
+      (p as { houses: readonly HouseId[] }).houses = actualHouses;
+    }
+  }
 }
 
 /** Create a brand new PvE, PvP, or Campaign match adhering strictly to KeyForge Setup rules (and optional `matchConfig`). */

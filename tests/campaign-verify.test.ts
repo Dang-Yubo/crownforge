@@ -84,6 +84,7 @@ import {
   getRelicById,
   getRelicHudStatus,
   getStageById,
+  getStageLoadoutMode,
   getStageStarRewards,
   getStagesByChapter,
   getStageUnlockStatus,
@@ -2671,5 +2672,34 @@ describe('Gate B · Live Deterministic Simulation of ALL 6 Puzzles', () => {
     expect(canCreatureReap(state, 'player', spy)).toBe(true);
     expect(canCreatureFight(state, 'player', spy)).toBe(true);
     expect(canCreatureAction(state, 'player', spy)).toBe(true);
+  });
+
+  it('every fixed-deck campaign stage defines fixedPlayerPods and matches its live battle houses & decklist', () => {
+    const save = createDefaultCampaignSave();
+    save.unlockedPodIds = ['pod-shadows-heist', 'pod-untamed-bear', 'pod-logos-scout'];
+    save.activeLoadoutPodIds = ['pod-shadows-heist', 'pod-untamed-bear', 'pod-logos-scout'];
+
+    for (const stage of ALL_CAMPAIGN_STAGES) {
+      if (getStageLoadoutMode(stage) !== 'fixed') continue;
+      expect(stage.fixedPlayerPods?.length, `${stage.id} must define fixedPlayerPods`).toBeGreaterThan(0);
+      const deck = buildPlayerArchonDeckForStage(save, stage);
+      const state = createStageBattle(stage.id);
+      const liveCards = [
+        ...state.players.player.battleline.map((c) => c.card.number),
+        ...state.players.player.artifacts.map((a) => a.card.number),
+        ...state.players.player.hand.map((c) => c.card.number),
+        ...state.players.player.archive.map((c) => c.card.number),
+        ...state.players.player.deck.map((c) => c.card.number),
+      ];
+      for (const n of liveCards) {
+        expect(state.players.player.houses, `${stage.id} card ${n} house must be in player.houses`).toContain(getCardByNumber(n).houseId);
+      }
+      if (stage.id === '7-4') {
+        expect(deck.houses).toEqual(['sanctum']);
+        expect(state.players.player.houses).toEqual(['sanctum']);
+        expect(state.players.player.deckRecord.houses).toEqual(['sanctum']);
+        expect(state.players.player.deckRecord.cards).toHaveLength(17);
+      }
+    }
   });
 });
