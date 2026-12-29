@@ -2016,7 +2016,12 @@ function buildMinigameHook(state: BattleState): ScenarioHook | null {
           break;
         }
         case 'i-imp': {
-          initImpOffers(st);
+          addLog(
+            st,
+            'system',
+            '😈 小鬼突袭启动：本关统领纯冥府牌组，我方所有「小鬼」生物均以重整状态入场！击破敌方两名「秘库护使」可夺回 6 颗被囚琥珀！',
+            'forge',
+          );
           break;
         }
         case 'chains-auction': {
@@ -2205,6 +2210,21 @@ function buildMinigameHook(state: BattleState): ScenarioHook | null {
         pushMinecart(st, side, amount, source === 'steal');
       }
       return amount;
+    },
+
+    onCardPlayed(api, st, side, inst) {
+      if (
+        minigameId === 'i-imp' &&
+        side === 'player' &&
+        inst.card.type === '生物' &&
+        inst.card.traits.includes('小鬼')
+      ) {
+        const found = api.findCreature(st, inst.uid);
+        if (found && found.side === 'player' && found.creature.exhausted) {
+          found.creature.exhausted = false;
+          addLog(st, 'player', `😈 小鬼突袭：「${found.creature.card.name}」以重整状态疾速入场！`, 'info');
+        }
+      }
     },
 
     onCreatureDestroyed(api, st, ownerSide, cr) {

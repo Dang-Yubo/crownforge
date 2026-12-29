@@ -2675,7 +2675,7 @@ export function installOverworldHud(
     'time-loop': { title: '⏳ 时间悖论循环', desc: '每 4 回合触发时空倒流，重置场面、手牌、琥珀与王冠，仅保留我方归档区卡牌。' },
     'twin-gravity': { title: '⚡ 双势超载', desc: '每回合可同时激活 2 个势力出牌与行动。' },
     'saucer-whack': { title: '🛸 飞碟拦截', desc: '敌方飞碟企图用牵引光束绑架我方生物，及时击落可获额外琥珀奖赏。' },
-    'i-imp': { title: '👹 我是冥府小鬼', desc: '消耗精魄调遣冥府奇兵拆解敌方圣堂守阵夺回琥珀。' },
+    'i-imp': { title: '😈 小鬼突袭', desc: '统领纯冥府牌组，我方所有「小鬼」生物重整入场，突破圣堂双金库铁桶阵夺回被囚琥珀。' },
     'chains-auction': { title: '⛓ 枷锁拍卖', desc: '每回合初可选择承受枷锁换取高额琥珀或强力卡牌补给。' },
     'last-stand': { title: '🛡 孤城死守', desc: '战前自由编排五槽守军站位，顶住三波圣堂突击骑士围攻。' },
   };

@@ -1248,24 +1248,35 @@ describe('Gate B · Minigames, Relics, Environments & Boss Phases', () => {
     expect(state.players.player.archive.map((c) => c.card.number)).toEqual(['113', '115']);
   });
 
-  it('i-imp spends essence budget via deployImpOffer to deploy ready creatures & fire spells against Sanctum fortress', () => {
-    const state = createStageBattle('6-4');
-    const offers = state.customState?.impOffers as ImpOffer[];
-    expect(offers).toHaveLength(6);
-    expect(state.customState?.essenceBudget).toBe(10);
+  it('6-4 i-imp uses a pure-Dis squad where Imps enter ready against an active 4-unit Sanctum dual-vault fortress', () => {
+    const stage64 = getStageById('6-4');
+    const deck64 = buildPlayerArchonDeckForStage(createDefaultCampaignSave(), stage64);
+    expect(deck64.houses).toEqual(['dis']);
+    expect(deck64.cards.every((n) => getCardByNumber(n).houseId === 'dis')).toBe(true);
 
-    // Offer 0: #070 Red-Hot Armor (cost 3) burns armored Sanctum defenders
-    const r0 = deployImpOffer(state, 0);
-    expect(r0.ok).toBe(true);
-    expect(r0.remainingEssence).toBe(7);
+    const state = createStageBattle('6-4', {
+      initialSetup: {
+        ...stage64.matchConfig.initialSetup,
+        player: {
+          ...stage64.matchConfig.initialSetup?.player,
+          hand: ['085', '092'], // 085 余烬小鬼 (小鬼) vs 092 深渊恶魔 (非小鬼)
+        },
+      },
+    });
+    // Enemy starts with 4 Sanctum garrison units (2 vault keepers holding 3+3=6 amber) and a real hand!
+    expect(state.players.ai.battleline).toHaveLength(4);
+    expect(state.players.ai.battleline.reduce((s, c) => s + c.capturedAmber, 0)).toBe(6);
+    expect(state.players.ai.hand.length).toBeGreaterThanOrEqual(6);
 
-    // Offer 1: #083 Dust Imp (cost 2) enters READY!
-    const r1 = deployImpOffer(state, 1);
-    expect(r1.ok).toBe(true);
-    expect(r1.remainingEssence).toBe(5);
-    const imp = state.players.player.battleline.find((c) => c.card.number === '083');
-    expect(imp).toBeDefined();
-    expect(imp!.exhausted).toBe(false);
+    // Playing an Imp (#085 余烬小鬼) enters READY via i-imp special rule
+    const impUid = state.players.player.hand.find((c) => c.card.number === '085')!.uid;
+    expect(playHandCard(state, 'player', impUid, 'right')).toBe(true);
+    expect(state.players.player.battleline.find((c) => c.uid === impUid)!.exhausted).toBe(false);
+
+    // Playing a non-Imp Dis creature (#092 深渊恶魔) enters normally EXHAUSTED
+    const demonUid = state.players.player.hand.find((c) => c.card.number === '092')!.uid;
+    expect(playHandCard(state, 'player', demonUid, 'right')).toBe(true);
+    expect(state.players.player.battleline.find((c) => c.uid === demonUid)!.exhausted).toBe(true);
   });
 
   it('chains-auction generates a Devil Bargain and resolves accept (boon+chains) vs refuse (AI half boon)', () => {

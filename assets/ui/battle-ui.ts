@@ -61,7 +61,6 @@ import type { ArtifactInPlay, BattleFxEvent, BattleState, CardInstance, Creature
 import {
   advanceTutorialOnAction,
   crackVaultCrate,
-  deployImpOffer,
   dismissTutorialBanner,
   ensureCampaignHooksRegistered,
   evaluateStageObjectives,
@@ -82,7 +81,6 @@ import {
   type BossCutscenePayload,
   type BoulderThrowKind,
   type DevilBargainOffer,
-  type ImpOffer,
   type TutorialActionQuery,
   type VaultCrateSlot,
 } from '../game/campaign/index.ts';
@@ -3510,6 +3508,13 @@ export function installBattleUi(
         tip: `绿光牵引槽位 [${slotStr}]：敌回合初将绑架该位生物，放置诱饵可反爆 +2 琥珀！`,
         isEnv: true,
       });
+    } else if (mg === 'i-imp') {
+      items.push({
+        text: '😈 小鬼突袭',
+        tag: '特殊规则',
+        tip: '本关统领纯冥府牌组，我方所有「小鬼」生物登场时均以重整状态入场！击破敌方两名「秘库护使」可夺回 6 颗被囚琥珀，率先熔铸 2 冠获胜！',
+        isEnv: true,
+      });
     } else if (mg === 'last-stand' && bag.prepDone === true) {
       const wave = Number(bag.wave ?? 1);
       const maxWaves = Number(bag.maxWaves ?? 3);
@@ -4810,29 +4815,6 @@ export function installBattleUi(
       brakesBox.append(aiBrake, playerBrake, helpBtn);
       widget.append(aiEnd, trackWrap, playerEnd, brakesBox);
       children.push(widget);
-    } else if (mg === 'i-imp') {
-      const essence = Number(bag.essenceBudget ?? 0);
-      const offers = Array.isArray(bag.impOffers) ? (bag.impOffers as ImpOffer[]) : [];
-      const lbl = doc.createElement('span');
-      lbl.className = 'mg-label';
-      lbl.textContent = `😈 灵魂精华: ${essence}/10`;
-      const ctrls = doc.createElement('div');
-      ctrls.className = 'mg-controls';
-      for (const offer of offers) {
-        const btn = doc.createElement('button');
-        btn.type = 'button';
-        btn.className = 'mg-imp-offer';
-        btn.disabled = essence < offer.cost || state.phase === 'game-over' || state.pending !== null;
-        btn.setAttribute('data-imp-offer-idx', String(offer.index));
-        const nameSpan = doc.createElement('span');
-        nameSpan.textContent = offer.label;
-        const costSpan = doc.createElement('span');
-        costSpan.className = 'mg-imp-cost';
-        costSpan.textContent = `${offer.cost}精魄`;
-        btn.append(nameSpan, costSpan);
-        ctrls.append(btn);
-      }
-      children.push(lbl, ctrls);
     } else if (mg === 'chains-auction') {
       const offer = bag.auctionOffer as DevilBargainOffer | undefined;
       const lbl = doc.createElement('span');
@@ -6014,17 +5996,6 @@ export function installBattleUi(
     if (activeCampaign && bowlingAction === 'minecart-tour-replay') {
       activeCampaign.minecartTourStep = 0;
       renderAll();
-      return;
-    }
-
-    const impBtn = target.closest<HTMLButtonElement>('[data-imp-offer-idx]');
-    if (impBtn) {
-      const offerIdx = Number(impBtn.getAttribute('data-imp-offer-idx'));
-      captureBoardPositions();
-      const res = deployImpOffer(state, offerIdx);
-      showToast(res.message, !res.ok);
-      renderAll();
-      scheduleAiIfNeeded();
       return;
     }
 
