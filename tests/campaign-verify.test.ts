@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { KEYFORGE_CARDS, type HouseId } from '../assets/shared/keyforge-cards.ts';
 import type { StageConfig } from '../assets/shared/campaign-contracts.ts';
 import {
+  canCreatureAction,
+  canCreatureFight,
+  canCreatureReap,
   cancelPendingChoice,
   chooseHouse,
   createBattleState,
@@ -2621,5 +2624,52 @@ describe('Gate B · Live Deterministic Simulation of ALL 6 Puzzles', () => {
     // Destroying AI's Ember Imp removes player's aura-ember-imp immediately
     getEngineApi().removeCreature(state, 'ai', state.players.ai.battleline[0]!, 'discard');
     expect(getTemporaryStatuses(state, 'player').some((b) => b.id === 'aura-ember-imp')).toBe(false);
+  });
+
+  it('Omni (万能) on an off-house creature (#299 餐会间谍大师) permits ONLY the Omni ability, NEVER off-house Reap or Fight', () => {
+    const pDeck = PRESET_DECKS[0]!;
+    const aDeck = PRESET_DECKS[1]!;
+    const state = createBattleState(pDeck, aDeck, 'player', 'pve', {
+      skipMulligan: true,
+      disableFirstTurnRule: true,
+      initialSetup: {
+        startPhase: 'main',
+        activeHouse: 'logos', // Active house is Logos; #299 is Shadows!
+        player: {
+          battleline: [
+            { cardNumber: '299', exhausted: false }, // 餐会间谍大师 (Shadows, Omni)
+            { cardNumber: '345', exhausted: false }, // 远古巨熊 (Untamed)
+          ],
+        },
+        ai: {
+          battleline: [{ cardNumber: '139', exhausted: true }],
+        },
+      },
+    });
+    const spy = state.players.player.battleline[0]!;
+    const bear = state.players.player.battleline[1]!;
+    const enemy = state.players.ai.battleline[0]!;
+
+    // On a Logos turn: Shadows Spymaster can ONLY use its Omni ability — CANNOT Reap or Fight!
+    expect(canCreatureAction(state, 'player', spy)).toBe(true);
+    expect(canCreatureReap(state, 'player', spy)).toBe(false);
+    expect(canCreatureFight(state, 'player', spy)).toBe(false);
+    expect(reapWithCreature(state, 'player', spy.uid)).toBe(false);
+    expect(fightWithCreature(state, 'player', spy.uid, enemy.uid)).toBe(false);
+
+    // Using its Omni ability works and unlocks Untamed Bear for full use (Reap + Fight) this turn!
+    expect(useCreatureAction(state, 'player', spy.uid)).toBe(true);
+    expect(state.pending?.kind).toBe('creature-target');
+    resolvePendingChoice(state, bear.uid);
+    expect(spy.exhausted).toBe(true);
+    expect(canCreatureReap(state, 'player', bear)).toBe(true);
+    expect(canCreatureFight(state, 'player', bear)).toBe(true);
+
+    // On a Shadows turn: Spymaster belongs to active house, so Reap, Fight, and Omni are ALL allowed!
+    spy.exhausted = false;
+    state.activeHouse = 'shadows';
+    expect(canCreatureReap(state, 'player', spy)).toBe(true);
+    expect(canCreatureFight(state, 'player', spy)).toBe(true);
+    expect(canCreatureAction(state, 'player', spy)).toBe(true);
   });
 });

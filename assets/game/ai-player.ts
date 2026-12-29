@@ -1,8 +1,9 @@
 import type { AiArchetype, AiProfile, AiTier } from '../shared/campaign-contracts.ts';
 import type { HouseId } from '../shared/keyforge-cards.ts';
 import {
+  canCreatureAction,
   canCreatureFight,
-  canCreatureReapOrAction,
+  canCreatureReap,
   canDiscardHandCard,
   canPlayHandCard,
   canSatisfyRuleOfSix,
@@ -1191,7 +1192,7 @@ export function performOneAiStep(state: BattleState): boolean {
       if (reapWithCreature(state, 'ai', cr.uid)) return true;
       continue;
     }
-    if (creatureHasActionAbility(cr) && canCreatureReapOrAction(state, 'ai', cr)) {
+    if (canCreatureAction(state, 'ai', cr)) {
       if (useCreatureAction(state, 'ai', cr.uid)) return true;
     }
     if (canCreatureFight(state, 'ai', cr)) {
@@ -1200,7 +1201,7 @@ export function performOneAiStep(state: BattleState): boolean {
         return true;
       }
     }
-    if (canCreatureReapOrAction(state, 'ai', cr)) {
+    if (canCreatureReap(state, 'ai', cr)) {
       if (reapWithCreature(state, 'ai', cr.uid)) return true;
     }
   }

@@ -18,9 +18,11 @@ import { cardTier } from '../shared/card-rarity.ts';
 import { performOneAiStep } from '../game/ai-player.ts';
 import { getTemporaryStatuses } from '../game/temp-status-projector.ts';
 import {
+  artifactHasOmni,
+  canCreatureAction,
   canCreatureEnterMiddle,
   canCreatureFight,
-  canCreatureReapOrAction,
+  canCreatureReap,
   canDiscardHandCard,
   canPlayHandCard,
   canUseArtifact,
@@ -30,7 +32,7 @@ import {
   chooseHouse,
   chooseSecondaryHouse,
   createBattleState,
-  creatureHasActionAbility,
+  creatureHasOmni,
   creatureKeywords,
   discardHandCard,
   endTurn,
@@ -2837,7 +2839,7 @@ export function installBattleUi(
             btns.push(makeActionBtn('解除击晕', 'reap', cr.uid, 'dock-act-btn primary'));
           }
         } else {
-          if (allowReap && canCreatureReapOrAction(state, 'player', cr)) {
+          if (allowReap && canCreatureReap(state, 'player', cr)) {
             const reapBtn = makeActionBtn('收获', 'reap', cr.uid, 'dock-act-btn primary');
             if (tutStep?.highlightAction === 'reap' && (!tutStep.highlightCardNumber || tutStep.highlightCardNumber === cr.card.number)) {
               reapBtn.classList.add('tutorial-spotlight');
@@ -2851,8 +2853,10 @@ export function installBattleUi(
             }
             btns.push(fightBtn);
           }
-          if (allowAct && canCreatureReapOrAction(state, 'player', cr) && creatureHasActionAbility(cr)) {
-            const actBtn = makeActionBtn('行动', 'creature-action', cr.uid, 'dock-act-btn');
+          if (allowAct && canCreatureAction(state, 'player', cr)) {
+            const isOmniOnly = creatureHasOmni(cr) && !canCreatureReap(state, 'player', cr);
+            const actText = isOmniOnly || creatureHasOmni(cr) ? '万能' : '行动';
+            const actBtn = makeActionBtn(actText, 'creature-action', cr.uid, isOmniOnly ? 'dock-act-btn primary' : 'dock-act-btn');
             if (tutStep?.highlightAction === 'action' && (!tutStep.highlightCardNumber || tutStep.highlightCardNumber === cr.card.number)) {
               actBtn.classList.add('tutorial-spotlight');
             }
@@ -2865,7 +2869,7 @@ export function installBattleUi(
       anchor = playerArtifactsEl.querySelector<HTMLElement>(`[data-art-uid="${selectedItem.uid}"]`);
       const allowArt = !tutStep?.strictLock || (art !== undefined && isTutorialActionAllowed(state, { kind: 'action', cardNumber: art.card.number }).allowed);
       if (art && allowArt && canUseArtifact(state, 'player', art)) {
-        const artActBtn = makeActionBtn('发动行动', 'artifact-action', art.uid, 'dock-act-btn primary');
+        const artActBtn = makeActionBtn(artifactHasOmni(art) ? '发动万能' : '发动行动', 'artifact-action', art.uid, 'dock-act-btn primary');
         if (tutStep?.highlightAction === 'action' && (!tutStep.highlightCardNumber || tutStep.highlightCardNumber === art.card.number)) {
           artActBtn.classList.add('tutorial-spotlight');
         }

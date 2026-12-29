@@ -725,19 +725,19 @@ export function creatureHasActionAbility(cr: CreatureInPlay): boolean {
   });
 }
 
-function creatureHasOmni(cr: CreatureInPlay): boolean {
+export function creatureHasOmni(cr: CreatureInPlay): boolean {
   const h = getCardHandler(cr.card.number);
   if (h?.hasOmni) return true;
   return cr.upgrades.some((u) => Boolean(getCardHandler(u.card.number)?.hasOmni));
 }
 
+export function artifactHasOmni(art: ArtifactInPlay): boolean {
+  return Boolean(getCardHandler(art.card.number)?.hasOmni);
+}
+
 export function artifactHasActionAbility(art: ArtifactInPlay): boolean {
   const h = getCardHandler(art.card.number);
   return Boolean(h?.hasAction || h?.hasOmni);
-}
-
-function artifactHasOmni(art: ArtifactInPlay): boolean {
-  return Boolean(getCardHandler(art.card.number)?.hasOmni);
 }
 
 function creatureBelongsToHouse(cr: CreatureInPlay, house: HouseId | null): boolean {
@@ -1466,61 +1466,79 @@ export function canDiscardHandCard(state: BattleState, side: PlayerSide, cardIns
   return true;
 }
 
-export function canUseCreature(state: BattleState, side: PlayerSide, cr: CreatureInPlay): boolean {
+function creatureCanPassBaseUseChecks(state: BattleState, side: PlayerSide, cr: CreatureInPlay): boolean {
   if (state.phase !== 'main' || state.activeSide !== side || state.pending !== null) return false;
   const p = state.players[side];
   if (p.cantUseCardsThisTurn) return false; // 152 时间跃迁猪
   if (cr.exhausted) return false;
   if (!canSatisfyRuleOfSix(state, cr.card.name)) return false;
-
   // 354 巨型树懒: cannot be used unless you discarded an Untamed card this turn
   if (cr.card.number === '354' && !p.discardedUntamedThisTurn) return false;
-
-  // Omni abilities can be used on ANY house (e.g. 299 餐会间谍大师)!
-  if (creatureHasOmni(cr)) return true;
-
-  // Active house & off-house usability exceptions
-  if (
-    creatureBelongsToActiveHouse(state, cr) ||
-    cr.tempUsableThisTurn ||
-    cr.card.number === '047' || // 不倦的克罗凯格
-    cr.card.number === '302' || // 小刀麦克
-    cr.upgrades.some((u) => u.card.number === '264') || // 狂徒罩衣
-    (cr.card.houseId === 'mars' && p.marsUsableRemaining > 0) ||
-    (cr.card.houseId === 'sanctum' && p.sanctumUsableThisTurn) ||
-    (cr.card.houseId === 'untamed' && p.untamedUsableThisTurn)
-  ) {
-    return true;
-  }
-
-  // Fight-only exceptions (004 铁血战友, 008 追随领袖, 249 战争天启骑士)
-  if (!p.cantFightThisTurn && getEligibleFightTargets(state, side, cr).length > 0) {
-    if (p.warHorsemanActive || p.fightAllowedHousesThisTurn.includes(cr.card.houseId)) return true;
-  }
-
-  return false;
+  return true;
 }
 
-export function canCreatureReapOrAction(state: BattleState, side: PlayerSide, cr: CreatureInPlay): boolean {
-  if (!canUseCreature(state, side, cr)) return false;
-  if (cr.card.number === '047') return false; // 047 不倦的克罗凯格 cannot reap
+/** True when `cr` has full usability permission (Reap, Fight, and Action) this turn. */
+function creatureHasFullUsePermission(state: BattleState, side: PlayerSide, cr: CreatureInPlay): boolean {
   const p = state.players[side];
-  if (creatureHasOmni(cr)) return true;
   return (
     creatureBelongsToActiveHouse(state, cr) ||
     Boolean(cr.tempUsableThisTurn) ||
-    cr.card.number === '302' ||
-    cr.upgrades.some((u) => u.card.number === '264') ||
+    cr.card.number === '302' || // 小刀麦克
+    cr.upgrades.some((u) => u.card.number === '264') || // 狂徒罩衣
     (cr.card.houseId === 'mars' && p.marsUsableRemaining > 0) ||
     (cr.card.houseId === 'sanctum' && p.sanctumUsableThisTurn) ||
     (cr.card.houseId === 'untamed' && p.untamedUsableThisTurn)
   );
 }
 
+/** True when `cr` has fight-only off-house permission this turn (047 / 004 / 008 / 249). */
+function creatureHasFightOnlyPermission(state: BattleState, side: PlayerSide, cr: CreatureInPlay): boolean {
+  const p = state.players[side];
+  return (
+    cr.card.number === '047' || // 不倦的克罗凯格 (fight-only, cannot reap)
+    p.warHorsemanActive ||
+    p.fightAllowedHousesThisTurn.includes(cr.card.houseId)
+  );
+}
+
+export function canUseCreature(state: BattleState, side: PlayerSide, cr: CreatureInPlay): boolean {
+  if (!creatureCanPassBaseUseChecks(state, side, cr)) return false;
+  if (creatureHasFullUsePermission(state, side, cr)) return true;
+  // Omni (万能) permits ONLY using the Omni ability (or removing Stun via Omni) on off-house turns!
+  if (creatureHasOmni(cr)) return true;
+  const p = state.players[side];
+  if (creatureHasFightOnlyPermission(state, side, cr)) {
+    if (cr.stunned) return true;
+    if (!p.cantFightThisTurn && getEligibleFightTargets(state, side, cr).length > 0) return true;
+  }
+  return false;
+}
+
+/** True ONLY when `cr` can Reap this turn (Omni alone does NOT grant off-house Reap!). */
+export function canCreatureReap(state: BattleState, side: PlayerSide, cr: CreatureInPlay): boolean {
+  if (!creatureCanPassBaseUseChecks(state, side, cr)) return false;
+  if (cr.stunned) return false;
+  if (cr.card.number === '047') return false; // 047 不倦的克罗凯格 cannot reap
+  return creatureHasFullUsePermission(state, side, cr);
+}
+
+/** True when `cr` can activate its Action: or Omni: ability (Omni works off-house; Action requires full usability). */
+export function canCreatureAction(state: BattleState, side: PlayerSide, cr: CreatureInPlay): boolean {
+  if (!creatureCanPassBaseUseChecks(state, side, cr)) return false;
+  if (cr.stunned) return false;
+  if (!creatureHasActionAbility(cr)) return false;
+  if (creatureHasOmni(cr)) return true;
+  return creatureHasFullUsePermission(state, side, cr);
+}
+
+/** True ONLY when `cr` can Fight this turn (Omni alone does NOT grant off-house Fight!). */
 export function canCreatureFight(state: BattleState, side: PlayerSide, cr: CreatureInPlay): boolean {
-  if (!canUseCreature(state, side, cr)) return false;
+  if (!creatureCanPassBaseUseChecks(state, side, cr)) return false;
   if (state.players[side].cantFightThisTurn) return false;
   if (cr.stunned) return false;
+  if (!creatureHasFullUsePermission(state, side, cr) && !creatureHasFightOnlyPermission(state, side, cr)) {
+    return false;
+  }
   return getEligibleFightTargets(state, side, cr).length > 0;
 }
 
@@ -2712,7 +2730,7 @@ export function reapWithCreature(state: BattleState, side: PlayerSide, uid: stri
     evaluateCustomOutcome(state);
     return true;
   }
-  if (!canCreatureReapOrAction(state, side, cr)) return false;
+  if (!canCreatureReap(state, side, cr)) return false;
 
   cr.exhausted = true;
   const isFirstUse = !cr.usedThisTurn;
@@ -2789,7 +2807,7 @@ export function fightWithCreature(state: BattleState, side: PlayerSide, attacker
     return true;
   }
 
-  if (p.cantFightThisTurn) return false;
+  if (!canCreatureFight(state, side, cr)) return false;
   const targets = getEligibleFightTargets(state, side, cr);
   if (targets.length === 0) return false;
 
@@ -2992,12 +3010,18 @@ export function useCreatureAction(state: BattleState, side: PlayerSide, uid: str
   }
   const p = state.players[side];
   const cr = p.battleline.find((c) => c.uid === uid);
-  if (!cr || !canCreatureReapOrAction(state, side, cr) || !creatureHasActionAbility(cr)) return false;
+  if (!cr) return false;
+  if (cr.stunned) {
+    if (!canUseCreature(state, side, cr)) return false;
+  } else if (!canCreatureAction(state, side, cr)) {
+    return false;
+  }
+  const fullPerm = creatureHasFullUsePermission(state, side, cr);
 
   cr.exhausted = true;
   cr.usedThisTurn = true;
   p.creaturesUsedThisTurn += 1;
-  consumeOffHouseUseAllowance(state, side, cr.card.houseId);
+  if (fullPerm) consumeOffHouseUseAllowance(state, side, cr.card.houseId);
   recordRuleOfSix(state, cr.card.name);
 
   if (cr.stunned) {
@@ -3023,10 +3047,10 @@ export function useCreatureAction(state: BattleState, side: PlayerSide, uid: str
   });
   const stunBefore = snapshotStunned(state);
   const fxStart = state.fxQueue.length;
-  if (h?.onCreatureAction) h.onCreatureAction(engineApi, state, side, cr);
+  if (h?.onCreatureAction && (fullPerm || h.hasOmni)) h.onCreatureAction(engineApi, state, side, cr);
   for (const up of cr.upgrades) {
     const uh = getCardHandler(up.card.number);
-    if (uh?.onCreatureAction) uh.onCreatureAction(engineApi, state, side, cr);
+    if (uh?.onCreatureAction && (fullPerm || uh.hasOmni)) uh.onCreatureAction(engineApi, state, side, cr);
   }
   checkBoardStateEffects(state);
   finalizeActionFx(state, side, cr.card.houseId, cr.uid, stunBefore, fxStart);
