@@ -2,9 +2,30 @@
 
 [Simplified Chinese](AGENTS.zh-CN.md)
 
-TypeScript game on `@forgeax/engine`. Read a reference only when its task applies.
+TypeScript game on `@forgeax/engine`.
 
 This project pins the exact `@forgeax/engine` version in `package.json`. Run the project CLI with `pnpm exec forgeax`.
+
+## Before editing code in every session
+
+1. Before the first code change, read the [Harness index](docs/narrative-harness/00-INDEX-HARNESS.md)
+   for global invariants and routing. This applies in every new session, even when resuming prior work.
+2. Follow all matching rows below before editing. If the scope expands, read the newly relevant
+   material first. Reuse unchanged context within the session. Read only relevant sections or records
+   in large references.
+
+| Task | Required context |
+|:--|:--|
+| Any campaign change, including its UI | [Campaign ledger](docs/campaign-harness.md) and relevant types in [campaign contracts](assets/shared/campaign-contracts.ts) |
+| World map, camera, routes or nodes | [01 Map blueprint](docs/narrative-harness/01-world-map-blueprint.md) and referenced sketches for spatial changes |
+| Story, dialogue, cutscenes or lore | [02 World and factions](docs/narrative-harness/02-worldview-and-factions.md) and [03 Script](docs/narrative-harness/03-literary-script-full.md) |
+| Stages, bosses, minigames, rewards or unlocks | [04 Stage mapping](docs/narrative-harness/04-stage-level-mapping.md) for affected stages |
+| Battle rules, card effects or AI decisions | [Rules](docs/crownforge-rules-kb.md). For specific cards, use the [directory](docs/keyforge-cards-directory.md) to find their [records](docs/keyforge-cards-kb.json) |
+| Engine features | [Engine plan](docs/engine-plan.md), relevant skill contracts and applicable [known issues](docs/feedback.md) |
+
+Trace the affected behavior through its implementation, callers and existing regression tests.
+Check shared contracts and dependent data for consistency. If a required reference is missing or
+conflicts with the implementation, resolve the discrepancy before changing the affected behavior.
 
 ## Before writing code: know the engine
 
