@@ -1,181 +1,309 @@
 # CrownForge · 冠铸
 
-**CrownForge（冠铸）** 是一款以《熔钥秘境 / KeyForge》（*执政官的召唤 Call of the Archons*）为核心规则蓝本打造的桌面策略卡牌游戏。
+[Web 独立版](#方式一-纯-web-独立版) · [ForgeAX 引擎版](#方式二-forgeax-引擎完整版) · [双人联机](#双人联机) · [游戏介绍](#游戏介绍) · [剧情战役](#剧情战役) · [卡牌与收藏](#卡牌与收藏) · [开发指南](#开发指南) · [项目目录结构](#项目目录结构)
 
-项目同时提供 **纯 Web 独立版（零引擎依赖、轻量秒开）** 与 **ForgeAX 3D 引擎完整版（WebGPU 3D 桌面渲染）** 两种运行与部署方式，共用同一套规则引擎、界面素材与双人实时联机服务器。
+## 两种部署方式对比
+
+日常游玩或与朋友联机，推荐 **纯 Web 独立版**。体验 3D 桌面或参与引擎开发，可选 **ForgeAX 引擎完整版**。两种版本共用对战规则、战役、卡牌和房间服务。
+
+| 对比项 | 纯 Web 独立版 | ForgeAX 引擎完整版 |
+| --- | --- | --- |
+| 适用场景 | 日常游玩、手机和平板、局域网联机 | 3D 桌面、热更新开发、ForgeAX 资产编辑 |
+| 构建依赖 | Node.js、esbuild（可由 npx 自动获取） | Node.js、pnpm、`@forgeax/engine` |
+| 浏览器要求 | 无需 WebGPU | 支持 WebGPU 的桌面浏览器 |
+| 首次进入主菜单下载量 | 约 0.4 MB | 约 6–9 MB |
+| 单局按需加载卡图 | 约 2.5–4.5 MB | 约 2.5–4.5 MB |
+| 构建产物 | `standalone-dist/` | `release/` |
+
+表中下载量为估算值，实际流量取决于压缩、缓存和出场卡牌。以下命令均在仓库根目录执行。
+
+## 方式一 纯 Web 独立版
+
+### 1. 环境准备
+
+安装 [Node.js](https://nodejs.org/)（本项目实测版本为 22.23.2）。独立版无需安装 ForgeAX，也可以跳过 `pnpm install`。如果本地没有 esbuild，首次构建时 npx 会联网获取。
+
+### 2. 构建独立版
+
+```bash
+node scripts/build-standalone.mjs
+```
+
+已安装项目依赖时，也可以运行 `pnpm run build:standalone`。构建产物位于 `standalone-dist/`。
+
+### 3. 仅本机游玩
+
+剧情模式和人机对战只需要静态页面。若已安装 Python 3，可用以下命令仅在本机预览构建目录。
+
+```bash
+python3 -m http.server --bind localhost --directory standalone-dist
+```
+
+在浏览器打开终端显示的本机地址。结束游玩后，在终端按 `Ctrl+C` 停止预览。
+
+### 双人联机
+
+仅在允许局域网联机的环境中启动房间服务。它会监听所有网络接口，同时提供游戏页面和房间功能。
+
+```bash
+node scripts/pvp-server.mjs --standalone
+```
+
+也可以运行等效命令 `pnpm run start:standalone`。双方使用终端显示的局域网地址进入游戏。
+
+1. 房主进入 **双人对战**，选好卡组并点击 **创建房间**，把生成的 **6 位房间码** 发给朋友。
+2. 朋友打开同一台主机提供的游戏页面，进入 **双人对战**，选择卡组、输入房间码并点击 **加入房间**。
+
+服务器负责结算对局，通过 SSE 分别推送两位玩家可见的战况。双方都从战场下方操作自己的牌，对方的手牌和归档内容保持隐藏。房间保存在服务器内存中，重启服务会结束对局。
+
+联机结束后，在房间服务所在的终端按 `Ctrl+C` 停止服务。
+
+## 方式二 ForgeAX 引擎完整版
+
+### 1. 环境准备
+
+- 安装 Node.js（本项目实测版本为 22.23.2）和 pnpm。若已安装 Corepack，可运行 `corepack enable` 启用 pnpm。项目在 [package.json](package.json) 中固定使用 `pnpm 12.15.0` 和 `@forgeax/engine 0.7.0`。
+- 准备支持 WebGPU 的桌面浏览器。局域网 HTTPS 网关还需使用 OpenSSL 生成本地证书。
+
+### 2. 安装依赖
+
+```bash
+pnpm install
+```
+
+### 3. 本地开发与热更新
+
+```bash
+# 终端 1，启动 ForgeAX 开发服务器
+pnpm run dev
+
+# 终端 2，仅在需要双人联机时启动房间服务
+pnpm run start:pvp
+```
+
+打开开发服务器打印的本机地址。单人游玩只需第一个终端。
+
+### 4. 构建生产发布包与预览
+
+```bash
+pnpm run build:release
+pnpm exec forgeax project preview --dist release
+```
+
+发布包位于 `release/`。预览服务不含双人房间功能。
+
+### 5. 局域网联机（可选）
+
+在允许局域网联机的环境中，可以用以下命令托管已构建的发布包并启动房间服务。
+
+```bash
+pnpm run start:engine-lan
+```
+
+其他设备使用终端打印的局域网 HTTPS 地址。引擎版网关会调用 OpenSSL 生成本地自签名证书，访问设备需信任该证书。进入游戏后，按[双人联机](#双人联机)的步骤创建或加入房间。
+
+独立版、引擎版和开发模式共用房间服务。同时只需启动一个，切换版本或结束联机时，在原服务终端按 `Ctrl+C` 停止服务。
 
 ---
 
 ## 游戏介绍
 
-### 核心玩法
-- **阵营与牌库**：每副牌库由 **7 大阵营** 中的 3 个阵营组成，每个阵营 12 张，共计 **36 张卡牌**（无费出牌，每个回合只需宣告一个激活阵营，即可无限制打出、弃置并使用该阵营的卡牌与生物）。
-  - 7 大阵营：**蛮族（Brobnar）**、**冥府（Dis）**、**逻机（Logos）**、**火星（Mars）**、**圣堂（Sanctum）**、**暗影（Shadows）**、**狂野（Untamed）**。
-- **核心胜利目标**：通过收割（Reap）、打出带宝石图标的卡牌或窃取对手资源来收集 **琥珀（Æmber）**；每回合开始时若持有足够琥珀（默认 6 颗），将自动熔铸 **1 枚互锁王冠碎片**（顺序：**左翼 → 右翼 → 中央核心**）。**率先集齐并合一 3 枚王冠碎片者获胜！**
-- **严谨规则实现**：完整覆盖 5 步回合流程、开局手牌调度（Mulligan）、首回合限 1 张规则、六次法则（Rule of Six）、嘲讽（Taunt）、隐匿（Elusive）、突袭（Skirmish）、猛攻（Assault）、危险（Hazardous）、剧毒（Poison）、击晕（Stun）、捕获（Capture）、窃取（Steal）、归档（Archive）、锁链（Chains 1–24）及护甲刷新机制。
+**CrownForge** 是一款以《熔钥秘境》（KeyForge）为规则蓝本的中文策略卡牌游戏，打开浏览器即可游玩。每回合选择一个势力行动，率先熔铸三枚王冠碎片的一方获胜。你可以从 12 张起始牌出发，打通八章战役，也可以从 *Call of the Archons* 的 370 张牌中构筑卡组，挑战 AI 或与好友对战。
 
-### 核心功能
-- **人机对战（PvE）**：内置自动思考节奏的 AI 对手，支持随机生成合规牌库或选择自己收藏/自组的牌库随时开战。
-- **双人实时联机（2P Online PvP）**：内置零依赖权威房间服务器（SSE 实时推送），通过 **6 位房间码** 创建/加入对局；双方均以自己位于战场底部视角游玩，自动隐藏对手手牌与归档区（战争迷雾）。
-- **我的卡组 & 自定义构筑**：支持牌库本地持久化保存、重命名、收藏置顶、三列极简牌表预览，以及内置严格构筑规则校验的自定义卡组编辑器（3 阵营 × 12 张、同名上限 2 张，绑定组合每种限 1 张、生物数校验及特定绑定组合校验）。
-- **全 370 张卡牌图鉴（Codex）**：收录 *执政官的召唤* 全套 370 张简体中文高清卡牌原画（WebP 按需懒加载），支持按阵营、类型、稀有度与关键词检索。
-- **复古熔炉 16:9 战场体验**：支持真实指针拖拽出牌（左翼/右翼幽灵占位与非法落点回弹）、拖拽生物碰撞攻击与锯齿状伤害爆发特效、琥珀晶石飞行动画、王冠碎片熔铸与三片归一终局演出、内置详细规则书与可悬停预览卡牌的战局动态日志。
+> **2-6　战歌残局 · 蛮族三连击**
+>
+> 双方都只差最后一枚王冠碎片。对手已经攒够 6 颗琥珀，轮到他就能赢。你一颗琥珀也没有，手里只有「战歌」「怒火中烧」和「钥匙充电」。
+>
+> **你能让猎头者连战三次，在这个回合铸成王冠吗？**
 
----
+![战歌残局开局。对手已报将，己方场上有猎头者、荒野森巫和律令拳套](docs/images/battle.jpg)
 
-## 两种部署方式对比
+<details>
+<summary>展开查看这一回合的解法</summary>
 
-| 对比项 | 纯 Web 独立版（不带引擎） | ForgeAX 引擎完整版（带 3D 引擎） |
-|:--|:--|:--|
-| **适用场景** | 日常游玩、局域网/公网双人联机、手机/平板/普通浏览器 | 本地引擎开发、3D 桌面渲染体验、ForgeAX 资产编辑 |
-| **依赖要求** | 仅需 **Node.js ≥ 22.6**（无需安装 `@forgeax/engine`） | Node.js ≥ 22.6 + `pnpm` + `@forgeax/engine` |
-| **首次进入主菜单下载量** | **约 0.4 MB**（约 0.5 秒秒开） | **约 6 ~ 9 MB**（gzip 压缩后，约 1.3 秒） |
-| **单局对战懒加载卡图** | 约 2.5 ~ 4.5 MB（按出场卡牌按需加载） | 约 2.5 ~ 4.5 MB（按出场卡牌按需加载） |
-| **WebGPU / 浏览器要求** | **无要求**（Chrome / Safari / Edge / 移动端均可） | 需要支持 WebGPU 的桌面端浏览器 |
-| **局域网联机协议** | 直接使用 **`http://<IP>:57590/`**（无证书警告） | 需使用 **`https://<IP>:57591/`**（WebGPU 要求安全上下文） |
+1. 先打出「战歌」，再让猎头者攻击第一只花粉仙子。战歌和猎头者各给 1 颗琥珀。
+2. 用「律令拳套」让猎头者重整，攻击第二只花粉仙子。你现在有 4 颗琥珀。
+3. 打出「怒火中烧」获得牌面上的 1 颗琥珀，再让猎头者攻击第三只花粉仙子。三次战斗结束，正好攒到 7 颗。
+4. 场上的荒野森巫允许你在蛮族回合打出一张狂兽牌。打出「钥匙充电」，失去 1 颗琥珀，用剩下的 6 颗当场熔铸最后一枚碎片。
 
----
+</details>
 
-## 方式一：纯 Web 独立版（不带引擎，推荐）
+### 从主菜单开始
 
-不依赖 `@forgeax/engine` 与 WebGPU，构建只需百毫秒，启动即可同时提供游戏前端与双人联机房间服务。
+| 想做什么 | 从主菜单进入 |
+| --- | --- |
+| 第一次玩 | **剧情模式** → **1-1 初醒 · 熔炉先遣**，跟随引导学习收获、战斗和熔铸，无需提前组牌 |
+| 快速打一局 | **人机对战**，为自己和 AI 选牌，或直接使用随机卡组 |
+| 和朋友切磋 | **双人对战**，用 6 位房间码[创建或加入对局](#双人联机) |
+| 研究卡牌组合 | **我的卡组**，查阅图鉴、编辑牌表、收藏常用卡组 |
 
-### 1. 环境准备
-- 安装 **[Node.js 22.6+](https://nodejs.org/)**（用于原生运行 TypeScript 联机服务器与构建脚本）。
-- 无需运行 `pnpm install`（若未安装本地依赖，构建脚本会自动通过 `npx esbuild` 完成打包）。
+战役进度和自建卡组保存在当前浏览器的本地存储中。更换设备、浏览器或访问地址可能会使用另一份存档。下次游玩时，请用原来的浏览器和地址打开游戏。
 
-### 2. 构建并启动
+## 对战规则
+
+**琥珀够了，还得守到自己的回合开始。** 通常每枚王冠碎片需要 6 颗琥珀。回合结束时攒够费用，系统就会亮出「报将」。对手还有一个回合可以窃取或捕获你的琥珀，甚至抬高熔铸费用。
+
+1. **熔铸**　回合开始时，若琥珀足够，自动支付当前费用并熔铸一枚碎片。铸成第三枚立即获胜。
+2. **选择势力**　从卡组中选一个势力激活。打牌无需法力，通常只能打出、使用或弃掉这个势力的牌。
+3. **行动**　拖出手牌，或让就绪的生物收获、战斗。收获通常获得 1 颗琥珀。战斗可以清除威胁，也可能触发连锁效果。某些牌还能让你在行动期间直接熔铸。
+4. **重整**　让己方已使用的卡牌恢复就绪。
+5. **补牌**　通常将手牌补到 6 张，然后把行动权交给对手。
+
+先手第一回合打出和弃置手牌合计最多 1 张。同一回合内，同名牌打出与使用合计最多 6 次。更多时序与关键词见游戏内的「规则书」或[完整规则](docs/crownforge-rules-kb.md)。
+
+## 剧情战役
+
+你从一道蓝色裂隙中坠落，醒来时记忆全无。身边的黄铜残骸上留着一行字。
+
+> 致未来的我：7 号时间线圈又烧了，别忘了把「破表」递回来。
+
+书顿博士和吉诃在坑边找到了你。衣领下那块暗金残片像指南针一样指向西边的林海。你将从那里出发，穿过黑港、环城与赤星基地，走向熔炉尖塔。
+
+![战役世界地图。七个势力的领地环绕熔炉尖塔，底部显示各章通关与星级进度](docs/images/map.jpg)
+
+**8 章主线共 52 关，最多可拿 156 颗星。** 除了常规对战和首领战，途中还有 6 道单回合残局、改变胜负条件的小游戏，以及主线之外的 5 场试炼。
+
+| 关卡 | 这一局要怎么打 |
+| --- | --- |
+| 2-4 巨石保龄球 | 用滚石和酒桶击倒成排的敌人，争取一次全中，赚取额外琥珀。 |
+| 2-6 战歌残局 | 从开篇的固定局面出发，安排出牌、重整和战斗的顺序，一回合制胜。 |
+| 4-4 时间悖论 | 每 4 回合，战场、手牌和资源都会回到起点。归档区却能保留，你会给下一轮留下什么？ |
+| 6-6 枷锁拍卖 | 赢得竞价就能抢到先手和 4 颗琥珀。你愿意为此背上多少层会让自己少抽牌的枷锁？ |
+
+每关有三个星级目标，可以重玩并分次补齐。**每章满星可领取 300 晶珀和 3 张指定卡牌**。八章合计 2,400 晶珀和 24 张指定卡，另有累计星数奖励。
+
+## 卡牌与收藏
+
+### 自由构筑
+
+蛮族、冥府、逻机、火星、圣堂、暗影、狂兽，七个势力可任择三个。标准卡组共 **36 张**，每个势力 12 张，其中含 4 至 8 张生物牌。自由构筑可以使用全部牌池，独立于战役收藏。
+
+同名卡最多带 **2 张**。时间旅行者与穿越自助、冥府三位宗罪之主、圣堂天启四骑士分别需要成组加入，组内每种牌限 1 张。可在[中文卡牌目录](docs/keyforge-cards-directory.md)按势力查找卡牌。
+
+### 战役养成
+
+对局里的**琥珀**用来熔铸王冠。战役获得的**晶珀**（晶化琥珀）可以带回工坊，用于购买势力舱、获取和觉醒远古圣物，或开启秘库盲匣。
+
+- **23 个势力舱**　每舱提供同一势力的 12 张牌。从逻机的「先遣勘探舱」起步，逐渐扩展到三个势力，再通过单卡微调台用收藏的牌替换舱内卡牌。
+- **14 件远古圣物**　装备圣物可以改变对局策略。例如「初火冠钉」让每局首次熔铸少花 1 颗琥珀，觉醒后少花 2 颗。「苍穹战砧」则会增强两翼生物的力量。
+
+| 通关进度 | 新功能 |
+| --- | --- |
+| 1-3 | 熔炉秘典与风物志 |
+| 2-3 | 琥珀工坊、势力舱、远古圣物和第一个圣物槽 |
+| 3-3 | 星冕试炼馆，后续逐步开放额外试炼 |
+| 4-3 | 单卡微调台与秘库盲匣同时开放 |
+| 5-3 | 第二个圣物槽与两倍战斗速度 |
+| 6-3 | 圣物觉醒 |
+| 7-3 | 第三个圣物槽 |
+| 8-3 | 宗师圣冠外观 |
+
+### 秘库盲匣
+
+**花费 50 晶珀，翻开 5 张不同的牌，挑选 3 张入库。** 击败章末首领后，对应势力的牌会加入卡池。累计满星章节达到 **3 / 5 / 7 章** 时，每匣分别保证展示至少 **1 / 2 / 3 张**尚未拥有的新卡，剩余新卡不足时全部展示。
+
+![秘库盲匣五选三界面。每张牌下方标有稀有度和持有情况，勾选后确认入库](docs/images/vault.jpg)
+
+<details>
+<summary>查看抽取概率、保底与溢出规则</summary>
+
+- 普通、稀有、史诗的基础权重分别为 70%、25%、5%。连续 9 匣未翻出史诗时，若池中仍有可抽的史诗，下一匣必定展示。翻出史诗便会重置计数。
+- 翻开的牌都会点亮图鉴，只有选中的牌才会入库。中途退出会保留这次盲匣的进度。
+- 已拥有 2 张的同名牌和上述特殊绑定组合不会进入盲匣。候选不足 5 张时全部展示，剩余不超过 3 张时全部入库，卡池抽空后停止售卖。
+- 解锁势力舱或领取固定奖励时，超出持有上限的卡牌会自动分解。每张普通、稀有、史诗牌分别返还 10、20、50 晶珀。游戏没有主动分解入口。
+
+</details>
+
+## 开发指南
+
+两种运行方式共用 TypeScript 对战逻辑、战役数据和界面。Web 独立版通过 [standalone/entry.ts](standalone/entry.ts) 挂载界面，ForgeAX 版通过 [assets/game.pack.ts](assets/game.pack.ts) 接入 3D 桌面、场景与资产管线。
+
+### 常用命令速查
+
+| 命令 | 用途 |
+| --- | --- |
+| `node scripts/build-standalone.mjs` | 构建纯 Web 独立版 |
+| `python3 -m http.server --bind localhost --directory standalone-dist` | 仅在本机预览独立版 |
+| `node scripts/pvp-server.mjs --standalone` | 启动独立版与局域网房间服务 |
+| `pnpm run dev` | 启动 ForgeAX 开发服务器 |
+| `pnpm run start:pvp` | 启动开发时使用的房间服务 |
+| `pnpm run build:release` | 构建引擎版生产包 |
+| `pnpm run start:engine-lan` | 托管引擎版生产包并提供联机服务 |
+| `pnpm run doctor` | 检查工程与依赖 |
+| `pnpm run typecheck` | 执行 TypeScript 类型检查 |
+
+### 从哪里读起
+
+| 模块 | 代码与文档 |
+| --- | --- |
+| 回合结算、卡牌效果与 AI | [对战引擎](assets/game/battle-engine.ts) · [卡牌处理器](assets/game/cards/) · [AI 决策](assets/game/ai-player.ts) |
+| 战役、存档与经济 | [战役模块](assets/game/campaign/) · [共享类型](assets/shared/campaign-contracts.ts) · [战役设计与验收记录](docs/campaign-harness.md) |
+| 界面、动画与地图 | [游戏界面](assets/ui/) · [世界地图](assets/overworld/) · [叙事与关卡索引，含剧透](docs/narrative-harness/00-INDEX-HARNESS.md) |
+| 构建与联机 | [独立版构建](scripts/build-standalone.mjs) · [网关与房间服务](scripts/pvp-server.mjs) |
+| 项目约定 | [开发规范与任务路由](AGENTS.md) · [引擎能力与边界](docs/engine-plan.md) |
+
+### 检查与回归
+
 ```bash
-# 1. 构建纯静态独立版到 standalone-dist/
-node scripts/build-standalone.mjs
-
-# 2. 启动一体化游戏 + 双人联机服务器（默认监听 HTTP 57590 / HTTPS 57591）
-node scripts/pvp-server.mjs --standalone
+pnpm run doctor
+pnpm run typecheck
+pnpm exec vitest run tests/campaign-verify.test.ts
+pnpm exec forgeax project play scripts/playthrough.mjs --json
 ```
 
-> 若项目已安装 pnpm 依赖，也可以使用快捷脚本：
-> ```bash
-> pnpm run build:standalone
-> pnpm run start:standalone
-> ```
-
-### 3. 本机游玩与局域网双人联机
-启动后终端会打印本机与局域网地址，例如：
-```text
-CrownForge Gateway + PvP Server [Standalone (Engine-Free, HTTP direct)]
-  Local HTTP: http://127.0.0.1:57590/
-  LAN HTTP:   http://192.168.1.100:57590/
-```
-
-- **本机单人/测试**：打开 `http://127.0.0.1:57590/`。
-- **局域网双人联机**：
-  1. 将 `http://<你的局域网IP>:57590/` 发给同一 Wi-Fi / 局域网内的朋友（无需 HTTPS，浏览器无任何安全拦截）。
-  2. 房主进入 **双人对战** → 选牌组 → 点击 **创建房间**，把生成的 **6 位房间码** 发给对方。
-  3. 对方进入 **双人对战** → 选牌组 → 输入 6 位房间码 → 点击 **加入房间**，立即开始实时对局。
-
-### 4. 异地 / 公网双人联机（可选）
-如需与不在同一局域网的朋友联机，保持 `scripts/pvp-server.mjs --standalone` 运行，再另开一个终端使用 Cloudflare Quick Tunnel 暴露公网 HTTPS 地址：
-
-```bash
-brew install cloudflared          # macOS（其他平台见 Cloudflare 官网）
-cloudflared tunnel --url http://127.0.0.1:57590
-```
-
-将终端生成的 `https://xxxx.trycloudflare.com` 直接发给对方即可（游戏页面与联机接口自动走同源地址，无需任何额外配置）。
-
----
-
-## 方式二：ForgeAX 引擎完整版（带 3D 桌面引擎）
-
-保留完整的 `@forgeax/engine` 3D 桌面渲染、资产管线与开发工具链。
-
-### 1. 环境准备
-- **Node.js ≥ 22.6**
-- **pnpm 12.15+**（可通过 `corepack enable` 自动启用）
-- 支持 **WebGPU** 的现代桌面浏览器（推荐 Chrome / Edge 最新版）
-
-### 2. 安装依赖
-```bash
-pnpm install
-```
-
-### 3. 本地开发模式（带热更新）
-需要分别启动游戏开发服务器与双人联机房间服务（仅玩人机模式可不启联机服务）：
-
-```bash
-# 终端 1：启动 ForgeAX 开发服务器（默认 http://127.0.0.1:57580/）
-pnpm run dev
-
-# 终端 2（可选，双人联机需要）：启动联机房间服务（默认端口 57590）
-pnpm run start:pvp
-```
-
-打开终端输出的地址（通常为 `http://127.0.0.1:57580/`）即可游玩。
-
-### 4. 构建生产发布包 & 局域网 HTTPS 联机
-引擎版使用 WebGPU 与多线程 Worker（`SharedArrayBuffer`），局域网其他设备访问时浏览器要求 **HTTPS 安全上下文**。`scripts/pvp-server.mjs --engine` 会自动使用 `openssl` 生成本地自签名证书并托管生产静态包：
-
-```bash
-# 1. 构建 ForgeAX 静态生产包到 release/
-pnpm run build:release
-
-# 2. 启动引擎版局域网 HTTPS 网关 + 联机房间服务
-pnpm run start:engine-lan
-```
-
-- **本机访问**：`http://127.0.0.1:57590/` 或 `https://<你的局域网IP>:57591/`。
-- **局域网其他设备**：访问 **`https://<你的局域网IP>:57591/`**（首次打开因本地自签名证书需点击浏览器的「高级 → 继续前往」以启用 WebGPU），随后同样通过 **双人对战 → 6 位房间码** 即可联机。
-- 如需单纯静态预览生产包（不含 PvP 服务器），也可运行：
-  ```bash
-  pnpm exec forgeax project preview --dist release
-  ```
-
----
+[战役回归测试](tests/campaign-verify.test.ts)覆盖关卡、构筑、残局、盲匣与溢出结算。[浏览器游玩脚本](scripts/playthrough.mjs)用于检查实际输入、游戏状态与画面。
 
 ## 项目目录结构
 
 ```text
 ├── assets/
-│   ├── game/                  # 纯 TypeScript 游戏核心（零引擎依赖）
-│   │   ├── battle-engine.ts   # 完整 KeyForge 规则引擎与卡牌效果实现
-│   │   ├── battle-types.ts    # 对局状态与特效队列类型定义
-│   │   ├── ai-player.ts       # 人机对战 AI 决策器
-│   │   ├── decks.ts           # 合规牌库生成器与构筑规则校验
-│   │   ├── deck-storage.ts    # 本地卡组收藏与持久化管理
-│   │   └── pvp-client.ts      # 前端双人联机客户端（HTTP + SSE）
+│   ├── game/                       # TypeScript 游戏核心
+│   │   ├── battle-engine.ts        # 回合流程与对战结算
+│   │   ├── battle-types.ts         # 对局状态与特效队列类型
+│   │   ├── cards/                  # 卡牌效果处理器
+│   │   ├── ai-player.ts            # 人机对战决策
+│   │   ├── decks.ts                # 随机组牌与构筑校验
+│   │   ├── deck-storage.ts         # 本地卡组收藏与存储
+│   │   ├── pvp-client.ts           # 双人联机客户端（HTTP + SSE）
+│   │   └── campaign/               # 战役关卡、剧情、养成与存档
+│   │       ├── stages-ch1-4.ts     # 前四章关卡
+│   │       ├── stages-ch5-8.ts     # 后四章关卡与额外试炼
+│   │       ├── campaign-pods.ts    # 势力舱
+│   │       ├── campaign-relics.ts  # 远古圣物
+│   │       ├── collection.ts       # 卡牌收藏与持有上限
+│   │       └── campaign-storage.ts # 存档、奖励与工坊交易
 │   ├── shared/
-│   │   └── keyforge-cards.ts  # 执政官的召唤 370 张全卡牌中文数据库
-│   ├── ui/                    # 游戏界面（主菜单、16:9 战场、图鉴、卡组、规则书）
-│   │   ├── guide.ui.html      # UI 结构模板
-│   │   ├── guide.ui.css       # 熔炉主题样式与动画
-│   │   ├── images/            # 自绘 SVG 特效/边框/图标 + 370 张高清 WebP 卡图
-│   │   └── *.ts               # 各界面交互控制器
-│   ├── scene.pack.ts          # ForgeAX 3D 桌面背景场景（仅引擎版使用）
-│   ├── geometry.pack.ts       # ForgeAX 3D 几何体资产（仅引擎版使用）
-│   ├── materials.pack.ts      # ForgeAX 3D 材质资产（仅引擎版使用）
-│   └── game.pack.ts           # ForgeAX 引擎入口插件
+│   │   ├── keyforge-cards.ts       # 370 张卡牌的中文数据
+│   │   ├── card-bundles.ts         # 同名上限与特殊绑定组合
+│   │   └── campaign-contracts.ts   # 战役共享类型
+│   ├── ui/                         # 主菜单、战场、图鉴、卡组与规则书
+│   │   ├── guide.ui.html           # 界面模板
+│   │   ├── guide.ui.css            # 熔炉主题样式与动画
+│   │   ├── images/                 # 卡图、图标、地图与剧情插画
+│   │   ├── overworld-hud.ts        # 战役地图交互
+│   │   ├── vault-crate.ts          # 盲匣翻牌与选择
+│   │   ├── card-overflow.ts        # 溢出自动分解展示
+│   │   └── *.ts                    # 各界面交互控制器
+│   ├── overworld/                  # 世界地图场景和着色器
+│   ├── scene.pack.ts               # ForgeAX 3D 桌面场景
+│   ├── geometry.pack.ts            # 3D 几何体资产
+│   ├── materials.pack.ts           # 3D 材质资产
+│   └── game.pack.ts                # ForgeAX 引擎入口插件
 ├── standalone/
-│   └── entry.ts               # 纯 Web 独立版 Shadow DOM 轻量挂载入口
+│   └── entry.ts                    # Web 独立版 Shadow DOM 挂载入口
 ├── scripts/
-│   ├── build-standalone.mjs   # 独立版构建脚本 -> standalone-dist/
-│   └── pvp-server.mjs         # 一体化静态网关（HTTP/HTTPS）+ 权威双人联机房间服务
+│   ├── build-standalone.mjs        # 独立版构建脚本
+│   ├── pvp-server.mjs              # HTTP/HTTPS 网关与双人房间服务
+│   └── playthrough.mjs             # 浏览器游玩验收脚本
+├── tests/
+│   └── campaign-verify.test.ts      # 战役与规则回归测试
 ├── docs/
-│   ├── crownforge-rules-kb.md # 完整游戏规则知识库
-│   └── keyforge-cards-kb.json # 370 张卡牌结构化原始数据
-├── forge.json                 # ForgeAX 工程配置
-└── package.json               # 项目脚本与依赖清单
+│   ├── images/                     # README 实机截图
+│   ├── narrative-harness/          # 世界观、剧本、地图与关卡设计
+│   ├── campaign-harness.md         # 战役设计与验收记录
+│   ├── crownforge-rules-kb.md      # 游戏规则知识库
+│   └── keyforge-cards-kb.json      # 370 张卡牌的结构化原始数据
+├── AGENTS.md                       # 开发规范与任务路由
+├── forge.json                      # ForgeAX 工程配置
+└── package.json                    # 项目脚本与依赖清单
 ```
-
----
-
-## 常用命令速查
-
-| 命令 | 说明 |
-|:--|:--|
-| `node scripts/build-standalone.mjs` | 构建纯 Web 独立版（输出到 `standalone-dist/`） |
-| `node scripts/pvp-server.mjs --standalone` | 启动独立版游戏 + 双人联机服务（HTTP `57590`） |
-| `pnpm run dev` | 启动 ForgeAX 引擎本地开发服务（端口 `57580`） |
-| `pnpm run build:release` | 构建 ForgeAX 引擎生产静态包（输出到 `release/`） |
-| `pnpm run start:engine-lan` | 托管引擎生产包 + 双人联机服务（HTTPS `57591`） |
-| `pnpm run doctor` | 运行 ForgeAX 工程与资产健康检查 |
-| `pnpm run typecheck` | 执行全局 TypeScript 类型检查 |
