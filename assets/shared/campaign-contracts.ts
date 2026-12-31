@@ -682,6 +682,8 @@ export interface StageClearRecord {
 
 /** Already paid for, but not yet added to the collection. */
 export interface PendingVaultCrate {
+  /** Legacy paid offers without this field keep their original single pick. */
+  readonly pickCount?: number;
   readonly cards: readonly string[];
   readonly revealed: string[];
   /** Epic pity counter entering this crate (used to avoid spoiling unflipped cards). */
@@ -697,7 +699,11 @@ export interface CampaignSaveState {
   customPodCards: Record<string, string[]>;
   /** Extra single cards drawn from Vault Crates or earned via 3★ Mastery / Star Milestones. */
   ownedBonusCards: string[];
-  /** A discovered face is not a grant: all three revealed vault cards can be known. */
+  /** Old saves are settled once when the new copy cap first applies. */
+  collectionVersion?: 2;
+  /** Already credited. Only the presentation consumes this receipt. */
+  overflowReceipt?: string[];
+  /** A discovered face is not a grant. */
   seenCardNumbers?: string[];
   pendingVaultCrate?: PendingVaultCrate;
   /** Consecutive Vault Crate openings without an Epic card (0..9; guaranteed Epic on the 10th draw). */

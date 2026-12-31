@@ -1,5 +1,5 @@
 import { KEYFORGE_CARDS, type HouseId, type KeyforgeCard } from '../shared/keyforge-cards.ts';
-import { bundleError, CARD_BUNDLES, getCardBundle } from '../shared/card-bundles.ts';
+import { deckCopyError, CARD_COPY_LIMIT, CARD_BUNDLES, getCardBundle } from '../shared/card-bundles.ts';
 
 export { LOGOS_TIME_BUNDLE, SANCTUM_HORSEMEN_BUNDLE, DIS_SIN_LORDS_BUNDLE } from '../shared/card-bundles.ts';
 
@@ -83,7 +83,6 @@ export interface PodValidation {
 /** Strictly validates a 12-card House pod against all CrownForge deck rules. */
 export function validateHousePod(houseId: HouseId, cardNumbers: readonly string[]): PodValidation {
   const errors: string[] = [];
-  const counts: Record<string, number> = {};
   let creatures = 0;
 
   for (const num of cardNumbers) {
@@ -96,7 +95,6 @@ export function validateHousePod(houseId: HouseId, cardNumbers: readonly string[
       errors.push(`「${card.name}」不属于当前势力`);
       continue;
     }
-    counts[num] = (counts[num] ?? 0) + 1;
     if (card.type === '生物') creatures += 1;
   }
 
@@ -106,29 +104,23 @@ export function validateHousePod(houseId: HouseId, cardNumbers: readonly string[
   if (creatures < 4 || creatures > 8) {
     errors.push(`生物牌数量须在 4–8 张之间（当前 ${creatures} 张）`);
   }
-  for (const [num, cnt] of Object.entries(counts)) {
-    if (cnt > 3) {
-      errors.push(`同名卡牌「${getCardByNumber(num).name}」不能超过 3 张（当前 ${cnt} 张）`);
-    }
-  }
-
-  const invalidBundle = bundleError(cardNumbers);
-  if (invalidBundle) errors.push(invalidBundle);
+  const copyError = deckCopyError(cardNumbers);
+  if (copyError) errors.push(copyError);
 
   return { ok: errors.length === 0, errors, creatureCount: creatures, totalCount: cardNumbers.length };
 }
 
-export function canAddPodCard(cards: readonly string[], number: string, maxOwnedCopy = 3): boolean {
+export function canAddPodCard(cards: readonly string[], number: string, maxOwnedCopy: number = CARD_COPY_LIMIT): boolean {
   const bundle = getCardBundle(number);
   if (bundle) {
     return maxOwnedCopy >= 1 && cards.length + bundle.cards.length <= 12 && !bundle.cards.some((n) => cards.includes(n));
   }
-  const cap = Math.max(0, Math.min(3, maxOwnedCopy));
+  const cap = Math.max(0, Math.min(CARD_COPY_LIMIT, maxOwnedCopy));
   return cards.length < 12 && cards.filter((n) => n === number).length < cap;
 }
 
 /** Both editors treat a bundle as a single operation, including removal from old partial lists. */
-export function editPodCard(cards: string[], number: string, op: 'add' | 'remove', maxOwnedCopy = 3): void {
+export function editPodCard(cards: string[], number: string, op: 'add' | 'remove', maxOwnedCopy: number = CARD_COPY_LIMIT): void {
   const bundle = getCardBundle(number);
   if (op === 'add') {
     if (!canAddPodCard(cards, number, maxOwnedCopy)) return;
@@ -166,7 +158,7 @@ export function generateRandomHousePod(houseId: HouseId, random = Math.random): 
   const targetCreatures = Math.max(currentCreatures(), 4 + Math.floor(random() * 5)); // 4..8
 
   const pickFrom = (candidates: string[]): string | null => {
-    const eligible = candidates.filter((n) => (counts[n] ?? 0) < 3);
+    const eligible = candidates.filter((n) => (counts[n] ?? 0) < CARD_COPY_LIMIT);
     if (eligible.length === 0) return null;
     return eligible[Math.floor(random() * eligible.length)]!;
   };

@@ -21,7 +21,7 @@ export default async function playthrough(play) {
           }
         }
         localStorage.setItem(k, JSON.stringify({
-          version: 1, crystalAmber: 60, clearedStages,
+          version: 1, crystalAmber: 50, clearedStages,
           unlockedSystems: ['codex-lore', 'amber-workshop', 'arcade-hall', 'pod-tuner'],
         }));
       }, key);
@@ -49,11 +49,20 @@ export default async function playthrough(play) {
       await workshop.click();
       await page.locator('[data-shop-tab="crate"]').click();
       assert.deepEqual(await page.locator('.vault-odds span').allTextContents(), ['●普通 70%', '◆稀有 25%', '★史诗 5%']);
-      await page.locator('[data-ui-action="ow-buy-crate"]').click();
+      const buy = page.locator('[data-ui-action="ow-buy-crate"]');
+      assert.match(await buy.textContent(), /5 选 3/);
+      assert.match(await page.locator('.vault-mastery').textContent(), /新卡保底 1 张/);
+      await play.wait(320);
+      await play.screenshot('vault-preview');
+      await buy.click();
       const paid = await read();
       assert.equal(paid.crystalAmber, 0);
       assert.deepEqual(paid.ownedBonusCards, []);
-      assert.equal(new Set(paid.pendingVaultCrate.cards).size, 3);
+      assert.equal(new Set(paid.pendingVaultCrate.cards).size, 5);
+      assert.equal(paid.pendingVaultCrate.pickCount, 3);
+      await play.wait(350);
+      await play.screenshot('vault-ignite');
+      await play.wait(1350);
       assert.equal(await slots.locator('.vault-front img').count(), 0);
       await slots.first().hover();
       await play.wait(600);
@@ -70,17 +79,72 @@ export default async function playthrough(play) {
       assert.equal(await slots.locator('.vault-front img').count(), 1);
       assert.ok(await claim.isHidden());
       await slots.nth(1).click();
-      await slots.nth(2).click();
+      await page.locator('.vault-flip-all').click();
       await claim.waitFor({ state: 'visible' });
       assert.ok(await claim.isDisabled());
+      await slots.nth(1).hover();
+      await page.mouse.down();
+      await page.locator('.vault-magnifier img').waitFor({ state: 'visible', timeout: 3000 });
+      await page.mouse.up();
+      assert.equal(await page.locator('.vault-card.is-selected').count(), 0);
+      assert.ok(await page.locator('.vault-magnifier').isHidden());
       await slots.nth(1).click();
+      await slots.nth(2).click();
+      assert.ok(await claim.isDisabled());
+      await slots.nth(3).click();
+      assert.ok(await claim.isEnabled());
+      await slots.nth(3).click();
+      assert.ok(await claim.isDisabled());
+      await slots.nth(3).click();
       await slots.locator('.vault-front img').evaluateAll((imgs) => Promise.all(imgs.map((img) => img.decode())));
+      await play.wait(400);
       await play.screenshot('vault-choice');
+      const viewport = page.viewportSize();
+      try {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await play.wait(350);
+        await play.screenshot('vault-portrait');
+      } finally {
+        if (viewport) await page.setViewportSize(viewport);
+      }
       await claim.click();
       const received = await read();
-      assert.deepEqual(received.ownedBonusCards, [paid.pendingVaultCrate.cards[1]]);
+      assert.deepEqual(received.ownedBonusCards, paid.pendingVaultCrate.cards.slice(1, 4));
       assert.deepEqual(received.seenCardNumbers.sort(), [...paid.pendingVaultCrate.cards].sort());
       assert.equal(received.pendingVaultCrate, undefined);
+      await play.wait(950);
+      await play.screenshot('vault-reward');
+      await close.click();
+      // Receive a third copy of #347 through a fixed reward, outside the random pool.
+      await page.evaluate((k) => {
+        const save = JSON.parse(localStorage.getItem(k));
+        save.ownedBonusCards = ['347', '347'];
+        localStorage.setItem(k, JSON.stringify(save));
+      }, key);
+      await page.locator('[data-ui-action="ow-open-starroad"]').click();
+      await page.locator('[data-claim-chest="1"]').click();
+      const receipt = page.locator('[data-ui-part="ow-overflow"]');
+      await receipt.waitFor({ state: 'visible', timeout: 3000 });
+      assert.match(await receipt.textContent(), /已满 2 张 · 超出的 1 张自动分解/);
+      assert.match(await receipt.textContent(), /\+50 晶珀/);
+      assert.equal((await read()).crystalAmber, 350);
+      await play.wait(400);
+      await play.screenshot('vault-extra-card');
+      await play.wait(1350);
+      await play.screenshot('vault-overflow');
+      await receipt.locator('button').click();
+      await page.locator('[data-ui-part="ow-starroad-modal"] [data-ui-action="ow-modal-close"]').click();
+      await workshop.click();
+      await page.locator('[data-shop-tab="crate"]').click();
+      await buy.click();
+      await close.click(); // Interrupt the opening animation after payment.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await workshop.click();
+      await page.locator('.vault-flip-all').click();
+      for (const i of [0, 1, 2]) await slots.nth(i).click();
+      await claim.click();
+      assert.equal((await read()).crystalAmber, 300);
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
       await close.click();
       await page.locator('[data-ui-action="ow-back-menu"]').click();
     } finally {

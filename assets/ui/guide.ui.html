@@ -1199,6 +1199,7 @@
   </footer>
 
   <!-- Overworld Floating Status Toast -->
+  <div class="ow-overflow" data-ui-part="ow-overflow" role="status" aria-live="polite" hidden></div>
   <div class="ow-toast" data-ui-part="ow-toast" hidden></div>
 
   <!-- Illustrated Cinematic Storyboard Cutscene Player -->
@@ -1335,7 +1336,7 @@
                   <ul>
                     <li>每个势力舱正好 <b>12 张</b>同势力卡牌</li>
                     <li>生物牌保持在 <b>4～8 张</b>之间</li>
-                    <li>仅可使用已拥有的单卡，同名最多 <b>3 张</b></li>
+                    <li>同名最多 <b>2 张</b>，组合卡各限 1 张；156 星领取奖励后开放全卡调谐</li>
                     <li>特殊联动组合须<b>整组加入</b>，每种限 1 张</li>
                   </ul>
                 </div>
@@ -1423,16 +1424,22 @@
             <div class="vault-motes" aria-hidden="true"></div>
             <div class="vault-heading" aria-live="polite">
               <h4><span data-ui-part="ow-crate-title">秘库盲匣</span></h4>
+              <div class="vault-mastery"></div>
             </div>
             <div class="vault-table">
               <img class="vault-rays" src="images/fx-sunburst.svg" alt="" aria-hidden="true" />
+              <div class="vault-seal" aria-hidden="true" hidden>
+                <img src="images/crown-3.svg" alt="" />
+              </div>
               <div class="ow-crate-reveal" data-ui-part="ow-crate-reveal"></div>
             </div>
+            <div class="vault-magnifier" hidden aria-hidden="true"></div>
             <div class="vault-actions">
               <button type="button" class="vault-cta" data-ui-action="ow-buy-crate" data-ui-part="ow-buy-crate-btn">
                 <span class="vault-buy-label">开启秘库盲匣</span>
                 <span class="vault-cost"><img src="images/icon-amber.svg" alt="晶化琥珀" /><span class="vault-price"></span></span>
               </button>
+              <button type="button" class="vault-cta vault-flip-all" hidden>全部翻开</button>
               <button type="button" class="vault-cta" data-ui-action="ow-claim-crate" hidden disabled>确认加入牌库</button>
             </div>
             <div class="vault-legend">
@@ -1499,7 +1506,7 @@
           <img class="modal-crown-icon" src="images/crown-3.svg" alt="" aria-hidden="true" />
           <div class="dl-head-titles">
             <h3 class="dl-title">星冕之路 · 总星数里程碑与满星秘匣</h3>
-            <span class="dl-meta" data-ui-part="ow-starroad-subtitle">完成各关三星小目标积攒星辉，免费领取远古圣物、传奇势力舱与双圣物觉醒特权</span>
+            <span class="dl-meta" data-ui-part="ow-starroad-subtitle">满星 3 / 5 / 7 章，盲匣保底展示 1 / 2 / 3 张新卡。每章满星另领 300 晶珀。</span>
           </div>
           <button type="button" class="mini-ctrl-btn" data-ui-action="ow-modal-close">关闭</button>
         </header>
@@ -1547,7 +1554,7 @@
             <img class="ow-bag-amber-ico" src="images/icon-amber.svg" alt="晶化琥珀" />
             <div class="ow-bag-amber-meta">
               <strong data-ui-part="ow-bag-amber-val">晶化琥珀 × 0</strong>
-              <p data-ui-part="ow-bag-amber-hint">通关各关与完成三星小目标获得；用于在第 2 章 2-3 开启的【蝰蜳琥珀工坊】换购远古圣物、传奇势力舱与秘库盲匣。</p>
+              <p data-ui-part="ow-bag-amber-hint">通关各关与完成三星小目标获得；用于在第 2 章 2-3 开启的【蝰蜳琥珀工坊】换购远古圣物、传奇势力舱；4-3 解锁秘库盲匣。</p>
             </div>
           </div>
 
@@ -1656,8 +1663,10 @@
           <p><strong>黄金法则：</strong>如果卡牌上的文字与规则中的文字直接冲突，则以卡牌文字优先。</p>
           <p><strong>游戏目标（三碎片王冠）：</strong>游戏中，玩家将使用卡牌来收集琥珀，并使用琥珀来熔铸王冠碎片（左翼碎片 → 右翼碎片 → 中央核心，三枚碎片功能无差异）。当一位玩家熔铸了其第 3 枚王冠碎片令王冠圆满时，游戏立即结束，该玩家赢得游戏。</p>
           <p><strong>重整和横置：</strong>所有场上的卡牌均处于两种状态之一。处于重整状态的卡牌竖直放置；处于横置状态的卡牌旋转倾斜放置。玩家不能使用横置状态的卡牌，直到其重整。</p>
-          <p><strong>牌库构成（全 370 张《统御者的召唤》）：</strong>七大势力为<strong>蛮族（52）、冥府（54）、逻机（53）、火星（52）、圣堂（55）、暗影（52）、狂兽（52）</strong>。每套牌库由 3 个不同势力 × 各 12 张 = 36 张卡牌组成（每势力同名牌 ≤ 3、生物 4–8 张）。随机生成的卡组若包含「巨熊长笛」，则至少有 1 张「远古巨熊」，反之不要求。</p>
+          <p><strong>牌库构成（全 370 张《统御者的召唤》）：</strong>七大势力为<strong>蛮族（52）、冥府（54）、逻机（53）、火星（52）、圣堂（55）、暗影（52）、狂兽（52）</strong>。每套牌库由 3 个不同势力 × 各 12 张 = 36 张卡牌组成（每势力同名牌 ≤ 2、生物 4–8 张）。随机生成的卡组若包含「巨熊长笛」，则至少有 1 张「远古巨熊」，反之不要求。</p>
           <p><strong>特殊组合：</strong>逻机「穿越自助、时间旅行者」、冥府「一宗罪之主、二宗罪之主、三宗罪之主」、圣堂「死亡、饥荒、瘟疫、战争天启骑士」。每组可不带；带其中任意一张，就必须带齐该组，每张牌各限 1 张。无论稀有度如何，组合中的卡牌都不会从秘库盲匣中抽出。</p>
+          <p><strong>秘库盲匣：</strong>4-3 与微调台同步解锁。50 晶珀翻 5 选 3，只抽已击败章节首领的势力。普通、稀有、史诗基础权重 70 / 25 / 5，连续 9 匣未出现史诗，下匣有可抽史诗时必出。每种持有 2 张即出池，卡池不足时展示剩余种类，最多选 3 张。</p>
+          <p><strong>满星与分解：</strong>每章满星可领 300 晶珀和 3 张指定卡。任意 3 / 5 / 7 章满星，每匣至少展示 1 / 2 / 3 种未拥有的牌，余量不足时全部展示。超出持有上限的奖励自动分解，普通 / 稀有 / 史诗每张返还 10 / 20 / 50 晶珀。未选中的卡牌仅点亮图鉴。</p>
           <p><strong>战线 9 生物上限：</strong>每方战线最多同时站场 <strong>9 个生物</strong>，满 9 个时不可继续打出新生物（但仍可弃置手牌中的生物或打出非生物牌）。</p>
           <p><strong>游戏设置与重调：</strong>随机决定起始玩家；起始玩家抽取 <strong>7 张</strong>卡牌作为起始手牌，另一位玩家抽取 <strong>6 张</strong>。从起始玩家开始，每位玩家有一次重调起始手牌的机会，将其手牌洗回牌库并抽取比之前少 1 张的新起始手牌；重调后必须保留新手牌。</p>
         </section>

@@ -3,7 +3,7 @@ import { getPodById } from './campaign-pods.ts';
 
 /**
  * Helper to compose verified 12-card enemy pods into 12 / 24 / 36-card decks.
- * Every enemy pod strictly follows CrownForge pod rules (12 cards, 4..8 creatures, max 3 copies, bundles intact).
+ * Every enemy pod strictly follows CrownForge pod rules (12 cards, 4..8 creatures, max 2 copies, bundles intact).
  */
 function combinePods(...pods: readonly (readonly string[])[]): readonly string[] {
   return pods.flat();
@@ -1385,7 +1385,7 @@ export const STAGES_CH1_4: readonly StageConfig[] = [
         mistakeRate: 0.05,
       },
     },
-    summary: '通过维兰鉴定师的神器连动测试！获胜后永久解锁【势力舱微调台】与 60 晶珀【秘库盲匣】，随心替换单卡打造专属构筑！',
+    summary: '通过维兰鉴定师的神器连动测试！获胜后永久解锁【势力舱微调台】与 50 晶珀五选三【秘库盲匣】，随心替换单卡打造专属构筑！',
     ruleFocusTag: '解锁微调台 · 秘库盲匣',
     prereqStageId: '4-2',
   },

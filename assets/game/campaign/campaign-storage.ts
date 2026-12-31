@@ -1,6 +1,6 @@
 import { KEYFORGE_CARDS, type HouseId } from '../../shared/keyforge-cards.ts';
 import { cardTier, type CardTier } from '../../shared/card-rarity.ts';
-import { getCardBundle } from '../../shared/card-bundles.ts';
+import { CARD_COPY_LIMIT, cardCopyLimit, getCardBundle } from '../../shared/card-bundles.ts';
 import type {
   BattleMatchStats,
   CampaignChapterId,
@@ -20,12 +20,15 @@ import type {
 import { PLAYABLE_HOUSE_POOL, validateHousePod, type ArchonDeck } from '../decks.ts';
 import { CAMPAIGN_PODS, getPodById } from './campaign-pods.ts';
 import { getRelicAwakenPrice, getRelicById } from './campaign-relics.ts';
+import { addOwnedBonusCard, getOwnedCardCounts, grantPod, migrateCollection, overflowValue } from './collection.ts';
+export { getOwnedCardCount, getOwnedCardCounts } from './collection.ts';
 
 const STORAGE_KEY = 'crownforge:campaign:v1';
 
-export const VAULT_CRATE_PRICE = 60;
-export const VAULT_CRATE_SIZE = 3;
-export const MAX_OWNED_CARD_COPIES = 3;
+export const VAULT_CRATE_PRICE = 50;
+export const VAULT_CRATE_SIZE = 5;
+export const VAULT_PICK_COUNT = 3;
+export const MAX_OWNED_CARD_COPIES = CARD_COPY_LIMIT;
 export const VAULT_EPIC_PITY_LIMIT = 10;
 export const MAX_MAIN_CAMPAIGN_STARS = 156; // 52 stages × 3 stars
 
@@ -136,7 +139,7 @@ export const STAR_MILESTONES: readonly StarMilestoneDef[] = [
     id: 'ms-48',
     requiredStars: 48,
     title: '雾港潜影',
-    subtitle: '免费获赠圣物「走私账本」+ 盲匣抽卡 ×3',
+    subtitle: '免费获赠圣物「走私账本」+ 随机单卡 ×3',
     rewardAmber: 80,
     grantRelicId: 'relic-smuggler-ledger',
     relicFallbackAmber: 220,
@@ -163,7 +166,7 @@ export const STAR_MILESTONES: readonly StarMilestoneDef[] = [
     id: 'ms-105',
     requiredStars: 105,
     title: '深渊断链者',
-    subtitle: '开启终章尖塔星门 · 盲匣抽卡 ×6',
+    subtitle: '开启终章尖塔星门 · 随机单卡 ×6',
     rewardAmber: 140,
     randomVaultDraws: 6,
   },
@@ -198,14 +201,14 @@ export const STAR_MILESTONES: readonly StarMilestoneDef[] = [
 
 /** Per-chapter Full-Star (3★ × all stages in chapter) bonus chests. */
 export const CHAPTER_STAR_CHESTS: readonly ChapterStarChestDef[] = [
-  { chapter: 1, requiredChapterStars: 21, title: '翡翠林海 · 满星秘匣', rewardAmber: 60, grantCards: ['347', '349', '362'] },
-  { chapter: 2, requiredChapterStars: 21, title: '碎岩熔谷 · 满星秘匣', rewardAmber: 65, grantCards: ['037', '038', '051'] },
-  { chapter: 3, requiredChapterStars: 21, title: '雾港黑市 · 满星秘匣', rewardAmber: 70, grantCards: ['273', '302', '307'] },
-  { chapter: 4, requiredChapterStars: 21, title: '量子学院 · 满星秘匣', rewardAmber: 75, grantCards: ['115', '146', '159'] },
-  { chapter: 5, requiredChapterStars: 21, title: '赤星停泊港 · 满星秘匣', rewardAmber: 80, grantCards: ['166', '182', '206'] },
-  { chapter: 6, requiredChapterStars: 21, title: '冥火断崖 · 满星秘匣', rewardAmber: 85, grantCards: ['066', '087', '093'] },
-  { chapter: 7, requiredChapterStars: 21, title: '云端圣殿 · 满星秘匣', rewardAmber: 95, grantCards: ['230', '231', '261'] },
-  { chapter: 8, requiredChapterStars: 9, title: '熔炉尖塔 · 宗师秘匣', rewardAmber: 110, grantCards: ['131', '289', '325'] },
+  { chapter: 1, requiredChapterStars: 21, title: '翡翠林海 · 满星秘匣', rewardAmber: 300, grantCards: ['347', '349', '362'] },
+  { chapter: 2, requiredChapterStars: 21, title: '碎岩熔谷 · 满星秘匣', rewardAmber: 300, grantCards: ['037', '038', '051'] },
+  { chapter: 3, requiredChapterStars: 21, title: '雾港黑市 · 满星秘匣', rewardAmber: 300, grantCards: ['273', '302', '307'] },
+  { chapter: 4, requiredChapterStars: 21, title: '量子学院 · 满星秘匣', rewardAmber: 300, grantCards: ['115', '146', '159'] },
+  { chapter: 5, requiredChapterStars: 21, title: '赤星停泊港 · 满星秘匣', rewardAmber: 300, grantCards: ['166', '182', '206'] },
+  { chapter: 6, requiredChapterStars: 21, title: '冥火断崖 · 满星秘匣', rewardAmber: 300, grantCards: ['066', '087', '093'] },
+  { chapter: 7, requiredChapterStars: 21, title: '云端圣殿 · 满星秘匣', rewardAmber: 300, grantCards: ['230', '231', '261'] },
+  { chapter: 8, requiredChapterStars: 9, title: '熔炉尖塔 · 宗师秘匣', rewardAmber: 300, grantCards: ['131', '289', '325'] },
 ];
 
 const CARD_BY_NUMBER = new Map(KEYFORGE_CARDS.map((card) => [card.number, card]));
@@ -218,40 +221,6 @@ function normalizeVaultEpicPity(value: unknown): number {
 
 export function getVaultEpicPity(save: CampaignSaveState): number {
   return normalizeVaultEpicPity(save.vaultEpicPity);
-}
-
-/**
- * Counts how many copies of each card the player truly owns across all unlocked
- * House Pods (`CAMPAIGN_PODS`) and single-card grants (`ownedBonusCards`),
- * capped at `MAX_OWNED_CARD_COPIES` (3).
- */
-export function getOwnedCardCounts(save: CampaignSaveState): Record<string, number> {
-  const counts: Record<string, number> = {};
-  for (const pod of CAMPAIGN_PODS) {
-    if (!save.unlockedPodIds.includes(pod.id)) continue;
-    for (const num of pod.cards) {
-      if (CARD_NUMBERS.has(num)) {
-        counts[num] = Math.min(MAX_OWNED_CARD_COPIES, (counts[num] ?? 0) + 1);
-      }
-    }
-  }
-  for (const num of save.ownedBonusCards) {
-    if (CARD_NUMBERS.has(num)) {
-      counts[num] = Math.min(MAX_OWNED_CARD_COPIES, (counts[num] ?? 0) + 1);
-    }
-  }
-  return counts;
-}
-
-export function getOwnedCardCount(save: CampaignSaveState, cardNumber: string): number {
-  return getOwnedCardCounts(save)[cardNumber] ?? 0;
-}
-
-function addOwnedBonusCard(save: CampaignSaveState, cardNumber: string): boolean {
-  if (!CARD_NUMBERS.has(cardNumber)) return false;
-  if (getOwnedCardCount(save, cardNumber) >= MAX_OWNED_CARD_COPIES) return false;
-  save.ownedBonusCards.push(cardNumber);
-  return true;
 }
 
 function addDiscoveries(save: CampaignSaveState, numbers: Iterable<string>): boolean {
@@ -293,15 +262,18 @@ function readPendingVaultCrate(value: PendingVaultCrate | undefined): PendingVau
     return undefined;
   }
   const revealed = isStringArray(value.revealed) ? value.cards.filter((n) => value.revealed.includes(n)) : [];
+  const picks = value.pickCount === Math.min(VAULT_PICK_COUNT, value.cards.length)
+    ? { pickCount: value.pickCount } : {};
   if (typeof value.pityBefore === 'number' && Number.isFinite(value.pityBefore)) {
-    return { cards: value.cards, revealed, pityBefore: normalizeVaultEpicPity(value.pityBefore) };
+    return { ...picks, cards: value.cards, revealed, pityBefore: normalizeVaultEpicPity(value.pityBefore) };
   }
-  return { cards: value.cards, revealed };
+  return { ...picks, cards: value.cards, revealed };
 }
 
 export function createDefaultCampaignSave(): CampaignSaveState {
   return {
     version: 1,
+    collectionVersion: 2,
     crystalAmber: 0,
     clearedStages: {},
     unlockedPodIds: ['pod-logos-scout'],
@@ -414,6 +386,9 @@ export function loadCampaignSave(): CampaignSaveState {
 
     const save: CampaignSaveState = {
       version: 1,
+      collectionVersion: parsed.collectionVersion === 2 ? 2 : undefined,
+      overflowReceipt: isStringArray(parsed.overflowReceipt)
+        ? parsed.overflowReceipt.filter(n => overflowValue(n) > 0) : undefined,
       crystalAmber: typeof parsed.crystalAmber === 'number' && Number.isFinite(parsed.crystalAmber)
         ? Math.max(0, Math.floor(parsed.crystalAmber))
         : 0,
@@ -443,11 +418,12 @@ export function loadCampaignSave(): CampaignSaveState {
       claimedChapterChestIds,
       sandboxTunerUnlocked: Boolean(parsed.sandboxTunerUnlocked),
     };
+    migrateCollection(save);
     // A pre-update paid offer may include a now-exclusive card. The refund and
     // the removal of its offer persist together on the next normal save.
     if (save.pendingVaultCrate?.cards.some((n) => getCardBundle(n))) {
       addDiscoveries(save, save.pendingVaultCrate.revealed);
-      save.crystalAmber += VAULT_CRATE_PRICE;
+      save.crystalAmber += save.pendingVaultCrate.pickCount ? VAULT_CRATE_PRICE : 60;
       if (save.pendingVaultCrate.pityBefore !== undefined) {
         save.vaultEpicPity = save.pendingVaultCrate.pityBefore;
       }
@@ -466,6 +442,15 @@ export function saveCampaignSave(save: CampaignSaveState): boolean {
   } catch {
     return false;
   }
+}
+
+/** Presentation only. The credit was already committed with the grant. */
+export function takeOverflowReceipt(): readonly string[] {
+  const save = loadCampaignSave();
+  const receipt = save.overflowReceipt;
+  if (!receipt?.length) return [];
+  delete save.overflowReceipt;
+  return saveCampaignSave(save) ? receipt : [];
 }
 
 export function resetCampaignSave(): CampaignSaveState {
@@ -510,11 +495,9 @@ export function getTotalCampaignStars(save: CampaignSaveState): number {
 
 /** Sums stars earned within a specific chapter (`1..8`). */
 export function getChapterEarnedStars(save: CampaignSaveState, chapter: CampaignChapterId): number {
-  const prefix = `${chapter}-`;
+  const count = chapter === 8 ? 3 : 7;
   let total = 0;
-  for (const [stageId, rec] of Object.entries(save.clearedStages)) {
-    if (stageId.startsWith(prefix)) total += rec.stars;
-  }
+  for (let i = 1; i <= count; i++) total += save.clearedStages[`${chapter}-${i}`]?.stars ?? 0;
   return total;
 }
 
@@ -1220,7 +1203,7 @@ export function recordStageClear(
 
   let newlyUnlockedPodId: string | null = null;
   if (stage.unlockPodId && !save.unlockedPodIds.includes(stage.unlockPodId)) {
-    save.unlockedPodIds.push(stage.unlockPodId);
+    grantPod(save, getPodById(stage.unlockPodId));
     newlyUnlockedPodId = stage.unlockPodId;
     tryAutoExpandLoadout(save, stage.unlockPodId);
   }
@@ -1316,7 +1299,7 @@ export function claimStarMilestone(milestoneId: string): ClaimMilestoneResult {
     if (save.unlockedPodIds.includes(ms.grantPodId)) {
       totalAmberGained += ms.podFallbackAmber ?? 200;
     } else {
-      save.unlockedPodIds.push(ms.grantPodId);
+      grantPod(save, getPodById(ms.grantPodId));
       grantedPodId = ms.grantPodId;
       tryAutoExpandLoadout(save, ms.grantPodId);
     }
@@ -1461,7 +1444,7 @@ export function buyPod(podId: string): PurchasePodResult {
     return { ok: false, reason: `晶珀不足（需要 ${price}，当前 ${save.crystalAmber}）`, pod, save };
   }
   save.crystalAmber -= price;
-  save.unlockedPodIds.push(pod.id);
+  grantPod(save, pod);
   tryAutoExpandLoadout(save, pod.id);
   saveCampaignSave(save);
   return { ok: true, pod, save };
@@ -1651,44 +1634,56 @@ export function getVaultHouses(save: CampaignSaveState): HouseId[] {
     houseId !== 'spire' && save.clearedStages[`${id}-7`] ? [houseId] : []);
 }
 
+export function getVaultMastery(save: CampaignSaveState) {
+  const chapters = CHAPTER_STAR_CHESTS.filter(chest =>
+    getChapterEarnedStars(save, chest.chapter) === chest.requiredChapterStars).length;
+  const thresholds = [3, 5, 7];
+  return {
+    chapters,
+    guaranteedNew: thresholds.filter(n => chapters >= n).length,
+    next: thresholds.find(n => chapters < n),
+  };
+}
+
 type VaultRarity = Exclude<CardTier, '传说'>;
 export const VAULT_ODDS: Readonly<Record<VaultRarity, number>> = { 普通: 70, 稀有: 25, 史诗: 5 };
+const tiers = Object.keys(VAULT_ODDS) as VaultRarity[];
 
-function buildVaultPools(save: CampaignSaveState): Record<VaultRarity, string[]> {
+function buildVaultPools(save: CampaignSaveState) {
   const houses = getVaultHouses(save);
   const pools: Record<VaultRarity, string[]> = { 普通: [], 稀有: [], 史诗: [] };
-  if (!houses.length) return pools;
-  const ownedCounts = getOwnedCardCounts(save);
+  const owned = getOwnedCardCounts(save);
   for (const card of KEYFORGE_CARDS) {
     if (!houses.includes(card.houseId) || getCardBundle(card.number)) continue;
-    if ((ownedCounts[card.number] ?? 0) >= MAX_OWNED_CARD_COPIES) continue;
+    if ((owned[card.number] ?? 0) >= MAX_OWNED_CARD_COPIES) continue;
     const tier = cardTier(card);
     if (tier !== '传说') pools[tier].push(card.number);
   }
-  return pools;
+  return { pools, owned };
 }
 
 export interface VaultPoolStats {
   readonly total: number;
   readonly hasEpic: boolean;
+  readonly missing: number;
 }
 
 export function getVaultPoolStats(save: CampaignSaveState): VaultPoolStats {
-  const pools = buildVaultPools(save);
+  const { pools, owned } = buildVaultPools(save);
+  const numbers = tiers.flatMap(t => pools[t]);
   return {
-    total: pools.普通.length + pools.稀有.length + pools.史诗.length,
+    total: numbers.length,
     hasEpic: pools.史诗.length > 0,
+    missing: numbers.filter(n => !owned[n]).length,
   };
 }
 
 export interface DrawVaultOptions {
   readonly guaranteeEpic?: boolean;
+  readonly guaranteedNew?: number;
 }
 
-/**
- * Workshop and Star Road both draw only unbundled singles that the player does not
- * already own at the 3-copy cap, without replacement.
- */
+/** Draw without replacement. Star Road grants use the same pool without paid guarantees. */
 export function drawRandomVaultCardsForSave(
   save: CampaignSaveState,
   count: number,
@@ -1696,33 +1691,37 @@ export function drawRandomVaultCardsForSave(
   options?: DrawVaultOptions,
 ): string[] {
   if (count <= 0) return [];
-  const pools = buildVaultPools(save);
-  const allTiers = Object.keys(VAULT_ODDS) as VaultRarity[];
+  const { pools, owned } = buildVaultPools(save);
   const result: string[] = [];
+  let needed = options?.guaranteedNew ?? 0;
+  const take = (tier: VaultRarity, candidates: string[]) => {
+    const n = candidates[Math.floor(random() * candidates.length)]!;
+    pools[tier].splice(pools[tier].indexOf(n), 1);
+    result.push(n);
+    if (!owned[n]) needed--;
+  };
 
-  let guaranteedEpic: string | null = null;
-  if (options?.guaranteeEpic && pools.史诗.length > 0) {
-    guaranteedEpic = pools.史诗.splice(Math.floor(random() * pools.史诗.length), 1)[0] ?? null;
+  // Prefer a missing Epic so a single slot can meet both promises.
+  if (options?.guaranteeEpic && pools.史诗.length) {
+    const fresh = needed > 0 ? pools.史诗.filter(n => !owned[n]) : [];
+    take('史诗', fresh.length ? fresh : pools.史诗);
   }
-
-  const remainingSlots = guaranteedEpic ? count - 1 : count;
-  for (let i = 0; i < remainingSlots; i++) {
-    const activeTiers = allTiers.filter((key) => pools[key].length > 0);
-    if (!activeTiers.length) break;
-    const totalWeight = activeTiers.reduce((sum, key) => sum + VAULT_ODDS[key], 0);
-    const roll = random() * totalWeight;
+  while (result.length < count) {
+    const fresh = needed > 0 && tiers.some(t => pools[t].some(n => !owned[n]));
+    const active = tiers.filter(t => fresh ? pools[t].some(n => !owned[n]) : pools[t].length);
+    if (!active.length) break;
+    const weight = active.reduce((sum, t) => sum + VAULT_ODDS[t], 0);
+    const roll = random() * weight;
     let threshold = 0;
-    const tier = activeTiers.find((key) => {
-      threshold += VAULT_ODDS[key];
-      return roll < threshold;
-    }) ?? activeTiers[activeTiers.length - 1]!;
-    const pool = pools[tier];
-    result.push(...pool.splice(Math.floor(random() * pool.length), 1));
+    const tier = active.find(t => (threshold += VAULT_ODDS[t]) > roll) ?? active[active.length - 1]!;
+    take(tier, fresh ? pools[tier].filter(n => !owned[n]) : pools[tier]);
   }
-
-  if (guaranteedEpic) {
-    const insertAt = Math.floor(random() * (result.length + 1));
-    result.splice(insertAt, 0, guaranteedEpic);
+  // Conceal which slots were guaranteed.
+  if (options?.guaranteeEpic || options?.guaranteedNew) {
+    for (let i = result.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [result[i], result[j]] = [result[j]!, result[i]!];
+    }
   }
   return result;
 }
@@ -1764,7 +1763,9 @@ export function buyVaultCrate(random = Math.random): VaultCrateResult {
   }
   const pityBefore = getVaultEpicPity(save);
   const guaranteeEpic = pityBefore + 1 >= VAULT_EPIC_PITY_LIMIT;
-  const cards = drawRandomVaultCardsForSave(save, VAULT_CRATE_SIZE, random, { guaranteeEpic });
+  const cards = drawRandomVaultCardsForSave(save, VAULT_CRATE_SIZE, random, {
+    guaranteeEpic, guaranteedNew: getVaultMastery(save).guaranteedNew,
+  });
   if (cards.length === 0) {
     return {
       ok: false,
@@ -1779,32 +1780,41 @@ export function buyVaultCrate(random = Math.random): VaultCrateResult {
   });
   save.crystalAmber -= VAULT_CRATE_PRICE;
   save.vaultEpicPity = hasEpic ? 0 : Math.min(VAULT_EPIC_PITY_LIMIT - 1, pityBefore + 1);
-  save.pendingVaultCrate = { cards, revealed: [], pityBefore };
+  save.pendingVaultCrate = { cards, revealed: [], pityBefore, pickCount: Math.min(VAULT_PICK_COUNT, cards.length) };
   return persistVault(save, cards);
 }
 
 export function revealVaultCard(number: string): VaultCrateResult {
+  return revealVaultCards([number]);
+}
+
+/** Commit a batch in one write so "reveal all" can never leave half the batch visible. */
+export function revealVaultCards(numbers: readonly string[]): VaultCrateResult {
   const save = loadCampaignSave();
   const offer = save.pendingVaultCrate;
-  if (!offer?.cards.includes(number) || offer.revealed.includes(number)) {
+  if (!offer || !numbers.length || new Set(numbers).size !== numbers.length ||
+      numbers.some(n => !offer.cards.includes(n) || offer.revealed.includes(n))) {
     return { ok: false, reason: '这张牌已翻开或不在当前盲匣中。', cards: [], save };
   }
-  offer.revealed.push(number);
-  addDiscoveries(save, [number]);
+  offer.revealed.push(...numbers);
+  addDiscoveries(save, numbers);
   return persistVault(save, offer.cards);
 }
 
-export function claimVaultCard(number: string): VaultCrateResult {
+export function claimVaultCards(numbers: readonly string[]): VaultCrateResult {
   const save = loadCampaignSave();
   const offer = save.pendingVaultCrate;
-  if (!offer?.cards.includes(number) || offer.revealed.length !== offer.cards.length) {
-    return { ok: false, reason: '请翻开全部卡牌，再从中选择一张。', cards: [], save };
+  if (!offer || offer.revealed.length !== offer.cards.length) {
+    return { ok: false, reason: '请先翻开全部卡牌。', cards: [], save };
   }
-  addOwnedBonusCard(save, number);
-  // Also migrate a fully revealed offer from before discovery tracking.
+  const count = offer.pickCount ?? 1;
+  if (numbers.length !== count || new Set(numbers).size !== count || !numbers.every(n => offer.cards.includes(n))) {
+    return { ok: false, reason: `请在当前盲匣中选择 ${count} 张不同的卡牌。`, cards: [], save };
+  }
+  for (const n of numbers) addOwnedBonusCard(save, n);
   addDiscoveries(save, offer.revealed);
   delete save.pendingVaultCrate;
-  return persistVault(save, [number]);
+  return persistVault(save, numbers);
 }
 
 export interface SaveCustomPodResult {
@@ -1814,7 +1824,7 @@ export interface SaveCustomPodResult {
 }
 
 /**
- * Computes the owned copy cap (1..3, or 1 for linked bundles) for every card of `houseId`
+ * Computes the owned copy cap (1..2, or 1 for linked bundles) for every card of `houseId`
  * that the player actually owns and may slot into the Single-Card Pod Tuner.
  * Sources: all unlocked campaign pods of `houseId` + `ownedBonusCards` (or all legal cards at 156★ sandbox).
  * Cards with 0 owned copies are omitted.
@@ -1826,7 +1836,7 @@ export function getTunerAvailableCardCaps(
   const caps: Record<string, number> = {};
   if (save.sandboxTunerUnlocked) {
     for (const num of PLAYABLE_HOUSE_POOL[houseId]) {
-      caps[num] = getCardBundle(num) ? 1 : MAX_OWNED_CARD_COPIES;
+      caps[num] = cardCopyLimit(num);
     }
     return caps;
   }
@@ -1898,7 +1908,7 @@ export function saveCustomPodCards(podId: string, cards: readonly string[]): Sav
   return { ok: true, errors: [], save };
 }
 
-function resolvePodCards(save: CampaignSaveState, pod: HousePod, allowCustom: boolean): readonly string[] {
+export function resolvePodCards(save: CampaignSaveState, pod: HousePod, allowCustom = true): readonly string[] {
   if (!allowCustom) return pod.cards;
   const custom = save.customPodCards[pod.id];
   if (custom && custom.length === 12) {

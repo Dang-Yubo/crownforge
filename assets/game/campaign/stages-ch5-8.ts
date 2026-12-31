@@ -6,7 +6,7 @@ import { DIS_LEGENDARY_POD_ID, getPodById } from './campaign-pods.ts';
  * Curated 12-Card Enemy House Pods (Ch5–Ch8)
  * Every pod strictly satisfies CrownForge deck legality:
  *  - Exact 12 cards belonging to the pod's HouseId
- *  - 4..8 creatures per 12-card pod, max 3 copies per card
+ *  - 4..8 creatures per 12-card pod, max 2 copies per card
  *  - Special bundles intact: Time Travelers, Sin Lords and Four Horsemen
  * ============================================================================ */
 
@@ -83,7 +83,7 @@ const UNTAMED_WILD: readonly string[] = [
 ]; // 6 creatures
 
 // Asymmetric Boss reinforcement packs (expand Ch5–Ch8 Boss decks to 44..48 cards while matching enemyHouses)
-const BOSS_REINFORCE_CH5: readonly string[] = ['206', '205', '193', '195', '171', '172', '178', '187'];
+const BOSS_REINFORCE_CH5: readonly string[] = ['204', '205', '193', '195', '171', '172', '178', '187'];
 const BOSS_REINFORCE_CH6: readonly string[] = ['093', '075', '085', '099', '058', '060', '067', '092'];
 const BOSS_REINFORCE_CH7: readonly string[] = [
   '239', '238', '244', '251', '252', '254', '256', '261', '215', '217', '225', '230',
@@ -92,7 +92,7 @@ const BOSS_REINFORCE_8_2: readonly string[] = [
   '150', '145', '154', '124', '239', '251', '217', '230', '092', '060',
 ];
 const BOSS_REINFORCE_8_3: readonly string[] = [
-  '239', '238', '251', '252', '217', '230', '093', '075', '085', '206', '193', '195',
+  '239', '238', '251', '252', '217', '230', '093', '075', '085', '204', '193', '195',
 ];
 
 /**

@@ -12,6 +12,14 @@
 - **Campaign Structure**: `7 Houses × 7 Stages (49) + Chapter 8 Forgespire (3) = 52 Stages`.
   - Chapter Order: `1 Untamed (start with 12-card Logos pod -> 1-2 rescue Bear adds Untamed 24-card) -> 2 Brobnar (unlock 3-house 36-card) -> 3 Shadows -> 4 Logos -> 5 Mars -> 6 Dis -> 7 Sanctum (Four Horsemen climax) -> 8 Central Forgespire (Left/Right/Core)`.
 
+### 战役经济与收藏
+
+- 解锁与保底见 [04 关卡表](narrative-harness/04-stage-level-mapping.md) 和 [战役收藏与工坊](crownforge-rules-kb.md#战役收藏与工坊)。主线 52 关、满星 156 星，8 个满星秘匣合计 2,400 晶珀及 24 张指定卡。
+- 构筑与库存共用 `assets/shared/card-bundles.ts`。同名 2 张，三组绑定卡每种 1 张。单机、随机、微调和联机都要校验。旧违规牌组保留供编辑，战役违规调校回退至原舱。
+- `assets/game/campaign/collection.ts` 统一处理势力舱与单卡入库。势力舱模板不可变，微调不产生所有权。仅溢出自动折算 10 / 20 / 50 晶珀，存档迁移和结算同写余额、明细与版本，禁止渲染或重播时再次发奖。
+- `campaign-storage.ts` 负责保底、扣款、翻牌与确认。保底按购买时卡池判定，付费匣展示 5 种选 3 张，随机里程碑直接赠卡，不推进保底。旧付费匣沿用原领取数量，含禁抽组合卡则原价退款。已领满星秘匣不重复发奖。
+- `assets/ui/vault-crate.ts` 只管理演出与临时选择，`card-overflow.ts` 只消费分解明细。回归覆盖断点重开、无重复扣款、双保底、尾池、旧存档、奖品溢出及动画中断。见 `tests/campaign-verify.test.ts` 与 `scripts/playthrough.mjs` 的 `workshop-vault`。
+
 ## 2. Difficulty Pacing Curve (Progressive + Undulating Relief)
 - **Within every 7-stage chapter (`X-1..X-7`)**:
   - `X-1` Intro (Base `D`): gentle onboarding to chapter house & rule.

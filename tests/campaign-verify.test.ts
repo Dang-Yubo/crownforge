@@ -34,7 +34,7 @@ import {
   PRESET_DECKS, validateHousePod, type ArchonDeck,
 } from '../assets/game/decks.ts';
 import { getAllDecks, getPlayableDecks, saveOrUpdateDeck } from '../assets/game/deck-storage.ts';
-import { bundleError, CARD_BUNDLES, DIS_SIN_LORDS_BUNDLE } from '../assets/shared/card-bundles.ts';
+import { deckCopyError, bundleError, CARD_BUNDLES, DIS_SIN_LORDS_BUNDLE } from '../assets/shared/card-bundles.ts';
 import {
   isCreatureHiddenByFog,
   maskLogTextForFog,
@@ -62,7 +62,12 @@ import {
   buyVaultCrate,
   claimChapterStarChest,
   claimStarMilestone,
-  claimVaultCard,
+  claimVaultCards,
+  getVaultMastery,
+  takeOverflowReceipt,
+  CHAPTER_STAR_CHESTS,
+  STAR_MILESTONES,
+  resolvePodCards,
   crackVaultCrate,
   createDefaultCampaignSave,
   createEmptyMatchStats,
@@ -104,6 +109,7 @@ import {
   recordStageClear,
   resetCampaignSave,
   revealVaultCard,
+  revealVaultCards,
   resolveDevilBargain,
   saveCampaignSave,
   saveCustomPodCards,
@@ -165,8 +171,9 @@ describe('Gate B · Campaign Pods & 52-Stage Structural Integrity', () => {
         expect(bundleError(filled.filter((n) => n !== number))).toContain(bundle.name);
       }
     }
+    for (const deck of PRESET_DECKS) expect(deckCopyError(deck.cards), deck.id).toBeUndefined();
     for (const stage of [...ALL_CAMPAIGN_STAGES, ...MASTER_TRIAL_STAGES]) {
-      expect(bundleError(stage.enemyCards), stage.id).toBeUndefined();
+      expect(deckCopyError(stage.enemyCards), stage.id).toBeUndefined();
       const traits = stage.matchConfig.bossTraits;
       if (traits?.stunImmune || typeof traits?.wipeDamageCap === 'number') {
         expect(
@@ -418,6 +425,7 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     const c23 = recordStageClear(getStageById('2-3'), 5, 3, 0);
     expect(c23.newlyUnlockedSystem).toBe('amber-workshop');
     expect(getMaxRelicSlots(c23.save)).toBe(1);
+    expect(buyVaultCrate().reason).toContain('4-3');
 
     // Grant sufficient amber to test shop purchases & chapter/stage gates
     const funded = loadCampaignSave();
@@ -453,17 +461,17 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     expect(buyPodRes.ok).toBe(true);
     expect(buyPodRes.save.unlockedPodIds).toContain('pod-brobnar-dragon');
 
-    // 4-3: Unlocks pod-tuner + Vault Crate (60 amber -> pick one of three)
+    // 4-3: Unlocks pod-tuner + Vault Crate (50 amber -> pick three of five)
     const c43 = recordStageClear(getStageById('4-3'), 6, 3, 1);
     expect(c43.newlyUnlockedSystem).toBe('pod-tuner');
     const amberBeforeCrate = loadCampaignSave().crystalAmber;
     const crateRes = buyVaultCrate();
     expect(crateRes.ok).toBe(true);
-    expect(crateRes.cards).toHaveLength(3);
+    expect(crateRes.cards).toHaveLength(5);
     expect(crateRes.save.crystalAmber).toBe(amberBeforeCrate - VAULT_CRATE_PRICE);
     expect(crateRes.save.ownedBonusCards).toEqual(c43.save.ownedBonusCards);
     for (const number of crateRes.cards) expect(revealVaultCard(number).ok).toBe(true);
-    expect(claimVaultCard(crateRes.cards[1]!).save.ownedBonusCards).toEqual([...c43.save.ownedBonusCards, crateRes.cards[1]]);
+    expect(claimVaultCards(crateRes.cards.slice(0, 3)).save.ownedBonusCards).toEqual([...c43.save.ownedBonusCards, ...crateRes.cards.slice(0, 3)]);
 
     // Custom pod tuning strictly requires owning each copy used
     const tunedCards = ['110', '114', '124', '124', '129', '129', '136', '139', '139', '144', '144', '145'];
@@ -537,6 +545,8 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     for (let chapter = 1; chapter <= 7; chapter++) {
       save.clearedStages[`${chapter}-7`] = { stars: 1, bestTurns: 8, clears: 1 };
     }
+    expect(getVaultPoolStats(save).total).toBe(356); // Five pairs in the starter pod.
+    save.unlockedPodIds = [];
     const pool = [0.25, 0.8, 0.99].flatMap((roll) => drawRandomVaultCardsForSave(save, 370, () => roll));
     expect(new Set(pool).size).toBe(361);
     for (const n of ['089', '090', '091', '111', '153', '246', '247', '248', '249']) {
@@ -553,7 +563,7 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     expect(updated.seenCardNumbers).toContain('345');
     expect(updated.ownedBonusCards).toEqual([]);
     saveCampaignSave(updated);
-    expect(loadCampaignSave().crystalAmber).toBe(VAULT_CRATE_PRICE);
+    expect(loadCampaignSave().crystalAmber).toBe(60);
   });
 
   it('shares the Sin Lords pod with 6-7 and sells it only after the clear', () => {
@@ -585,7 +595,7 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     for (const n of DIS_SIN_LORDS_BUNDLE) expect(getDiscoveredCards(loadCampaignSave()).has(n)).toBe(true);
   });
 
-  it('enforces owned single-card counts in the Pod Tuner (0 hidden/blocked, 1..3 capped by ownership & max 3)', () => {
+  it('enforces owned single-card counts in the Pod Tuner (0 hidden/blocked, 1..2 capped by ownership & max 2)', () => {
     const save = createDefaultCampaignSave();
     // Initial save owns only pod-logos-scout: 110×2, 124×2, 129×2, 136×1, 139×2, 144×2, 145×1
     const baseCaps = getTunerAvailableCardCaps(save, 'logos');
@@ -598,20 +608,20 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     const overOwned = ['110', '110', '110', '124', '129', '129', '136', '139', '139', '144', '144', '145'];
     expect(saveCustomPodCards('pod-logos-scout', overOwned).ok).toBe(false);
 
-    // Gaining 2 extra bonus copies of '110' caps legal copies at 3 (not 4), and 1 copy of '114' unlocks cap 1
+    // Gaining 2 extra bonus copies of '110' keeps legal copies at 2, and 1 copy of '114' unlocks cap 1
     save.ownedBonusCards.push('110', '110', '114');
     saveCampaignSave(save);
     const nextCaps = getTunerAvailableCardCaps(loadCampaignSave(), 'logos');
-    expect(nextCaps['110']).toBe(3);
+    expect(nextCaps['110']).toBe(2);
     expect(nextCaps['114']).toBe(1);
-    expect(saveCustomPodCards('pod-logos-scout', overOwned).ok).toBe(true);
+    expect(saveCustomPodCards('pod-logos-scout', overOwned).ok).toBe(false);
 
     // Full Mastery sandbox (156★) unlocks all legal cards of the house at full legal cap
     const s2 = loadCampaignSave();
     s2.sandboxTunerUnlocked = true;
     saveCampaignSave(s2);
     const sbCaps = getTunerAvailableCardCaps(loadCampaignSave(), 'logos');
-    expect(sbCaps['115']).toBe(3);
+    expect(sbCaps['115']).toBe(2);
     expect(sbCaps['111']).toBe(1);
   });
 
@@ -653,7 +663,7 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     expect(loadCampaignSave().seenCardNumbers).toEqual(['037']);
     revealVaultCard('307');
     revealVaultCard('345');
-    claimVaultCard('307');
+    claimVaultCards(['307']);
     expect(loadCampaignSave().ownedBonusCards).toEqual(['307']);
     expect(loadCampaignSave().seenCardNumbers?.sort()).toEqual([...cards].sort());
   });
@@ -671,25 +681,30 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     expect(revealVaultCard('345').ok).toBe(false);
     expect(revealVaultCard(b!).ok).toBe(true);
     expect(revealVaultCard(b!).ok).toBe(false);
+    expect(revealVaultCards([a!, b!, c!]).ok).toBe(false);
+    expect(revealVaultCards([a!, a!]).ok).toBe(false);
     expect(buyVaultCrate().ok).toBe(false);
-    expect(loadCampaignSave().pendingVaultCrate).toEqual({ cards, revealed: [b], pityBefore: 0 });
+    expect(loadCampaignSave().pendingVaultCrate).toEqual({ cards, revealed: [b], pityBefore: 0, pickCount: 3 });
     expect(loadCampaignSave().crystalAmber).toBe(VAULT_CRATE_PRICE);
     expect(revealVaultCard(c!).ok).toBe(true);
-    expect(claimVaultCard(c!).ok).toBe(false);
+    expect(claimVaultCards([a!, b!, c!]).ok).toBe(false);
     expect(revealVaultCard(a!).ok).toBe(true);
-    expect(claimVaultCard('345').ok).toBe(false);
-    expect(claimVaultCard(b!).ok).toBe(true);
-    expect(claimVaultCard(a!).ok).toBe(false);
-    expect(loadCampaignSave().ownedBonusCards).toEqual([...save.ownedBonusCards, b]);
+    expect(revealVaultCards(cards.slice(3)).ok).toBe(true);
+    for (const invalid of [[a], [a,b], [a,b,b], [a,b,'345'], cards]) {
+      expect(claimVaultCards(invalid).ok).toBe(false);
+    }
+    expect(claimVaultCards([a,b,c]).ok).toBe(true);
+    expect(claimVaultCards([a,b,c]).ok).toBe(false);
+    expect(loadCampaignSave().ownedBonusCards).toEqual([...save.ownedBonusCards, a,b,c]);
     expect(loadCampaignSave().pendingVaultCrate).toBeUndefined();
     expect(buyVaultCrate().ok).toBe(true);
     for (const n of loadCampaignSave().pendingVaultCrate!.cards) revealVaultCard(n);
-    expect(claimVaultCard(loadCampaignSave().pendingVaultCrate!.cards[0]!).ok).toBe(true);
+    expect(claimVaultCards(loadCampaignSave().pendingVaultCrate!.cards.slice(0, 3)).ok).toBe(true);
     expect(buyVaultCrate().ok).toBe(false);
     expect(loadCampaignSave().crystalAmber).toBe(0);
   });
 
-  it('counts cards across unlocked pods + bonus cards, caps at 3, and excludes 3-copy cards from vault draws', () => {
+  it('counts cards across unlocked pods + bonus cards, caps at 2, and excludes 2-copy cards from vault draws', () => {
     const save = createDefaultCampaignSave();
     save.clearedStages['1-7'] = { stars: 3, bestTurns: 6, clears: 1 };
     save.unlockedSystems.push('pod-tuner');
@@ -699,15 +714,15 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     expect(getOwnedCardCount(save, '360')).toBe(1);
     expect(getOwnedCardCount(save, '347')).toBe(0);
 
-    // Adding a 3rd copy of 345 via ownedBonusCards reaches the cap of 3; adding 4th still caps at 3
+    // Adding a 3rd copy of 345 via ownedBonusCards cannot increase the cap of 2
     save.ownedBonusCards.push('345', '345');
     expect(getOwnedCardCount(save, '345')).toBe(MAX_OWNED_CARD_COPIES);
     expect(getOwnedCardCounts(save)['345']).toBe(MAX_OWNED_CARD_COPIES);
 
     // Unlocking pod-untamed-witch adds 338 (making 2+1=3) and 350 (2+1=3)
     save.unlockedPodIds.push('pod-untamed-witch');
-    expect(getOwnedCardCount(save, '338')).toBe(3);
-    expect(getOwnedCardCount(save, '350')).toBe(3);
+    expect(getOwnedCardCount(save, '338')).toBe(2);
+    expect(getOwnedCardCount(save, '350')).toBe(2);
 
     // Exhausting the entire Untamed vault pool must NEVER draw 345, 338, or 350
     const drawnAll = drawRandomVaultCardsForSave(save, 100, () => 0.1);
@@ -728,7 +743,7 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     saveCampaignSave(save);
     const fullRes = buyVaultCrate();
     expect(fullRes.ok).toBe(false);
-    expect(fullRes.reason).toContain('3 张');
+    expect(fullRes.reason).toContain('2 张');
     expect(loadCampaignSave().crystalAmber).toBe(VAULT_CRATE_PRICE);
   });
 
@@ -743,7 +758,7 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
       const bought = buyVaultCrate(rng);
       expect(bought.ok).toBe(true);
       for (const n of bought.cards) expect(revealVaultCard(n).ok).toBe(true);
-      expect(claimVaultCard(bought.cards[0]!).ok).toBe(true);
+      expect(claimVaultCards(bought.cards.slice(0, 3)).ok).toBe(true);
       return bought.cards;
     };
 
@@ -768,19 +783,19 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     expect(earlyEpicCards.some((n) => cardTier(getCardByNumber(n)) === '史诗')).toBe(true);
     expect(getVaultEpicPity(loadCampaignSave())).toBe(0);
 
-    // If every Epic in unlocked houses is already maxed at 3 copies, pity stays armed at 9
+    // If every Epic in unlocked houses is already maxed at 2 copies, pity stays armed at 9
     // and draws still succeed from remaining Common/Rare pools without throwing or losing pity
     const maxedEpics = loadCampaignSave();
     for (const card of KEYFORGE_CARDS) {
       if (card.houseId === 'untamed' && cardTier(card) === '史诗') {
-        maxedEpics.ownedBonusCards.push(card.number, card.number, card.number);
+        maxedEpics.ownedBonusCards.push(card.number, card.number);
       }
     }
     maxedEpics.vaultEpicPity = VAULT_EPIC_PITY_LIMIT - 1;
     maxedEpics.crystalAmber = VAULT_CRATE_PRICE * 2;
     saveCampaignSave(maxedEpics);
     const noEpicLeft = openAndClaim(() => 0.99);
-    expect(noEpicLeft).toHaveLength(3);
+    expect(noEpicLeft).toHaveLength(5);
     expect(noEpicLeft.every((n) => cardTier(getCardByNumber(n)) !== '史诗')).toBe(true);
     expect(getVaultEpicPity(loadCampaignSave())).toBe(VAULT_EPIC_PITY_LIMIT - 1);
 
@@ -791,6 +806,170 @@ describe('Gate B · Campaign Storage & Progression Flow', () => {
     const ch2Pity = openAndClaim(() => 0);
     expect(ch2Pity.some((n) => cardTier(getCardByNumber(n)) === '史诗' && getCardByNumber(n).houseId === 'brobnar')).toBe(true);
     expect(getVaultEpicPity(loadCampaignSave())).toBe(0);
+  });
+
+  it('keeps triple-copy decks editable but prevents using or saving them', () => {
+    const base = PRESET_DECKS[0]!;
+    const deck = { ...base, id: 'legacy-triple', cards: [...base.cards] };
+    deck.cards[1] = deck.cards[2] = deck.cards[0]!;
+    localStorage.setItem('crownforge:saved-decks:v1', JSON.stringify({ saved: [deck] }));
+    expect(getAllDecks().some(d => d.id === deck.id)).toBe(true);
+    expect(getPlayableDecks().some(d => d.id === deck.id)).toBe(false);
+    expect(() => saveOrUpdateDeck(deck)).toThrow('2 张');
+    expect(canAddPodCard(['110', '110'], '110', 99)).toBe(false);
+    for (const house of CHAPTER_META) {
+      if (house.houseId === 'spire') continue;
+      for (const rng of [0, 0.99]) {
+        expect(validateHousePod(house.houseId, generateRandomHousePod(house.houseId, () => rng)).ok).toBe(true);
+      }
+    }
+  });
+
+  it('counts non-consecutive fully starred chapters including the spire, independent of chest claims', () => {
+    const save = createDefaultCampaignSave();
+    save.clearedStages['trial-3'] = { stars: 3, bestTurns: 1, clears: 1 };
+    for (const [i, chapter] of ([8, 1, 6, 2, 7, 5, 4, 3] as const).entries()) {
+      for (const stage of getStagesByChapter(chapter)) {
+        save.clearedStages[stage.id] = { stars: 3, bestTurns: 1, clears: 1 };
+      }
+      expect(getVaultMastery(save).guaranteedNew).toBe([0,0,1,1,2,2,3,3][i]);
+    }
+    expect(CHAPTER_STAR_CHESTS.map(ch => ch.rewardAmber)).toEqual(Array(8).fill(300));
+    save.unlockedSystems.push('pod-tuner');
+    save.crystalAmber = 50;
+    save.vaultEpicPity = 9;
+    // Own every Epic once. New-card and Epic promises need separate slots.
+    for (const card of KEYFORGE_CARDS) {
+      if (cardTier(card) === '史诗' && !getOwnedCardCount(save, card.number)) save.ownedBonusCards.push(card.number);
+    }
+    saveCampaignSave(save);
+    const paid = buyVaultCrate(() => 0.999);
+    expect(paid.save.crystalAmber).toBe(0);
+    expect(new Set(paid.cards).size).toBe(5);
+    expect(paid.cards.filter(n => !getOwnedCardCount(save, n)).length).toBeGreaterThanOrEqual(3);
+    expect(paid.cards.some(n => cardTier(getCardByNumber(n)) === '史诗')).toBe(true);
+    expect(getVaultEpicPity(paid.save)).toBe(0);
+  });
+
+  it('includes the last two unowned cards even with only duplicates in the rolled tier', () => {
+    const save = createDefaultCampaignSave();
+    for (const stage of ALL_CAMPAIGN_STAGES) save.clearedStages[stage.id] = { stars: 3, bestTurns: 1, clears: 1 };
+    save.unlockedSystems.push('pod-tuner');
+    save.crystalAmber = 50;
+    for (const card of KEYFORGE_CARDS) {
+      if (!['002', '003'].includes(card.number) && !getOwnedCardCount(save, card.number)) {
+        save.ownedBonusCards.push(card.number);
+      }
+    }
+    saveCampaignSave(save);
+    const paid = buyVaultCrate(() => 0);
+    expect(getVaultPoolStats(save).missing).toBe(2);
+    expect(paid.cards).toHaveLength(5);
+    expect(paid.cards).toEqual(expect.arrayContaining(['002', '003']));
+  });
+
+  it('uses the same fallback for old illegal pod edits in previews and matches', () => {
+    const save = createDefaultCampaignSave();
+    const pod = getPodById('pod-logos-scout');
+    const invalid = [...pod.cards];
+    invalid[1] = invalid[2] = invalid[0]!;
+    save.customPodCards[pod.id] = invalid;
+    expect(resolvePodCards(save, pod)).toBe(pod.cards);
+    expect(buildPlayerArchonDeckForStage(save, getStageById('2-2')).cards.slice(0, 12)).toEqual(pod.cards);
+  });
+
+  it('balances a 156-star campaign with all pods, all chests, then milestones', () => {
+    for (const stage of ALL_CAMPAIGN_STAGES) recordStageClear(stage, 1, 3, 0);
+    for (const pod of CAMPAIGN_PODS) {
+      if (pod.shopPrice && pod.id !== 'pod-sanctum-horsemen') expect(buyPod(pod.id).ok, pod.id).toBe(true);
+    }
+    for (const chest of CHAPTER_STAR_CHESTS) expect(claimChapterStarChest(chest.chapter).ok).toBe(true);
+    // Claim the guaranteed grants first to keep the balance independent of random cards.
+    for (const ms of [...STAR_MILESTONES].sort((a, b) => Number(!!a.randomVaultDraws) - Number(!!b.randomVaultDraws))) {
+      expect(claimStarMilestone(ms.id).ok, ms.id).toBe(true);
+    }
+    const save = loadCampaignSave();
+    expect(save.unlockedPodIds).toHaveLength(CAMPAIGN_PODS.length);
+    expect(getVaultMastery(save).chapters).toBe(8);
+    expect(save.crystalAmber).toBe(6700 + 2400 + 1250 + 690 - 3780);
+    expect(takeOverflowReceipt()).toHaveLength(27);
+    expect(takeOverflowReceipt()).toHaveLength(0);
+    const copies = Object.values(getOwnedCardCounts(save));
+    expect(copies.reduce((sum, n) => sum + n, 0)).toBe(314);
+    expect(Math.max(...copies)).toBe(2);
+  });
+
+  it('offers only remaining distinct cards, pays exactly once and stops at a full pool', () => {
+    const save = createDefaultCampaignSave();
+    save.unlockedSystems.push('pod-tuner');
+    save.crystalAmber = 150;
+    for (const st of getStagesByChapter(1)) save.clearedStages[st.id] = { stars: 3, bestTurns: 1, clears: 1 };
+    for (const card of KEYFORGE_CARDS.filter(c => c.houseId === 'untamed')) {
+      save.ownedBonusCards.push(card.number);
+      if (!['345','347'].includes(card.number)) save.ownedBonusCards.push(card.number);
+    }
+    saveCampaignSave(save);
+    const offer = buyVaultCrate();
+    expect([...offer.cards].sort()).toEqual(['345','347']);
+    for (const n of offer.cards) revealVaultCard(n);
+    expect(claimVaultCards(['345','347']).ok).toBe(true);
+    expect(buyVaultCrate().ok).toBe(false);
+    expect(loadCampaignSave().crystalAmber).toBe(100);
+  });
+
+  it('settles a third copy acquired between payment and claim without refunding unselected cards', () => {
+    const save = createDefaultCampaignSave();
+    for (const stage of getStagesByChapter(1)) save.clearedStages[stage.id] = { stars: 3, bestTurns: 1, clears: 1 };
+    save.ownedBonusCards = ['347', '349'];
+    const cards = ['347', '349', '350', '351', '362'];
+    save.pendingVaultCrate = { cards, revealed: [], pickCount: 3 };
+    saveCampaignSave(save);
+    expect(claimChapterStarChest(1).ok).toBe(true);
+    expect(takeOverflowReceipt()).toEqual([]);
+    expect(revealVaultCards(cards).ok).toBe(true);
+    const result = claimVaultCards(['347', '350', '351']);
+    expect(result.ok).toBe(true);
+    expect(getOwnedCardCount(result.save, '347')).toBe(2);
+    expect(result.save.crystalAmber).toBe(350);
+    expect(takeOverflowReceipt()).toEqual(['347']);
+    expect(claimVaultCards(['347', '350', '351']).ok).toBe(false);
+    expect(loadCampaignSave().crystalAmber).toBe(350);
+  });
+
+  it('settles old triples once, with a separate receipt and no sale of held cards', () => {
+    const save = createDefaultCampaignSave();
+    delete save.collectionVersion;
+    save.ownedBonusCards = ['345','037','307'].flatMap(n => [n,n,n]);
+    saveCampaignSave(save);
+    expect(loadCampaignSave().crystalAmber).toBe(80);
+    expect(takeOverflowReceipt()).toEqual(['345','037','307']);
+    expect(takeOverflowReceipt()).toEqual([]);
+    expect(loadCampaignSave().crystalAmber).toBe(80);
+    expect(loadCampaignSave().ownedBonusCards).toHaveLength(6);
+  });
+
+  it('converts excess pod, milestone, stage and chest copies once, including pod-first overlap', () => {
+    const save = createDefaultCampaignSave();
+    save.unlockedPodIds.push('pod-untamed-bear');
+    save.crystalAmber = 500;
+    for (const st of getStagesByChapter(1)) save.clearedStages[st.id] = { stars: 3, bestTurns: 1, clears: 1 };
+    save.ownedBonusCards = ['347','347','037','037'];
+    saveCampaignSave(save);
+    expect(claimChapterStarChest(1).ok).toBe(true);
+    expect(claimChapterStarChest(1).ok).toBe(false);
+    expect(loadCampaignSave().crystalAmber).toBe(850);
+    expect(takeOverflowReceipt()).toEqual(['347']);
+    expect(claimStarMilestone('ms-8').ok).toBe(true);
+    expect(takeOverflowReceipt()).toContain('350');
+    expect(buyPod('pod-untamed-witch').ok).toBe(true);
+    expect(takeOverflowReceipt()).toEqual(expect.arrayContaining(['338','350']));
+    expect(buyPod('pod-untamed-witch').ok).toBe(false);
+    expect(takeOverflowReceipt()).toEqual([]);
+    const stage = { ...getStageById('2-1'), star3BonusCard: '037' };
+    recordStageClear(stage, 4, 3, 0);
+    expect(takeOverflowReceipt()).toEqual(['037']);
+    recordStageClear(stage, 4, 3, 0);
+    expect(takeOverflowReceipt()).toEqual([]);
   });
 
   it('supports cumulative star objective completion, retro-diff payouts, Star Milestones, Chapter Chests & Dual Awakening', () => {

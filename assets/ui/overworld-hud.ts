@@ -46,6 +46,8 @@ import {
   getStagesByChapter,
   getStageUnlockStatus,
   getTotalCampaignStars,
+  getVaultMastery,
+  VAULT_CRATE_PRICE,
   getTunerAvailableCardCaps,
   isPodUnlockedForShop,
   isRelicAwakeningUnlocked,
@@ -55,6 +57,7 @@ import {
   MASTER_TRIAL_STAGES,
   MAX_MAIN_CAMPAIGN_STARS,
   recordStageClear,
+  resolvePodCards,
   saveCustomPodCards,
   setActiveLoadoutPods,
   setAwakenedRelic,
@@ -75,6 +78,7 @@ import {
 import type { BattleUiController, CampaignBattleResult } from './battle-ui.ts';
 import type { DecklistModalController } from './decklist-modal.ts';
 import { installOverworldUnlockTour } from './overworld-unlock-tour.ts';
+import { installCardOverflow } from './card-overflow.ts';
 import { installVaultCrate } from './vault-crate.ts';
 import layout from './story-atlas-layout.json';
 import { createAtlasEffects } from './story-atlas-fx.ts';
@@ -109,7 +113,7 @@ const SYSTEM_UNLOCK_LABEL: Readonly<Record<SystemUnlockId, string>> = {
   'codex-lore': '《熔炉秘典》世界观与金印',
   'amber-workshop': '蝰蜳琥珀工坊 + 圣物槽 1',
   'arcade-hall': '星冕试炼馆（专属悬赏与宗师试炼）',
-  'pod-tuner': '单卡微调台 + 60珀秘库盲匣',
+  'pod-tuner': `单卡微调台 + ${VAULT_CRATE_PRICE} 晶珀五选三盲匣`,
   'relic-slot-2': '圣物槽 2 + 2× 量子加速',
   'relic-awaken': '圣物觉醒铭刻',
   'relic-slot-3': '真王冠共鸣 · 圣物槽 3',
@@ -487,6 +491,8 @@ export function installOverworldHud(
   const postToEngine = (msg: OverworldToEngineMsg): void => {
     port?.postMessage(msg);
   };
+
+  const showOverflow = installCardOverflow(part<HTMLElement>('ow-overflow'), ui.signal, cardArtUrl, makeAmberIcon);
 
   const showToast = (msg: string) => {
     if (toastTimer !== null) clearTimeout(toastTimer);
@@ -951,8 +957,8 @@ export function installOverworldHud(
     }
     anchorEl.classList.add('is-inspecting');
 
-    const cardNums = save.customPodCards[pod.id] ?? pod.cards;
-    const hasCustom = Boolean(save.customPodCards[pod.id]);
+    const cardNums = resolvePodCards(save, pod);
+    const hasCustom = cardNums !== pod.cards;
 
     phlHouseEl.src = houseIconUrl(pod.houseId);
     phlHouseEl.alt = HOUSE_NAMES_ZH[pod.houseId];
@@ -1772,7 +1778,7 @@ export function installOverworldHud(
             selectedStageId = stage.id;
           }
           syncProgressToEngine();
-          renderAllOverworld();
+          renderAllOverworld({ deferOverflow: true });
 
           const finishVictory = () => {
             if (nextId) {
@@ -1783,6 +1789,11 @@ export function installOverworldHud(
             // First-clear major hub unlock (2-3 Workshop / 3-3 Star Trials Hall) triggers golden break-lock spotlight!
             if (clearRes.newlyUnlockedSystem) {
               unlockTour.triggerForSystem(clearRes.newlyUnlockedSystem);
+            }
+            const mastery = getVaultMastery(clearRes.save);
+            if (mastery.guaranteedNew > getVaultMastery(save).guaranteedNew) {
+              const when = clearRes.save.unlockedSystems.includes('pod-tuner') ? '每匣' : '4-3 解锁后每匣';
+              showToast(`★ 已满星 ${mastery.chapters} 章！${when}保底展示 ${mastery.guaranteedNew} 张新卡`);
             }
           };
 
@@ -1852,13 +1863,7 @@ export function installOverworldHud(
     tunerPodId = podId;
     const pod = getPodById(podId);
     tunerHouse = pod.houseId;
-    const custom = save.customPodCards[podId];
-    const customValid =
-      custom &&
-      custom.length === 12 &&
-      validateHousePod(pod.houseId, custom).ok &&
-      validateTunerCardOwnership(save, pod.houseId, custom).length === 0;
-    tunerDraftCards = customValid ? [...custom] : [...pod.cards];
+    tunerDraftCards = [...resolvePodCards(save, pod)];
     tunerPreviewCardNum = tunerDraftCards[0] ?? pod.cards[0] ?? null;
   };
 
@@ -1924,7 +1929,7 @@ export function installOverworldHud(
       const cards = list.map((pod) => {
         const unlocked = save.unlockedPodIds.includes(pod.id);
         const equipped = save.activeLoadoutPodIds.includes(pod.id);
-        const hasCustom = Boolean(save.customPodCards[pod.id]);
+        const hasCustom = resolvePodCards(save, pod) !== pod.cards;
 
         const el = doc.createElement('div');
         el.className = 'ow-pod-card' + (equipped ? ' is-equipped' : '') + (!unlocked ? ' is-locked' : '');
@@ -2453,7 +2458,8 @@ export function installOverworldHud(
     const claimedMs = save.claimedStarMilestoneIds ?? [];
     const claimedCh = save.claimedChapterChestIds ?? [];
 
-    starroadTotalEl.textContent = `★ 当前累计星辉：${totalStars} / ${MAX_MAIN_CAMPAIGN_STARS}`;
+    const mastery = getVaultMastery(save);
+    starroadTotalEl.textContent = `★ ${totalStars} / ${MAX_MAIN_CAMPAIGN_STARS} · 满星 ${mastery.chapters} 章 · 盲匣保底 ${mastery.guaranteedNew} 张新卡`;
     const nextMs = STAR_MILESTONES.find((m) => totalStars < m.requiredStars);
     starroadNextEl.textContent = nextMs
       ? `距离下一阶「${nextMs.title}（${nextMs.requiredStars}★）」还差 ${nextMs.requiredStars - totalStars} ★`
@@ -2485,7 +2491,7 @@ export function installOverworldHud(
       if (ms.grantCards && ms.grantCards.length > 0) {
         perks.push(`精选卡 ×${ms.grantCards.length}`);
       }
-      if (ms.randomVaultDraws) perks.push(`盲匣随机卡 ×${ms.randomVaultDraws}`);
+      if (ms.randomVaultDraws) perks.push(`随机单卡 ×${ms.randomVaultDraws}`);
       if (ms.unlockDualRelicAwaken) perks.push('特权：双圣物同时觉醒');
       if (ms.unlockSandboxTuner) perks.push('特权：宗师满星荣耀');
       if (ms.unlockedPodNote) perks.push(ms.unlockedPodNote);
@@ -2536,7 +2542,7 @@ export function installOverworldHud(
       const cardNames = ch.grantCards.map((n) => `「${getCardByNumber(n).name}」`).join('、');
       const desc = doc.createElement('p');
       desc.className = 'ow-card-desc';
-      desc.textContent = `本章全关满三星奖励：+${ch.rewardAmber} 晶珀 ＋ 本族稀有卡 ${cardNames}`;
+      desc.textContent = `本章全关满三星奖励：+${ch.rewardAmber} 晶珀 ＋ 指定卡 ${cardNames}`;
 
       const acts = doc.createElement('div');
       acts.className = 'ow-card-actions';
@@ -2594,7 +2600,7 @@ export function installOverworldHud(
 
     bagAmberValEl.textContent = `晶化琥珀 × ${save.crystalAmber}`;
     bagAmberHintEl.textContent = hasWorkshop
-      ? '【蝰蜳琥珀工坊】已开启！点击顶栏「蝰蜳工坊」即可消费晶化琥珀换购 14 件远古圣物、传奇势力舱与秘库盲匣。'
+      ? '【蝰蜳琥珀工坊】已开启！点击顶栏「蝰蜳工坊」即可消费晶化琥珀换购远古圣物与势力舱。通关 4-3 后可开启秘库盲匣。'
       : '每次通关与达成三星小目标都会获得晶化琥珀并安全存放在此。推进至第 2 章 2-3 开启【蝰蜳琥珀工坊】后，即可用它换购强力远古圣物与传奇势力舱！';
 
     // 7 Crown Shards rack (spoiler-free hints while uncollected!)
@@ -3092,7 +3098,7 @@ export function installOverworldHud(
     },
   });
 
-  const renderAllOverworld = () => {
+  const renderAllOverworld = ({ deferOverflow = false } = {}) => {
     const save = loadCampaignSave();
     const prog = computeProgressSummary(save);
     renderTopBar(save, prog);
@@ -3104,6 +3110,7 @@ export function installOverworldHud(
     if (!arcadeModalEl.hidden) renderArcadeModal();
     if (!starroadModalEl.hidden) renderStarroadModal();
     if (!bagModalEl.hidden) renderBagModal();
+    if (!deferOverflow && save.overflowReceipt?.length) showOverflow();
   };
 
   /* ==================== Illustrated Map Pointer Drag, Wheel Zoom & Hover ==================== */
@@ -3524,7 +3531,7 @@ export function installOverworldHud(
     if (inspectPodBtn) {
       const pod = getPodById(inspectPodBtn.getAttribute('data-inspect-pod')!);
       const save = loadCampaignSave();
-      const cards = save.customPodCards[pod.id] ?? pod.cards;
+      const cards = resolvePodCards(save, pod);
       const tempDeck: ArchonDeck = {
         id: `inspect-${pod.id}`,
         name: pod.name,
@@ -3671,7 +3678,7 @@ export function installOverworldHud(
       if (!res.ok) {
         showToast(res.reason ?? '开启失败');
       } else {
-        showToast(`★ 开启「${res.chest?.title}」：+${res.chest?.rewardAmber} 晶珀与 3 张本族稀有单卡！`);
+        showToast(`★ 开启「${res.chest?.title}」：+${res.chest?.rewardAmber} 晶珀与 3 张指定卡！`);
       }
       renderAllOverworld();
       return;

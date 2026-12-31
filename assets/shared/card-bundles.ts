@@ -1,5 +1,23 @@
 import type { HouseId } from './keyforge-cards.ts';
 
+export const CARD_COPY_LIMIT = 2;
+
+export function cardCopyLimit(number: string): number {
+  return getCardBundle(number) ? 1 : CARD_COPY_LIMIT;
+}
+
+/** Shared across both editors, saved matches and LAN room admission. */
+export function deckCopyError(cards: readonly string[]): string | undefined {
+  const groupError = bundleError(cards);
+  if (groupError) return groupError;
+  const counts = new Map<string, number>();
+  for (const n of cards) {
+    const count = (counts.get(n) ?? 0) + 1;
+    if (count > CARD_COPY_LIMIT) return `同名卡牌 #${n} 不能超过 ${CARD_COPY_LIMIT} 张`;
+    counts.set(n, count);
+  }
+}
+
 export const LOGOS_TIME_BUNDLE = ['111', '153'] as const;
 export const SANCTUM_HORSEMEN_BUNDLE = ['246', '247', '248', '249'] as const;
 export const DIS_SIN_LORDS_BUNDLE = ['089', '090', '091'] as const;

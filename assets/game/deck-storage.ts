@@ -1,6 +1,6 @@
 import { PRESET_DECKS, type ArchonDeck } from './decks.ts';
 import { recordSeenCards } from './campaign/campaign-storage.ts';
-import { bundleError } from '../shared/card-bundles.ts';
+import { deckCopyError } from '../shared/card-bundles.ts';
 
 const STORAGE_KEY = 'crownforge:saved-decks:v1';
 
@@ -47,13 +47,13 @@ export function getAllDecks(): ArchonDeck[] {
   return [...data.saved, ...presets];
 }
 
-/** Old decks with incomplete bundles stay editable in My Decks but can't enter a match. */
+/** Old decks with invalid copies or incomplete bundles stay editable in My Decks but can't enter a match. */
 export function getPlayableDecks(): ArchonDeck[] {
-  return getAllDecks().filter((deck) => !bundleError(deck.cards));
+  return getAllDecks().filter((deck) => !deckCopyError(deck.cards));
 }
 
 export function saveOrUpdateDeck(deck: ArchonDeck): ArchonDeck[] {
-  const error = bundleError(deck.cards);
+  const error = deckCopyError(deck.cards);
   if (error) throw new Error(error);
   const data = loadRaw();
   const isPreset = PRESET_DECKS.some((p) => p.id === deck.id);

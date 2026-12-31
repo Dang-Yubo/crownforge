@@ -1,5 +1,5 @@
 import type { UiInstance } from '@forgeax/engine/ui';
-import { bundleError, getCardBundle } from '../shared/card-bundles.ts';
+import { deckCopyError, getCardBundle, cardCopyLimit } from '../shared/card-bundles.ts';
 import { rarityLabel } from '../shared/card-rarity.ts';
 import { KEYFORGE_HOUSES, type HouseId } from '../shared/keyforge-cards.ts';
 import { HOUSE_NAMES_ZH } from '../game/battle-engine.ts';
@@ -164,8 +164,8 @@ export function installDecksUi(
 
       const sub = doc.createElement('p');
       sub.className = 'sdc-sub';
-      const invalidBundle = bundleError(deck.cards);
-      sub.textContent = invalidBundle ?? `${deck.houses.map((h) => HOUSE_NAMES_ZH[h]).join(' / ')} · ${deck.subtitle}`;
+      const copyError = deckCopyError(deck.cards);
+      sub.textContent = copyError ?? `${deck.houses.map((h) => HOUSE_NAMES_ZH[h]).join(' / ')} · ${deck.subtitle}`;
 
       const ops = doc.createElement('div');
       ops.className = 'sdc-ops';
@@ -184,7 +184,7 @@ export function installDecksUi(
         mkBtn(deck.favorite ? '★ 已收藏' : '☆ 收藏', 'fav', deck.favorite ? 'sdc-mini-btn fav-on' : 'sdc-mini-btn'),
         mkBtn('牌表', 'inspect'),
         mkBtn('改名', 'rename'),
-        invalidBundle ? mkBtn('调整组合', 'repair', 'sdc-mini-btn primary') : mkBtn('出战', 'play', 'sdc-mini-btn primary'),
+        copyError ? mkBtn('调整卡组', 'repair', 'sdc-mini-btn primary') : mkBtn('出战', 'play', 'sdc-mini-btn primary'),
       );
       if (deck.source !== 'preset') {
         ops.append(mkBtn('删除', 'delete', 'sdc-mini-btn danger'));
@@ -278,7 +278,7 @@ export function installDecksUi(
       const card = getCardByNumber(num);
       const cnt = counts[num] ?? 0;
       const bundle = getCardBundle(num);
-      const maxCopy = bundle ? 1 : 3;
+      const maxCopy = cardCopyLimit(card.number);
 
       const row = doc.createElement('div');
       row.className = 'b-pool-row' + (cnt > 0 ? ' picked' : '') + (previewCardNum === num ? ' previewing' : '');
@@ -336,7 +336,7 @@ export function installDecksUi(
     }
 
     if (allValid) {
-      statusEl.textContent = '✓ 卡组符合全部规则（3势力×12张、生物4–8、同名≤3、特殊捆绑合规），可以保存！';
+      statusEl.textContent = '✓ 卡组符合全部规则（3势力×12张、生物4–8、同名≤2、特殊捆绑合规），可以保存！';
       statusEl.className = 'builder-status ok';
     } else {
       statusEl.textContent = summaryErrors.slice(0, 2).join(' ｜ ');
@@ -356,7 +356,7 @@ export function installDecksUi(
       builderPods[id] = existing ? existing.cards.filter((n) => getCardByNumber(n).houseId === id)
         : builderHouses.includes(id) ? generateRandomHousePod(id) : [];
     }
-    builderActiveHouse = builderHouses.find((h) => bundleError(builderPods[h])) ?? builderHouses[0]!;
+    builderActiveHouse = builderHouses.find((h) => deckCopyError(builderPods[h])) ?? builderHouses[0]!;
     listView.hidden = true;
     builderView.hidden = false;
     renderBuilder();

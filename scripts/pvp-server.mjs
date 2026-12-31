@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { execFileSync } from 'node:child_process';
-import { bundleError } from '../assets/shared/card-bundles.ts';
+import { deckCopyError } from '../assets/shared/card-bundles.ts';
 import {
   cancelPendingChoice,
   chooseHouse,
@@ -369,7 +369,7 @@ async function handleRequest(req, res) {
       if (!deck || !Array.isArray(deck.cards) || deck.cards.length !== 36) {
         return sendJson(res, 400, { ok: false, error: '无效的 36 张牌库' });
       }
-      const error = bundleError(deck.cards);
+      const error = deckCopyError(deck.cards);
       if (error) return sendJson(res, 400, { ok: false, error });
       let code = randomCode();
       while (rooms.has(code)) code = randomCode();
@@ -401,7 +401,7 @@ async function handleRequest(req, res) {
       if (!deck || !Array.isArray(deck.cards) || deck.cards.length !== 36) {
         return sendJson(res, 400, { ok: false, error: '无效的 36 张牌库' });
       }
-      const error = bundleError(deck.cards);
+      const error = deckCopyError(deck.cards);
       if (error) return sendJson(res, 400, { ok: false, error });
       const token = crypto.randomBytes(12).toString('hex');
       room.tokens.p2 = token;

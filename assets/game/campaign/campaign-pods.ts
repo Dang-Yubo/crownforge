@@ -13,7 +13,7 @@ export const DIS_LEGENDARY_POD_ID = 'pod-dis-pitlord';
  * Every pod strictly satisfies CrownForge deck rules:
  * - Exactly 12 cards belonging to `pod.houseId`
  * - Creature count within [4, 8]
- * - Max 3 copies per card number
+ * - Max 2 copies per card number
  * - Special bundles are either absent or complete, with one copy per member.
  */
 export const CAMPAIGN_PODS: readonly HousePod[] = [
