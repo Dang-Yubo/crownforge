@@ -146,20 +146,17 @@ const CHAPTER_MAP = layout.chapters;
 interface AtlasSite {
   readonly site: string;
   readonly bounds: readonly number[];
-  /** Short inscription or alternate placement for a crowded part of the painting. */
   readonly caption?: string;
-  readonly labelSide?: string;
+  /** Percentages [site x, site y, label x, label y]. Align bottom center to top center by default. */
+  readonly labelAnchor?: readonly number[];
+  readonly compactLabelAnchor?: readonly number[];
+  /** Horizontal placement within a site with another landmark immediately above it. */
+  readonly pennantX?: number;
 }
 const ATLAS_SITES: Readonly<Record<string, AtlasSite>> = layout.stages;
 const ATLAS_REGION_TITLES: Readonly<Record<CampaignChapterId, string>> = {
   1: '巨树林海', 2: '怒焰雪脊', 3: '暮影黑港', 4: '逻机环城',
   5: '赤星基地', 6: '冥府深渊', 7: '云上圣堂', 8: '熔炉尖塔',
-};
-const LANDMARK_STATE_LABEL: Readonly<Record<OverworldNodeState, string>> = {
-  locked: '未解锁',
-  available: '可挑战',
-  cleared: '已通关',
-  mastered: '三星精通',
 };
 
 function atlasCoord([x, y]: readonly number[]): MapCoord {
@@ -596,10 +593,18 @@ export function installOverworldHud(
     mapPanX = clamped.x;
     mapPanY = clamped.y;
     mapTransformEl.style.transform = `translate(-50%, -50%) translate3d(${mapPanX.toFixed(1)}px, ${mapPanY.toFixed(1)}px, 0) scale(${mapZoom.toFixed(4)})`;
-    mapNodesLayerEl.style.setProperty('--ow-inscription-scale', (1 / mapZoom).toFixed(4));
+    // Space between sites depends on the rendered atlas, including letterboxing and zoom.
+    const atlasWidth = baseW * mapZoom;
+    const compact = atlasWidth < 1650;
+    const labelScale = clamp(atlasWidth / (compact ? 760 : 2000), .8, 1);
+    mapNodesLayerEl.classList.toggle('is-compact', compact);
+    mapNodesLayerEl.style.setProperty('--ow-inscription-scale', (labelScale / mapZoom).toFixed(4));
     mapZoomValEl.textContent = `${Math.round(mapZoom * 100)}%`;
 
     const showRegions = mapZoom < REGION_BANNER_HIDE_ZOOM;
+    // In chapter view, leave room between the flag and neighboring inscriptions.
+    const pennantScale = showRegions ? 1 : clamp(atlasWidth / 2250, .45, 1);
+    mapNodesLayerEl.style.setProperty('--ow-pennant-scale', (pennantScale / mapZoom).toFixed(4));
     routeButton.hidden = showRegions;
     routeNote.hidden = showRegions || !showChapterRoute || selectedStageId !== null;
     mapNodesLayerEl.classList.toggle('is-overview', showRegions);
@@ -709,32 +714,53 @@ export function installOverworldHud(
         (selectedStageId === stage.id ? ' is-selected' : '') +
         (isFrontier ? ' is-frontier' : '');
       btn.setAttribute('data-stage-id', stage.id);
-      btn.setAttribute('aria-label', `${stage.id} ${site.site} · ${stage.name} · ${LANDMARK_STATE_LABEL[info.state]}`);
+      const status = info.stars ? `${info.stars} 星` : info.state === 'locked' ? '未解锁' : '可挑战';
+      btn.setAttribute('aria-label', `${stage.id} ${site.site} · ${stage.name} · ${status}`);
       btn.setAttribute('data-chapter', String(stage.chapter));
       btn.style.left = `${coord.x}%`;
       btn.style.top = `${coord.y}%`;
       btn.style.width = `${bounds[2]}%`;
       btn.style.height = `${bounds[3]}%`;
 
-      if (site.labelSide) btn.dataset.labelSide = site.labelSide;
       if (isFrontier) {
+        const marker = doc.createElement('span');
+        marker.className = 'ow-frontier-marker';
+        if (site.pennantX !== undefined) marker.style.left = `${site.pennantX}%`;
         const pennant = doc.createElement('img');
         pennant.className = 'ow-frontier-pennant';
         pennant.src = pennantUrl;
         pennant.alt = '';
         pennant.draggable = false;
-        btn.append(pennant);
+        marker.append(pennant);
+        btn.append(marker);
       }
       const label = doc.createElement('span');
       label.className = 'ow-node-label';
       label.setAttribute('aria-hidden', 'true');
+      for (const [prefix, anchor] of [['--ow', site.labelAnchor], ['--ow-compact', site.compactLabelAnchor]] as const) {
+        if (!anchor) continue;
+        const [x, y, alignX, alignY] = anchor;
+        label.style.setProperty(`${prefix}-site-x`, `${x}%`);
+        label.style.setProperty(`${prefix}-site-y`, `${y}%`);
+        label.style.setProperty(`${prefix}-label-x`, `${alignX}%`);
+        label.style.setProperty(`${prefix}-label-y`, `${alignY}%`);
+      }
+      const heading = doc.createElement('span');
+      heading.className = 'ow-node-heading';
       const seal = doc.createElement('span');
       seal.className = 'ow-node-seal';
-      seal.textContent = info.state === 'mastered' ? '精' : info.state === 'cleared' ? '通' : String(stage.indexInChapter);
+      seal.textContent = String(stage.indexInChapter);
       const placeName = doc.createElement('span');
       placeName.className = 'ow-node-name';
       placeName.textContent = site.caption ?? site.site;
-      label.append(seal, placeName);
+      heading.append(seal, placeName);
+      label.append(heading);
+      if (info.stars) {
+        const stars = doc.createElement('span');
+        stars.className = 'ow-node-stars';
+        for (let i = 0; i < info.stars; i++) stars.append(doc.createElement('i'));
+        label.append(stars);
+      }
 
       btn.append(label);
       nodes.push(btn);
@@ -858,10 +884,8 @@ export function installOverworldHud(
       tipKindEl.textContent = ATLAS_SITES[stageId]?.site ?? STAGE_KIND_LABEL[st.kind];
       tipDiffEl.textContent = renderDifficultyStars(st.difficulty);
       tipStatusEl.textContent =
-        info.state === 'mastered'
-          ? '三星精通 ★★★'
-          : info.state === 'cleared'
-          ? `已通关 ${'★'.repeat(info.stars)}${'☆'.repeat(3 - info.stars)}`
+        info.stars
+          ? '★'.repeat(info.stars)
           : info.state === 'available'
           ? st.requiredStars
             ? `可挑战 (${st.requiredStars}★已达)`
@@ -3192,7 +3216,8 @@ export function installOverworldHud(
     const stageId = node.getAttribute('data-stage-id');
     if (!stageId) return;
     const rect = node.getBoundingClientRect();
-    showHoverTooltipForStage(stageId, rect.left + rect.width * 0.5, rect.top);
+    const label = node.querySelector('.ow-node-label')!.getBoundingClientRect();
+    showHoverTooltipForStage(stageId, rect.left + rect.width * 0.5, Math.min(rect.top, label.top));
   }, { signal: ui.signal });
 
   mapNodesLayerEl.addEventListener('focusin', (event) => {

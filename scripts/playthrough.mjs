@@ -155,6 +155,66 @@ export default async function playthrough(play) {
     }
   });
 
+  await play.step('campaign-landmark-stars', async () => {
+    const { page } = play;
+    const key = 'crownforge:campaign:v1';
+    const previous = await page.evaluate(k => localStorage.getItem(k), key);
+    const clearedStages = {};
+    for (let ch = 1; ch <= 8; ch++) {
+      for (let n = 1; n <= (ch === 8 ? 3 : 7); n++) {
+        const id = ch + '-' + n;
+        clearedStages[id] = { stars: id === '6-1' ? 1 : id === '6-7' ? 2 : 3, bestTurns: 5, clears: 1 };
+      }
+    }
+    try {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.evaluate(({ key, clearedStages }) => {
+        localStorage.setItem(key, JSON.stringify({ version: 1, collectionVersion: 2, clearedStages }));
+      }, { key, clearedStages });
+      await button('剧情模式').click();
+      const ribbon = page.locator('[data-ui-part="ow-chapter-ribbon"] button');
+      const active = page.locator('.ow-map-node.is-active-chapter');
+      assert.equal(await page.locator('.ow-frontier-marker').count(), 0, 'No next challenge after the final clear');
+      for (const ch of [1, 2, 3, 4, 5, 7, 8, 6]) {
+        await ribbon.nth(ch - 1).click();
+        await page.locator('[data-ui-part="ow-map-zoom-val"]', { hasText: ch === 7 ? '205%' : '185%' }).waitFor();
+        await play.wait(80);
+        const labels = await active.evaluateAll(nodes => nodes.map(node => {
+          const site = node.getBoundingClientRect();
+          const heading = node.querySelector('.ow-node-heading').getBoundingClientRect();
+          const stars = node.querySelectorAll('.ow-node-stars i');
+          const targets = [node, node.querySelector('.ow-node-seal'), node.querySelector('.ow-node-name'), ...stars];
+          const reachable = targets.every(el => {
+            const b = el.getBoundingClientRect();
+            if (!b.width) return el.classList.contains('ow-node-name');
+            return node.getRootNode().elementFromPoint(b.x + b.width/2, b.y + b.height/2)?.closest('.ow-map-node') === node;
+          });
+          return { id: node.dataset.stageId, number: node.querySelector('.ow-node-seal').textContent,
+            stars: stars.length, below: stars[0]?.getBoundingClientRect().top >= heading.bottom - 4,
+            belowSite: heading.top >= site.bottom - 1, reachable };
+        }));
+        assert.equal(labels.length, ch === 8 ? 3 : 7);
+        for (const label of labels) {
+          assert.equal(label.number, label.id.split('-')[1]);
+          assert.equal(label.stars, clearedStages[label.id].stars);
+          assert.ok(label.below && label.reachable, 'Check label and landmark placement for ' + label.id);
+          if (label.id === '7-6') assert.ok(label.belowSite, 'The cathedral entrance label belongs below the doorway');
+        }
+      }
+      await play.screenshot('world-map-earned-stars');
+      await page.locator('[data-stage-id="6-7"] .ow-node-stars').click();
+      assert.equal(await page.locator('[data-ui-part="ow-drawer-id"]').textContent(), '6-7');
+      await page.locator('[data-ui-action="ow-drawer-close"]').click();
+      await page.locator('[data-ui-action="ow-back-menu"]').click();
+    } finally {
+      await page.evaluate(({ key, previous }) => {
+        if (previous === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, previous);
+      }, { key, previous });
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+    }
+  });
+
   await play.step('campaign-atlas', async () => {
     const page = play.page;
     const screen = page.locator('[data-screen="overworld"]:not([hidden])');
@@ -176,6 +236,7 @@ export default async function playthrough(play) {
     assert.deepEqual(art.natural, [4096, 2304]);
     assert.ok(Math.abs(art.ratio - 16 / 9) < .01, 'Map and landmark coordinates must share an unstretched frame');
     assert.equal(await map.locator('.ow-map-node').count(), 52);
+    assert.equal(await map.locator('.ow-node-stars').count(), 0, 'Uncleared sites have no earned stars');
     assert.equal(await screen.locator('[data-ui-action="ow-toggle-map-mode"]').count(), 0);
     assert.equal(await map.locator('.ow-map-node svg, .ow-node-icon').count(), 0);
     const sites = await map.locator('.ow-map-node').evaluateAll((nodes) =>
@@ -189,6 +250,16 @@ export default async function playthrough(play) {
       await img.decode();
       return img.closest('button').dataset.stageId;
     }), '1-1');
+    const marker = map.locator('.ow-frontier-marker');
+    const guidance = () => marker.evaluate(el => {
+      const flag = getComputedStyle(el.querySelector('img'));
+      return {
+        lit: flag.filter.includes('drop-shadow'),
+        moving: flag.animationName !== 'none',
+        decorative: flag.pointerEvents === 'none',
+      };
+    });
+    assert.deepEqual(await guidance(), { lit: true, moving: true, decorative: true });
     assert.equal(await map.locator('.ow-node-label:visible').count(), 1, 'Only the next challenge is signed on the world map');
     assert.equal(await map.locator('[data-stage-id="1-1"] .ow-node-name').textContent(), '坠落点');
     assert.match(await map.locator('[data-stage-id="3-7"]').getAttribute('aria-label'), /毒刺号/);
@@ -205,6 +276,7 @@ export default async function playthrough(play) {
     await play.screenshot('world-map-zoom-ch7');
     // Freeze ambience so a pixel difference verifies the opt-in ground route itself.
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    assert.deepEqual(await guidance(), { lit: true, moving: false, decorative: true });
     await play.wait(100);
     const quietMap = await canvas.evaluate((layer) => layer.toDataURL());
     const route = screen.locator('[data-ui-action="ow-toggle-route"]');

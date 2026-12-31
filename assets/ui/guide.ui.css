@@ -5736,6 +5736,10 @@
   cursor: pointer;
 }
 
+.ow-map-node.is-frontier {
+  z-index: 1;
+}
+
 .ow-map-node:hover,
 .ow-map-node.is-selected,
 .ow-map-node:focus-visible {
@@ -5750,26 +5754,35 @@
   outline: 2px solid #e7bb73;
 }
 
-.ow-frontier-pennant {
+/* Zoom the anchor with the map. Only the pennant breathes, pivoting at its foot. */
+.ow-frontier-marker {
   position: absolute;
   left: 50%;
-  bottom: 42%;
-  width: 30px;
-  height: auto;
-  transform: translateX(-16%) scale(var(--ow-inscription-scale, 1));
+  bottom: 15%;
+  width: 34px;
+  transform: translateX(-43%) scale(var(--ow-pennant-scale, 1));
+  transform-origin: 43% 100%;
+}
+
+.ow-frontier-pennant {
+  display: block;
+  width: 100%;
+  pointer-events: none;
   transform-origin: 16% 100%;
-  pointer-events: auto;
-  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 78%));
+  filter: drop-shadow(0 0 1px #fff5b8) drop-shadow(0 0 3px #ffdc72) drop-shadow(0 0 6px #f59a25cc);
 }
 
-.ow-map-node[data-label-side="above"] .ow-frontier-pennant {
-  left: 84%;
-  bottom: 24%;
+@media (prefers-reduced-motion: no-preference) {
+  .ow-frontier-pennant {
+    animation: ow-pennant-breathe 2.8s ease-in-out infinite;
+  }
 }
 
-.ow-map-node[data-label-side="right"] .ow-frontier-pennant {
-  left: 28%;
-  bottom: 42%;
+@keyframes ow-pennant-breathe {
+  50% {
+    transform: scale(1.16);
+    filter: drop-shadow(0 0 1px #ffffdc) drop-shadow(0 0 4px #ffe485) drop-shadow(0 0 9px #ffad2f);
+  }
 }
 
 .ow-node-label {
@@ -5777,14 +5790,13 @@
   position: absolute;
   left: 50%;
   top: 100%;
-  transform: translateX(-50%) scale(var(--ow-inscription-scale, 1));
-  transform-origin: 50% 0;
+  --ow-align-x: 50%;
+  --ow-align-y: 0%;
+  transform: translate(calc(-1 * var(--ow-align-x)), calc(-1 * var(--ow-align-y))) scale(var(--ow-inscription-scale, 1));
+  transform-origin: var(--ow-align-x) var(--ow-align-y);
+  flex-direction: column;
   align-items: center;
-  gap: 4px;
   width: max-content;
-  padding: 3px 10px 4px;
-  background-image: var(--ow-ink-stroke);
-  background-size: 100% 100%;
   color: #eddfbc;
   font-family: "Kaiti SC", "STKaiti", "Songti SC", "Noto Serif CJK SC", serif;
   font-size: 14px;
@@ -5792,27 +5804,51 @@
   line-height: 18px;
   letter-spacing: .04em;
   white-space: nowrap;
+  pointer-events: none;
+}
+
+/* The overview has a single inscription. Reserve staggered anchors for the chapter. */
+.ow-map-nodes-layer:not(.is-overview) .ow-node-label {
+  left: var(--ow-site-x, 50%);
+  top: var(--ow-site-y, 100%);
+  --ow-align-x: var(--ow-label-x, 50%);
+  --ow-align-y: var(--ow-label-y, 0%);
+}
+
+.ow-map-nodes-layer.is-compact:not(.is-overview) .ow-node-label {
+  left: var(--ow-compact-site-x, var(--ow-site-x, 50%));
+  top: var(--ow-compact-site-y, var(--ow-site-y, 100%));
+  --ow-align-x: var(--ow-compact-label-x, var(--ow-label-x, 50%));
+  --ow-align-y: var(--ow-compact-label-y, var(--ow-label-y, 0%));
+}
+
+.ow-node-heading,
+.ow-node-stars {
+  display: flex;
   pointer-events: auto;
+  align-items: center;
+  background-image: var(--ow-ink-stroke);
+  background-size: 100% 100%;
 }
 
-.ow-map-node[data-label-side="left"] .ow-node-label {
-  left: 0;
-  top: 50%;
-  transform: translate(-100%, -50%) scale(var(--ow-inscription-scale, 1));
-  transform-origin: 100% 50%;
+.ow-node-heading {
+  gap: 4px;
+  padding: 3px 10px 4px;
 }
 
-.ow-map-node[data-label-side="right"] .ow-node-label {
-  left: 100%;
-  top: 50%;
-  transform: translateY(-50%) scale(var(--ow-inscription-scale, 1));
-  transform-origin: 0 50%;
+/* Each inscription and its short brushstroke move together around the painted site. */
+.ow-node-stars {
+  gap: 2px;
+  padding: 1px 9px 3px;
+  margin-top: -4px;
 }
 
-.ow-map-node[data-label-side="above"] .ow-node-label {
-  top: 0;
-  transform: translate(-50%, -100%) scale(var(--ow-inscription-scale, 1));
-  transform-origin: 50% 100%;
+.ow-node-stars i {
+  pointer-events: none;
+  width: 13px;
+  height: 13px;
+  background: linear-gradient(155deg, #fff9c1 20%, #ffde74 46%, #efab33 53%, #ffda70 86%);
+  clip-path: polygon(50% 0%, 64% 32%, 100% 37%, 73% 62%, 81% 98%, 50% 80%, 19% 98%, 27% 62%, 0% 37%, 36% 32%);
 }
 
 .ow-node-seal {
@@ -5835,24 +5871,12 @@
   display: flex;
 }
 
-.ow-map-node.is-available .ow-node-seal,
+.ow-map-node:not(.is-locked) .ow-node-seal,
 .ow-map-node.is-selected .ow-node-seal,
 .ow-map-node:focus-visible .ow-node-seal {
   background: #a63c2d;
   border-color: #e5ae70;
   color: #ffebbb;
-}
-
-.ow-map-node.is-cleared .ow-node-seal {
-  background: #3e6953;
-  border-color: #9db494;
-  color: #fff0c9;
-}
-
-.ow-map-node.is-mastered .ow-node-seal {
-  background: #bc9454;
-  border-color: #f4d48c;
-  color: #332714;
 }
 
 .ow-map-node:hover .ow-node-label,
@@ -5905,15 +5929,18 @@
     letter-spacing: .035em;
   }
 
-  .ow-frontier-pennant {
-    width: 26px;
+  .ow-frontier-marker {
+    width: 28px;
   }
 
   .ow-node-label {
-    gap: 2px;
-    padding: 2px 6px;
     font-size: 11px;
     line-height: 15px;
+  }
+
+  .ow-node-heading {
+    gap: 2px;
+    padding: 2px 6px;
   }
 
   .ow-node-seal {
@@ -5923,15 +5950,24 @@
   }
 }
 
-/* In a small chapter view leave room for the painting between close-set sites. */
-@media (max-width: 960px), (max-height: 520px) {
-  .ow-map-node:not(.is-frontier):not(.is-selected):not(:hover):not(:focus-visible) .ow-node-label {
-    padding: 1px 3px;
-  }
+/* Collapse names only when the zoomed painting cannot fit the full inscription. */
+.ow-map-nodes-layer.is-compact:not(.is-overview) .ow-map-node:not(.is-selected, :hover, :focus-visible) .ow-node-heading {
+  padding: 1px 3px;
+}
 
-  .ow-map-node:not(.is-frontier):not(.is-selected):not(:hover):not(:focus-visible) .ow-node-name {
-    display: none;
-  }
+.ow-map-nodes-layer.is-compact .ow-node-stars {
+  margin-top: -1px;
+  padding: 1px 3px 2px;
+  gap: 1px;
+}
+
+.ow-map-nodes-layer.is-compact .ow-node-stars i {
+  width: 8px;
+  height: 8px;
+}
+
+.ow-map-nodes-layer.is-compact:not(.is-overview) .ow-map-node:not(.is-selected, :hover, :focus-visible) .ow-node-name {
+  display: none;
 }
 
 .ow-map-controls {
