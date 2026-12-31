@@ -261,7 +261,7 @@ export default async function playthrough(play) {
     });
     assert.deepEqual(await guidance(), { lit: true, moving: true, decorative: true });
     assert.equal(await map.locator('.ow-node-label:visible').count(), 1, 'Only the next challenge is signed on the world map');
-    assert.equal(await map.locator('[data-stage-id="1-1"] .ow-node-name').textContent(), '坠落点');
+    assert.equal(await map.locator('[data-stage-id="1-1"] .ow-node-name').textContent(), '翡翠浅滩');
     assert.match(await map.locator('[data-stage-id="3-7"]').getAttribute('aria-label'), /毒刺号/);
     const canvas = map.locator('[data-ui-part="ow-map-fx-canvas"] canvas');
     const firstEffects = await canvas.evaluate((layer) => layer.toDataURL());
